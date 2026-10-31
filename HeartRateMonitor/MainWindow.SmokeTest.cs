@@ -158,6 +158,11 @@ namespace HeartRateMonitor
                             if (analysisExportButton.IsEnabled)
                                 throw new InvalidOperationException("Analysis export must be disabled without a selection.");
                             if (historyData != null) {
+                                // Panning needs more history than one visible window, even in a new data
+                                // directory. An older sleep label extends it without inventing heart-rate samples.
+                                using (var store = new Store(database))
+                                    store.SaveSleepInterval(new SleepInterval { From = historyWindow.From - 3600000, To = historyWindow.From - 3540000 });
+                                await RefreshHistory(false);
                                 var original = historyWindow;
                                 var originalWidth = historyWidth;
                                 var wheel = new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, 120) {
