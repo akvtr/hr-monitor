@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
 using HeartRateMonitor;
 
 internal static partial class Tests
@@ -23,6 +24,13 @@ internal static partial class Tests
                 Check(closed.Task.Result, "window closes on the first request when every shutdown task is already complete");
             } finally { window.EndSession(); window.Close(); }
         }, "Synchronous window shutdown verification failed");
+    }
+
+    private static void TestRestoredWindowState()
+    {
+        Check(MainWindow.RestoredWindowState(WindowState.Maximized) == WindowState.Maximized, "tray restore keeps a maximized window maximized");
+        Check(MainWindow.RestoredWindowState(WindowState.Normal) == WindowState.Normal, "tray restore keeps a normal window at its size");
+        Check(MainWindow.RestoredWindowState(WindowState.Minimized) == WindowState.Normal, "tray restore brings a minimized window back to normal");
     }
 
     private static void TestWindowShutdownAfterConnectionFailure(string folder)

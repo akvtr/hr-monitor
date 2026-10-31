@@ -89,8 +89,9 @@ namespace HeartRateMonitor
         {
             // A second-instance notification can already be queued when shutdown starts.
             if (closing) return;
-            Show(); WindowState = WindowState.Normal; Activate();
+            Show(); WindowState = RestoredWindowState(WindowState); Activate();
         }
+        internal static WindowState RestoredWindowState(WindowState current) => current == WindowState.Minimized ? WindowState.Normal : current;
         public void ExitApplication() { exitRequested = true; Close(); }
         private void BeginShutdown()
         {

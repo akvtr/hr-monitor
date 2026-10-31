@@ -54,6 +54,7 @@ internal static partial class Tests
             TestRecordingInputValidation(folder);
             TestRecordingReadingSnapshot(folder);
             TestRecordingShutdown(folder);
+            TestRestoredWindowState();
             TestWindowShutdownAfterConnectionFailure(folder);
             TestWindowShutdownWithStoppedWriter(folder);
             TestWindowShutdownWaitsForExport(folder);
