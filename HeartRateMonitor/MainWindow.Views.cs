@@ -102,8 +102,13 @@ namespace HeartRateMonitor
             testStatus = Label("", 12); settingsStatus = Label("", 13, "Accent");
             liveStats = Label("", 12); liveChart = new HeartChart { MinHeight = 210 }; historyChart = new HeartChart { MinHeight = 260 };
             ConfigureChartInteraction(liveChart, false); ConfigureChartInteraction(historyChart, true);
+            var previousDevices = devices;
             devices = new ComboBox { MinWidth = 250, MaxWidth = 420, Height = 44, Margin = new Thickness(0, 0, 10, 0) };
             AutomationProperties.SetName(devices, T("接続する心拍センサー", "Heart-rate sensor to connect"));
+            if (previousDevices != null) {
+                foreach (var device in previousDevices.Items) devices.Items.Add(device);
+                devices.SelectedItem = previousDevices.SelectedItem;
+            }
             devices.SelectionChanged += (s, e) => { if (connectButton != null) connectButton.IsEnabled = !IsConnecting && !scanning && devices.SelectedItem != null; };
 
             var root = new Grid { Margin = new Thickness(24, 12, 24, 16) };

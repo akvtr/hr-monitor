@@ -46,6 +46,12 @@ internal static partial class Tests
                 refreshed = new DeviceChoice { Address = 2, Name = "Saved sensor" };
                 update(new List<DeviceChoice> { first, refreshed });
                 Check(ReferenceEquals(devices.SelectedItem, refreshed), "device selection restores a saved Bluetooth address when no current selection exists");
+
+                devices.SelectedItem = first;
+                typeof(MainWindow).GetMethod("SaveClicked", members).Invoke(window, new object[] { null, null });
+                var rebuilt = (ComboBox)typeof(MainWindow).GetField("devices", members).GetValue(window);
+                Check(!ReferenceEquals(rebuilt, devices) && rebuilt.Items.Count == 2 && ReferenceEquals(rebuilt.SelectedItem, first),
+                    "saving settings rebuilds the UI without losing discovered sensors or the selected one");
             } finally { window.EndSession(); window.Close(); }
         }, "Device selection verification failed");
     }
