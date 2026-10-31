@@ -86,8 +86,9 @@ namespace HeartRateMonitor
             if (showAverage) dc.DrawLine(FrozenPen(ink, 1, DashStyles.Dash), new Point(left, averageY), new Point(left + width, averageY));
             // Keep bucket extrema as thin whiskers behind the average trace.
             // Scaling their thickness to bucket spacing turns sparse data into boxes.
+            // A raw sample has no extent, so an hour of live data adds no whisker drawings.
             foreach (var p in valid) {
-                dc.DrawLine(range, new Point(x(p.UnixMs), y(p.Min)), new Point(x(p.UnixMs), y(p.Max)));
+                if (p.Max > p.Min) dc.DrawLine(range, new Point(x(p.UnixMs), y(p.Min)), new Point(x(p.UnixMs), y(p.Max)));
             }
             ChartPoint previous = null;
             foreach (var p in valid) {
