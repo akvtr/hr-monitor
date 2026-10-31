@@ -25,7 +25,9 @@ namespace HeartRateMonitor
         private readonly RecordingEngine engine;
         private readonly OyasumiSleepMonitor sleepMonitor;
         private readonly CancellationTokenSource closingToken = new CancellationTokenSource();
+        private const double ReadingRefreshCoverSeconds = 1.5;
         private readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        private readonly ReceptionTimer readingRefresh = new ReceptionTimer();
         private readonly List<ChartPoint> livePoints = new List<ChartPoint>();
         private TrayHost tray;
         private ConnectionUpdate state = new ConnectionUpdate();
@@ -72,7 +74,9 @@ namespace HeartRateMonitor
             };
             BindConnectionEvents();
             BindRecordingEvents();
-            timer.Tick += (s, e) => Tick(); timer.Start();
+            // Readings refresh the page themselves; the timer only keeps it moving between them.
+            timer.Tick += (s, e) => { if (readingRefresh.ElapsedSeconds >= ReadingRefreshCoverSeconds) Tick(); };
+            timer.Start();
             Closing += OnClosing;
             SourceInitialized += (s, e) => ApplyTheme();
             SystemEvents.UserPreferenceChanged += SystemThemeChanged;
@@ -186,6 +190,7 @@ namespace HeartRateMonitor
             bool valid = row.Bpm > 0 && row.Contact != false;
             if (valid) livePoints.Add(new ChartPoint { UnixMs = row.UnixMs, Bpm = row.Bpm, Min = row.Bpm, Max = row.Bpm });
             if (!stopping && IsConnecting) SetState(new ConnectionUpdate { Phase = valid ? ConnectionPhase.Receiving : ConnectionPhase.NoSignal });
+            readingRefresh.Reset();
             Tick();
         }
         private void Tick()
