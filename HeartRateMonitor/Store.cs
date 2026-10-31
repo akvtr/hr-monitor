@@ -37,6 +37,8 @@ namespace HeartRateMonitor
         {
             if (body == null) throw new ArgumentNullException(nameof(body));
             lock (gate) {
+                // Nested work joins the outer transaction, which keeps the rollback responsibility.
+                if (InsideTransaction) return body();
                 Execute("BEGIN;");
                 try {
                     T result = body();
@@ -134,13 +136,24 @@ namespace HeartRateMonitor
         }
         public List<ChartPoint> Chart(long from, long to, int maximumPoints = 400)
         {
-            lock (gate) {
-                long bucket = ChartBuckets.Width(from, to, maximumPoints);
+            long bucket = ChartBuckets.Width(from, to, maximumPoints);
+            return InTransaction(() => {
                 var points = new List<ChartPoint>();
-                using (var s = new Statement(this, "SELECT MIN(utc_ms),AVG(bpm),MIN(bpm),MAX(bpm) FROM readings WHERE utc_ms>=? AND utc_ms<? AND " + ValidReadingCondition + " GROUP BY (utc_ms-?)/? ORDER BY MIN(utc_ms);", from, to, from, bucket))
-                    while (s.Read()) points.Add(new ChartPoint { UnixMs = s.Integer(0), Bpm = s.Real(1), Min = s.Real(2), Max = s.Real(3) });
+                // One indexed range per bucket reads rows in time order. A single GROUP BY on the
+                // computed bucket would first sort every row in the window through a temporary B-tree.
+                using (var s = new Statement(this, "SELECT MIN(utc_ms),AVG(bpm),MIN(bpm),MAX(bpm) FROM readings WHERE utc_ms>=? AND utc_ms<? AND " + ValidReadingCondition + ";")) {
+                    for (long start = from; start < to;) {
+                        // Compare the remaining span first so a bucket near Int64.MaxValue cannot overflow.
+                        long end = to - start <= bucket ? to : start + bucket;
+                        s.Bind(1, start); s.Bind(2, end);
+                        s.Read();
+                        if (!s.IsNull(0)) points.Add(new ChartPoint { UnixMs = s.Integer(0), Bpm = s.Real(1), Min = s.Real(2), Max = s.Real(3) });
+                        s.Reset();
+                        start = end;
+                    }
+                }
                 return points;
-            }
+            });
         }
     }
 }

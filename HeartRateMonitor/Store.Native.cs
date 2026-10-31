@@ -45,10 +45,11 @@ namespace HeartRateMonitor
         }
         private int ChangedRows => Native.sqlite3_changes(db);
         private long LastInsertedId => Native.sqlite3_last_insert_rowid(db);
+        private bool InsideTransaction => db != IntPtr.Zero && Native.sqlite3_get_autocommit(db) == 0;
         private void RollbackActiveTransaction()
         {
             // A closed connection or an automatic SQLite rollback already ended the transaction.
-            if (db != IntPtr.Zero && Native.sqlite3_get_autocommit(db) == 0) Execute("ROLLBACK;");
+            if (InsideTransaction) Execute("ROLLBACK;");
         }
 
         public void Dispose()

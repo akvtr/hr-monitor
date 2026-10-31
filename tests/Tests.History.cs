@@ -104,6 +104,18 @@ internal static partial class Tests
                 Throws<ArgumentOutOfRangeException>(() => store.Chart(0, 2000, maximum), "SQLite chart rejects invalid bucket limits: " + maximum);
             Throws<OverflowException>(() => store.Chart(long.MinValue, long.MaxValue), "chart rejects intervals whose width cannot fit a signed timestamp");
         }
+        using (var store = new Store(Path.Combine(folder, "bucket-aggregation.db"))) {
+            const long origin = 1000;
+            foreach (long offset in new long[] { 0, 3999, 4000, 7999 }) store.Add(new Reading { UnixMs = origin + offset, Bpm = 80 + (int)(offset / 1000) });
+            store.Add(new Reading { UnixMs = origin + 1000, Bpm = 0, Contact = true });
+            store.Add(new Reading { UnixMs = origin + 1001, Bpm = 200, Contact = false });
+            var buckets = store.Chart(origin, origin + 8000, 2);
+            Check(buckets.Count == 2 && buckets[0].UnixMs == origin && buckets[0].Bpm == 81.5 && buckets[0].Min == 80 && buckets[0].Max == 83 &&
+                buckets[1].UnixMs == origin + 4000 && buckets[1].Bpm == 85.5 && buckets[1].Min == 84 && buckets[1].Max == 87,
+                "chart buckets aggregate half-open ranges of valid readings and report each bucket's first timestamp");
+            Check(store.Chart(origin, origin + 400000, 400).Count == 4, "chart omits empty buckets instead of fabricating points");
+            Check(store.Chart(origin + 8000, origin, 2).Count == 0, "chart returns no points for a reversed range");
+        }
     }
 
     private static void TestChartInteraction()
