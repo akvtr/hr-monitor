@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 
 namespace HeartRateMonitor
 {
@@ -16,15 +15,10 @@ namespace HeartRateMonitor
                 }
             }
         }
-        // Boundaries are converted separately, preserving actual elapsed time through DST changes.
         public static long SleepDayBoundary(DateTime day, TimeZoneInfo zone, int boundaryHour)
         {
-            if (zone == null) throw new ArgumentNullException(nameof(zone));
             if (boundaryHour < 0 || boundaryHour > 23) throw new ArgumentOutOfRangeException(nameof(boundaryHour));
-            DateTime local = DateTime.SpecifyKind(day.Date.AddHours(boundaryHour), DateTimeKind.Unspecified);
-            while (zone.IsInvalidTime(local)) local = local.AddMinutes(1);
-            if (zone.IsAmbiguousTime(local)) return new DateTimeOffset(local, zone.GetAmbiguousTimeOffsets(local).Max()).ToUnixTimeMilliseconds();
-            return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(local, zone)).ToUnixTimeMilliseconds();
+            return LocalClock.ToUnixMilliseconds(day.Date.AddHours(boundaryHour), zone);
         }
     }
 }

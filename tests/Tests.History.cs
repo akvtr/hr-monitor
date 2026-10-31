@@ -201,6 +201,7 @@ internal static partial class Tests
             "test time zone has an invalid midnight whose first valid instant falls between whole minutes");
         long boundary = new DateTimeOffset(validLocal, TimeSpan.FromHours(1)).ToUnixTimeMilliseconds();
         Check(DailyActivity.Midnight(day, zone) == boundary, "invalid midnight resolves to the exact first valid instant without skipping recorded seconds");
+        Check(Store.SleepDayBoundary(day, zone, 0) == boundary, "sleep day boundaries resolve a skipped midnight to the same instant as the calendar");
         using (var store = new Store(Path.Combine(folder, "midnight-transition.db"))) {
             foreach (long time in new[] { boundary - 1, boundary, boundary + 29999, boundary + 30000 })
                 store.Add(new Reading { UnixMs = time, Bpm = 80, Session = "ISOLATED MIDNIGHT TEST" });
