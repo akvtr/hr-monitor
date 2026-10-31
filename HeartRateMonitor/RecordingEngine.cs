@@ -7,6 +7,8 @@ namespace HeartRateMonitor
 {
     public sealed class RecordingEngine
     {
+        private const int IdleWaitMilliseconds = 30000;
+        private const int MinimumWaitMilliseconds = 1;
         private enum WorkKind { Reading, OscTest, Retention, Configure }
         private sealed class Work
         {
@@ -58,8 +60,7 @@ namespace HeartRateMonitor
                         continue;
                     }
                     Work work;
-                    int pollMilliseconds = settings.OscEnabled && settings.OscZeroOnTimeout ? 100 : 30000;
-                    int waitMilliseconds = (int)Math.Ceiling(Math.Min(pollMilliseconds, remaining.TotalMilliseconds));
+                    int waitMilliseconds = (int)Math.Ceiling(Math.Min(SilenceWaitMilliseconds(), remaining.TotalMilliseconds));
                     if (!queue.TryTake(out work, waitMilliseconds)) {
                         if (queue.IsCompleted) break;
                         continue;
@@ -141,6 +142,15 @@ namespace HeartRateMonitor
             timeoutSent = true;
             try { Send(osc, current, 0, false, true); }
             catch (Exception ex) { NotifyObservers(OscFailed, handler => handler(ex.Message)); }
+        }
+        // Sleep until the silence deadline instead of polling. Every event that can move the
+        // deadline (a notification, a one-shot test, a configuration change) wakes the queue wait.
+        private double SilenceWaitMilliseconds()
+        {
+            var current = settings;
+            if (!current.OscEnabled || !current.OscZeroOnTimeout || timeoutSent) return IdleWaitMilliseconds;
+            double remaining = (current.OscTimeoutSeconds - receptionTimer.ElapsedSeconds) * 1000;
+            return Math.Max(MinimumWaitMilliseconds, Math.Min(IdleWaitMilliseconds, remaining));
         }
         private void Send(OscSender sender, Settings config, int bpm, bool test, bool timeout = false)
         {
