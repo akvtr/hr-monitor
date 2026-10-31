@@ -5,6 +5,10 @@ using System.Threading.Tasks;
 
 namespace HeartRateMonitor
 {
+    internal static class OyasumiSleepState
+    {
+        internal const string Disabled = "Disabled", Waiting = "Waiting", Unavailable = "Unavailable", Sleeping = "Sleeping", Awake = "Awake", Error = "Error";
+    }
     internal sealed class OyasumiSleepStatus
     {
         internal readonly string State, Detail;
@@ -23,7 +27,7 @@ namespace HeartRateMonitor
         private Task worker = Task.CompletedTask;
         private bool started;
         private int revision;
-        private volatile OyasumiSleepStatus status = new OyasumiSleepStatus("Waiting");
+        private volatile OyasumiSleepStatus status = new OyasumiSleepStatus(OyasumiSleepState.Waiting);
         internal OyasumiSleepStatus Status => status;
         internal event Action<OyasumiSleepStatus> StatusChanged;
         internal event Action DataChanged;
@@ -35,7 +39,7 @@ namespace HeartRateMonitor
             this.discover = discover ?? OyasumiPorts.Find; this.read = read ?? new OyasumiOscQuery().Read;
             this.interval = interval ?? TimeSpan.FromSeconds(2);
             if (this.interval <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(interval));
-            if (!settings.OyasumiEnabled) status = new OyasumiSleepStatus("Disabled");
+            if (!settings.OyasumiEnabled) status = new OyasumiSleepStatus(OyasumiSleepState.Disabled);
         }
         internal void Configure(Settings settings)
         {
@@ -66,7 +70,7 @@ namespace HeartRateMonitor
                     }
                     try {
                         if (generation != currentRevision) { CloseTracker(ref tracker); cachedPort = 0; generation = currentRevision; }
-                        if (!current.OyasumiEnabled) Publish("Disabled");
+                        if (!current.OyasumiEnabled) Publish(OyasumiSleepState.Disabled);
                         else {
                             bool? asleep = null; Exception failure = null;
                             var ports = current.OyasumiQueryPort != 0 ? new List<int> { current.OyasumiQueryPort }
@@ -79,23 +83,23 @@ namespace HeartRateMonitor
                                 if (currentRevision != revision || stopping.IsCancellationRequested) continue;
                                 if (!asleep.HasValue) {
                                     CloseTracker(ref tracker); cachedPort = 0;
-                                    Publish(failure == null ? "Waiting" : "Unavailable", failure?.Message ?? "");
+                                    Publish(failure == null ? OyasumiSleepState.Waiting : OyasumiSleepState.Unavailable, failure?.Message ?? "");
                                 } else {
                                     Observe(asleep.Value, ref tracker);
-                                    Publish(asleep.Value ? "Sleeping" : "Awake", "127.0.0.1:" + cachedPort);
+                                    Publish(asleep.Value ? OyasumiSleepState.Sleeping : OyasumiSleepState.Awake, "127.0.0.1:" + cachedPort);
                                 }
                             }
                         }
                     } catch (OperationCanceledException) {
                         try { CloseTracker(ref tracker); }
-                        catch (Exception ex) { Publish("Error", ex.Message); }
+                        catch (Exception ex) { Publish(OyasumiSleepState.Error, ex.Message); }
                     }
                     catch (Exception ex) {
                         try { CloseTracker(ref tracker); } catch { }
                         cachedPort = 0;
                         lock (gate) {
                             // Discovery is synchronous and may fail after its request was canceled.
-                            if (currentRevision == revision && !stopping.IsCancellationRequested) Publish("Error", ex.Message);
+                            if (currentRevision == revision && !stopping.IsCancellationRequested) Publish(OyasumiSleepState.Error, ex.Message);
                         }
                     }
                     finally {
@@ -106,7 +110,7 @@ namespace HeartRateMonitor
                 }
             } finally {
                 try { CloseTracker(ref tracker); }
-                catch (Exception ex) { Publish("Error", ex.Message); }
+                catch (Exception ex) { Publish(OyasumiSleepState.Error, ex.Message); }
                 finally { observationStore?.Dispose(); observationStore = null; }
             }
         }
