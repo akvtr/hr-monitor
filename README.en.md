@@ -198,7 +198,7 @@ Settings offers two disconnection / receive-timeout modes, applied via **Save & 
 
 The normal directory is `%LOCALAPPDATA%\HeartRateMonitor\`:
 
-- **`heartrate.db`**: SQLite database containing measurement records (`readings`), sleep intervals (`sleep_intervals`), and management metadata (`sleep_management`). SQLite uses WAL and `FULL` synchronization.
+- **`heartrate.db`**: SQLite database containing measurement records (`readings`), sleep intervals (`sleep_intervals`), and management metadata (`sleep_management`). SQLite uses WAL and `FULL` synchronization. Valid samples have a dedicated index for fast statistics and charts; the first launch with a database from an older version builds it once, which can briefly delay startup and adds roughly 15% to the file size.
 - **`settings.json`**: Preferences and previous verified device metadata.
 - **`settings.json.bak`**: Previous settings file retained during atomic saves.
 - **`connection.log`**: Up to 250 diagnostic lines from this launch, including connection, recording, OSC errors, and startup failures (UTF-8 with BOM).

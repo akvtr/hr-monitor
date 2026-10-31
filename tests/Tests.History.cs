@@ -537,5 +537,18 @@ internal static partial class Tests
             Check(File.ReadAllText(csv).Contains("\"COOSPO,\"\"日本語\"\"\""), "CSV quotes delimiters and Unicode");
         }
         using (var reopened = new Store(database)) Check(reopened.Query(0, 5000).Count == 4, "SQLite persists across reopen");
+
+        // INDEXED BY fails to prepare unless the planner can use the index for this exact condition.
+        const string usesValidIndex = "SELECT COUNT(*),MIN(bpm),AVG(bpm),MAX(bpm) FROM readings INDEXED BY readings_valid_time WHERE utc_ms>=0 AND utc_ms<5000 AND bpm>0 AND (contact IS NULL OR contact=1);";
+        ExecuteIsolatedSql(database, usesValidIndex);
+        Check(true, "statistics queries can read valid samples through the covering index");
+        ExecuteIsolatedSql(database, "DROP INDEX readings_valid_time;");
+        using (var upgraded = new Store(database)) {
+            var summary = upgraded.Summary(1000, 4000);
+            Check(summary.Count == 2 && summary.Min == 70 && summary.Max == 90 && upgraded.Chart(0, 5000).Count == 3,
+                "opening a database from before the covering index builds it from existing readings with unchanged results");
+        }
+        ExecuteIsolatedSql(database, usesValidIndex);
+        Check(true, "an upgraded database can use the covering index");
     }
 }

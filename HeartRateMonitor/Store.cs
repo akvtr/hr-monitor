@@ -14,6 +14,9 @@ namespace HeartRateMonitor
             "PRAGMA synchronous=FULL;",
             "CREATE TABLE IF NOT EXISTS readings (id INTEGER PRIMARY KEY AUTOINCREMENT, utc_ms INTEGER NOT NULL, session TEXT NOT NULL, device TEXT NOT NULL, bpm INTEGER NOT NULL, contact INTEGER, rr_ms TEXT NOT NULL, energy INTEGER);",
             "CREATE INDEX IF NOT EXISTS readings_time ON readings(utc_ms);",
+            // Lets statistics, charts and the calendar read valid samples without visiting each table row.
+            // The first open of an existing database builds it once; later opens find it immediately.
+            "CREATE INDEX IF NOT EXISTS readings_valid_time ON readings(utc_ms,bpm) WHERE " + ValidReadingCondition + ";",
             "CREATE TABLE IF NOT EXISTS sleep_intervals (id INTEGER PRIMARY KEY AUTOINCREMENT, from_ms INTEGER NOT NULL, to_ms INTEGER NOT NULL CHECK(to_ms>=from_ms));",
             "CREATE INDEX IF NOT EXISTS sleep_intervals_end ON sleep_intervals(to_ms);",
             "CREATE INDEX IF NOT EXISTS sleep_intervals_start ON sleep_intervals(from_ms) WHERE to_ms>from_ms;",

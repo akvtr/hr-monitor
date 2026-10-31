@@ -199,7 +199,7 @@ OSCは初期設定で有効、送信先はUDP `127.0.0.1:9000` です。VRChat�
 
 通常の保存先は `%LOCALAPPDATA%\HeartRateMonitor\` です。
 
-- **`heartrate.db`**: SQLiteデータベース本体。測定記録テーブル（`readings`）、睡眠ラベルテーブル（`sleep_intervals`）、および管理テーブル（`sleep_management`）が保存されます。WALモードおよび `FULL` 同期を使用します。
+- **`heartrate.db`**: SQLiteデータベース本体。測定記録テーブル（`readings`）、睡眠ラベルテーブル（`sleep_intervals`）、および管理テーブル（`sleep_management`）が保存されます。WALモードおよび `FULL` 同期を使用します。統計とグラフを高速化するため有効な測定値専用のインデックスを持ちます。旧バージョンのデータベースでは初回起動時に一度だけ構築するため、起動が少し遅くなることがあり、ファイルサイズは15%程度増えます。
 - **`settings.json`**: アプリケーション設定および前回接続した検証済み機器情報。
 - **`settings.json.bak`**: 設定変更時に自動保存される直前の設定ファイル。
 - **`connection.log`**: 現在のセッションの診断ログ（最大250行、UTF-8 BOM付き）。
