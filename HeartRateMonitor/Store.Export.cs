@@ -21,27 +21,25 @@ namespace HeartRateMonitor
         private long WriteCsv(Stream stream, long from, long to)
         {
             lock (gate) {
-                var s = Prepare("SELECT id,utc_ms,session,device,bpm,contact,rr_ms,energy FROM readings WHERE utc_ms>=? AND utc_ms<? ORDER BY utc_ms,id;");
-                try {
-                    BindInt(s, 1, from); BindInt(s, 2, to); long count = 0; int rc;
-                    using (var writer = new StreamWriter(stream, new UTF8Encoding(true), 1024, true)) {
-                        writer.WriteLine("utc_time,local_time,bpm,contact,rr_ms,energy_kj,device,session");
-                        while ((rc = Native.sqlite3_step(s)) == Native.Row) {
-                            var reading = Row(s);
-                            writer.WriteLine(string.Join(",",
-                                Csv(DateTimeOffset.FromUnixTimeMilliseconds(reading.UnixMs).ToString("O", CultureInfo.InvariantCulture)),
-                                Csv(reading.Time),
-                                reading.Bpm.ToString(CultureInfo.InvariantCulture),
-                                reading.Contact.HasValue ? (reading.Contact.Value ? "1" : "0") : "",
-                                Csv(reading.Rr),
-                                reading.Energy?.ToString(CultureInfo.InvariantCulture) ?? "",
-                                Csv(reading.Device),
-                                Csv(reading.Session)));
-                            count++;
-                        }
+                using (var s = new Statement(this, "SELECT id,utc_ms,session,device,bpm,contact,rr_ms,energy FROM readings WHERE utc_ms>=? AND utc_ms<? ORDER BY utc_ms,id;", from, to))
+                using (var writer = new StreamWriter(stream, new UTF8Encoding(true), 1024, true)) {
+                    long count = 0;
+                    writer.WriteLine("utc_time,local_time,bpm,contact,rr_ms,energy_kj,device,session");
+                    while (s.Read()) {
+                        var reading = Row(s);
+                        writer.WriteLine(string.Join(",",
+                            Csv(DateTimeOffset.FromUnixTimeMilliseconds(reading.UnixMs).ToString("O", CultureInfo.InvariantCulture)),
+                            Csv(reading.Time),
+                            reading.Bpm.ToString(CultureInfo.InvariantCulture),
+                            reading.Contact.HasValue ? (reading.Contact.Value ? "1" : "0") : "",
+                            Csv(reading.Rr),
+                            reading.Energy?.ToString(CultureInfo.InvariantCulture) ?? "",
+                            Csv(reading.Device),
+                            Csv(reading.Session)));
+                        count++;
                     }
-                    if (rc != Native.Done) Check(rc); return count;
-                } finally { Native.sqlite3_finalize(s); }
+                    return count;
+                }
             }
         }
     }

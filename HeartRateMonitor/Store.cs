@@ -8,6 +8,18 @@ namespace HeartRateMonitor
     public sealed partial class Store : IDisposable
     {
         private const string ValidReadingCondition = "bpm>0 AND (contact IS NULL OR contact=1)";
+        // Every open applies these, so each statement must be safe against existing user databases.
+        private static readonly string[] Schema = {
+            "PRAGMA journal_mode=WAL;",
+            "PRAGMA synchronous=FULL;",
+            "CREATE TABLE IF NOT EXISTS readings (id INTEGER PRIMARY KEY AUTOINCREMENT, utc_ms INTEGER NOT NULL, session TEXT NOT NULL, device TEXT NOT NULL, bpm INTEGER NOT NULL, contact INTEGER, rr_ms TEXT NOT NULL, energy INTEGER);",
+            "CREATE INDEX IF NOT EXISTS readings_time ON readings(utc_ms);",
+            "CREATE TABLE IF NOT EXISTS sleep_intervals (id INTEGER PRIMARY KEY AUTOINCREMENT, from_ms INTEGER NOT NULL, to_ms INTEGER NOT NULL CHECK(to_ms>=from_ms));",
+            "CREATE INDEX IF NOT EXISTS sleep_intervals_end ON sleep_intervals(to_ms);",
+            "CREATE INDEX IF NOT EXISTS sleep_intervals_start ON sleep_intervals(from_ms) WHERE to_ms>from_ms;",
+            "CREATE TABLE IF NOT EXISTS sleep_management(sleep_id INTEGER PRIMARY KEY,excluded INTEGER NOT NULL DEFAULT 0,ongoing INTEGER NOT NULL DEFAULT 0);",
+            "CREATE TRIGGER IF NOT EXISTS sleep_management_cleanup AFTER DELETE ON sleep_intervals BEGIN DELETE FROM sleep_management WHERE sleep_id=OLD.id; END;"
+        };
         private readonly string databasePath;
         private readonly object gate = new object();
         public Store(string path)
@@ -16,30 +28,24 @@ namespace HeartRateMonitor
             Directory.CreateDirectory(Path.GetDirectoryName(databasePath));
             try {
                 OpenDatabase();
-                Execute("PRAGMA journal_mode=WAL;");
-                Execute("PRAGMA synchronous=FULL;");
-                Execute("CREATE TABLE IF NOT EXISTS readings (id INTEGER PRIMARY KEY AUTOINCREMENT, utc_ms INTEGER NOT NULL, session TEXT NOT NULL, device TEXT NOT NULL, bpm INTEGER NOT NULL, contact INTEGER, rr_ms TEXT NOT NULL, energy INTEGER);");
-                Execute("CREATE INDEX IF NOT EXISTS readings_time ON readings(utc_ms);");
-                Execute("CREATE TABLE IF NOT EXISTS sleep_intervals (id INTEGER PRIMARY KEY AUTOINCREMENT, from_ms INTEGER NOT NULL, to_ms INTEGER NOT NULL CHECK(to_ms>=from_ms));");
-                Execute("CREATE INDEX IF NOT EXISTS sleep_intervals_end ON sleep_intervals(to_ms);");
-                Execute("CREATE INDEX IF NOT EXISTS sleep_intervals_start ON sleep_intervals(from_ms) WHERE to_ms>from_ms;");
-                EnsureSleepManagement();
+                foreach (string statement in Schema) Execute(statement);
             } catch { Dispose(); throw; }
         }
         // Keep related history queries consistent while other connections record or prune data.
-        internal T ReadSnapshot<T>(Func<T> read)
+        internal T ReadSnapshot<T>(Func<T> read) => InTransaction(read);
+        private T InTransaction<T>(Func<T> body)
         {
-            if (read == null) throw new ArgumentNullException(nameof(read));
+            if (body == null) throw new ArgumentNullException(nameof(body));
             lock (gate) {
                 Execute("BEGIN;");
                 try {
-                    T result = read();
+                    T result = body();
                     Execute("COMMIT;");
                     return result;
-                } catch (Exception readError) {
+                } catch (Exception failure) {
                     try { RollbackActiveTransaction(); }
                     catch (Exception rollbackError) {
-                        throw new AggregateException(Words.T("履歴読み込みとロールバックに失敗しました。", "History read and rollback both failed."), readError, rollbackError);
+                        throw new AggregateException(Words.T("データベース処理とロールバックに失敗しました。", "The database operation and its rollback both failed."), failure, rollbackError);
                     }
                     throw;
                 }
@@ -49,59 +55,50 @@ namespace HeartRateMonitor
         {
             if (row == null) throw new ArgumentNullException(nameof(row));
             lock (gate) {
-                var s = Prepare("INSERT INTO readings(utc_ms,session,device,bpm,contact,rr_ms,energy) VALUES(?,?,?,?,?,?,?);");
-                try {
-                    BindInt(s, 1, row.UnixMs); BindText(s, 2, row.Session); BindText(s, 3, row.Device); BindInt(s, 4, row.Bpm);
-                    if (row.Contact.HasValue) BindInt(s, 5, row.Contact.Value ? 1 : 0);
-                    BindText(s, 6, row.Rr); if (row.Energy.HasValue) BindInt(s, 7, row.Energy.Value);
-                    int rc = Native.sqlite3_step(s); if (rc != Native.Done) Check(rc);
-                    row.Id = Native.sqlite3_last_insert_rowid(db);
-                } finally { Native.sqlite3_finalize(s); }
+                using (var s = new Statement(this, "INSERT INTO readings(utc_ms,session,device,bpm,contact,rr_ms,energy) VALUES(?,?,?,?,?,?,?);")) {
+                    s.Bind(1, row.UnixMs); s.Bind(2, row.Session); s.Bind(3, row.Device); s.Bind(4, row.Bpm);
+                    if (row.Contact.HasValue) s.Bind(5, row.Contact.Value ? 1 : 0);
+                    s.Bind(6, row.Rr); if (row.Energy.HasValue) s.Bind(7, row.Energy.Value);
+                    s.Run();
+                    row.Id = LastInsertedId;
+                }
             }
         }
         public int DeleteBefore(long utcMs)
         {
-            return ReadSnapshot(() => {
-                var prune = Prepare("DELETE FROM sleep_intervals WHERE to_ms<=?;");
-                try {
-                    BindInt(prune, 1, utcMs); int rc = Native.sqlite3_step(prune); if (rc != Native.Done) Check(rc);
-                    PrunedSleepIntervals = Native.sqlite3_changes(db);
+            return InTransaction(() => {
+                using (var prune = new Statement(this, "DELETE FROM sleep_intervals WHERE to_ms<=?;", utcMs)) {
+                    prune.Run();
+                    PrunedSleepIntervals = ChangedRows;
                 }
-                finally { Native.sqlite3_finalize(prune); }
-                var s = Prepare("DELETE FROM readings WHERE utc_ms < ?;");
-                try {
-                    BindInt(s, 1, utcMs);
-                    int rc = Native.sqlite3_step(s); if (rc != Native.Done) Check(rc);
-                    return Native.sqlite3_changes(db);
-                } finally { Native.sqlite3_finalize(s); }
+                using (var s = new Statement(this, "DELETE FROM readings WHERE utc_ms < ?;", utcMs)) {
+                    s.Run();
+                    return ChangedRows;
+                }
             });
         }
-        private Reading Row(IntPtr s) => new Reading {
-            Id = Native.sqlite3_column_int64(s, 0), UnixMs = Native.sqlite3_column_int64(s, 1),
-            Session = ColumnText(s, 2), Device = ColumnText(s, 3),
-            Bpm = (int)Native.sqlite3_column_int64(s, 4),
-            Contact = Native.sqlite3_column_type(s, 5) == Native.Null ? (bool?)null : Native.sqlite3_column_int64(s, 5) != 0,
-            Rr = ColumnText(s, 6), Energy = Native.sqlite3_column_type(s, 7) == Native.Null ? (int?)null : (int)Native.sqlite3_column_int64(s, 7)
+        private static Reading Row(Statement s) => new Reading {
+            Id = s.Integer(0), UnixMs = s.Integer(1), Session = s.Text(2), Device = s.Text(3), Bpm = (int)s.Integer(4),
+            Contact = s.IsNull(5) ? (bool?)null : s.Integer(5) != 0,
+            Rr = s.Text(6), Energy = s.IsNull(7) ? (int?)null : (int)s.Integer(7)
         };
         public List<Reading> Query(long from, long to, int limit = 1000)
         {
             if (limit < 0) throw new ArgumentOutOfRangeException(nameof(limit));
             lock (gate) {
                 var result = new List<Reading>();
-                var s = Prepare("SELECT id,utc_ms,session,device,bpm,contact,rr_ms,energy FROM readings WHERE utc_ms>=? AND utc_ms<? ORDER BY utc_ms DESC,id DESC LIMIT ?;");
-                try { BindInt(s, 1, from); BindInt(s, 2, to); BindInt(s, 3, limit); int rc;
-                    while ((rc = Native.sqlite3_step(s)) == Native.Row) result.Add(Row(s));
-                    if (rc != Native.Done) Check(rc); return result;
-                } finally { Native.sqlite3_finalize(s); }
+                using (var s = new Statement(this, "SELECT id,utc_ms,session,device,bpm,contact,rr_ms,energy FROM readings WHERE utc_ms>=? AND utc_ms<? ORDER BY utc_ms DESC,id DESC LIMIT ?;", from, to, limit))
+                    while (s.Read()) result.Add(Row(s));
+                return result;
             }
         }
         public HistorySummary Summary(long from, long to)
         {
             lock (gate) {
-                var s = Prepare("SELECT COUNT(*),MIN(bpm),AVG(bpm),MAX(bpm) FROM readings WHERE utc_ms>=? AND utc_ms<? AND " + ValidReadingCondition + ";");
-                try { BindInt(s, 1, from); BindInt(s, 2, to); int rc = Native.sqlite3_step(s); if (rc != Native.Row) Check(rc);
-                    return new HistorySummary { Count = Native.sqlite3_column_int64(s, 0), Min = (int)Native.sqlite3_column_int64(s, 1), Average = Native.sqlite3_column_double(s, 2), Max = (int)Native.sqlite3_column_int64(s, 3) };
-                } finally { Native.sqlite3_finalize(s); }
+                using (var s = new Statement(this, "SELECT COUNT(*),MIN(bpm),AVG(bpm),MAX(bpm) FROM readings WHERE utc_ms>=? AND utc_ms<? AND " + ValidReadingCondition + ";", from, to)) {
+                    s.Read();
+                    return new HistorySummary { Count = s.Integer(0), Min = (int)s.Integer(1), Average = s.Real(2), Max = (int)s.Integer(3) };
+                }
             }
         }
         public List<DailyActivity> DailyActivity(DateTime firstDay, DateTime lastDay, TimeZoneInfo zone)
@@ -111,44 +108,38 @@ namespace HeartRateMonitor
             if (zone == null) throw new ArgumentNullException(nameof(zone));
             lock (gate) {
                 var result = new List<DailyActivity>();
-                var s = Prepare("SELECT COUNT(*) FROM readings WHERE utc_ms>=? AND utc_ms<? AND " + ValidReadingCondition + ";");
-                try {
+                using (var s = new Statement(this, "SELECT COUNT(*) FROM readings WHERE utc_ms>=? AND utc_ms<? AND " + ValidReadingCondition + ";")) {
                     long from = HeartRateMonitor.DailyActivity.Midnight(firstDay, zone);
                     for (var date = firstDay; date <= lastDay; date = date.AddDays(1)) {
                         long to = HeartRateMonitor.DailyActivity.Midnight(date.AddDays(1), zone);
-                        BindInt(s, 1, from); BindInt(s, 2, to);
-                        int rc = Native.sqlite3_step(s); if (rc != Native.Row) Check(rc);
-                        result.Add(new DailyActivity { Date = date, Count = Native.sqlite3_column_int64(s, 0) });
-                        Check(Native.sqlite3_reset(s));
+                        s.Bind(1, from); s.Bind(2, to);
+                        s.Read();
+                        result.Add(new DailyActivity { Date = date, Count = s.Integer(0) });
+                        s.Reset();
                         from = to;
                     }
-                    return result;
-                } finally { Native.sqlite3_finalize(s); }
+                }
+                return result;
             }
         }
         public TimeWindow Bounds()
         {
             lock (gate) {
                 // Read both ends of readings_time instead of aggregating every indexed row.
-                var s = Prepare("SELECT (SELECT utc_ms FROM readings ORDER BY utc_ms LIMIT 1),(SELECT utc_ms FROM readings ORDER BY utc_ms DESC LIMIT 1);");
-                try {
-                    int rc = Native.sqlite3_step(s); if (rc != Native.Row) Check(rc);
-                    if (Native.sqlite3_column_type(s, 0) == Native.Null) return null;
-                    long first = Native.sqlite3_column_int64(s, 0), last = Native.sqlite3_column_int64(s, 1);
-                    return new TimeWindow(first, last + 1);
-                } finally { Native.sqlite3_finalize(s); }
+                using (var s = new Statement(this, "SELECT (SELECT utc_ms FROM readings ORDER BY utc_ms LIMIT 1),(SELECT utc_ms FROM readings ORDER BY utc_ms DESC LIMIT 1);")) {
+                    s.Read();
+                    return s.IsNull(0) ? null : new TimeWindow(s.Integer(0), s.Integer(1) + 1);
+                }
             }
         }
         public List<ChartPoint> Chart(long from, long to, int maximumPoints = 400)
         {
             lock (gate) {
                 long bucket = ChartBuckets.Width(from, to, maximumPoints);
-                var s = Prepare("SELECT MIN(utc_ms),AVG(bpm),MIN(bpm),MAX(bpm) FROM readings WHERE utc_ms>=? AND utc_ms<? AND " + ValidReadingCondition + " GROUP BY (utc_ms-?)/? ORDER BY MIN(utc_ms);");
-                try { BindInt(s, 1, from); BindInt(s, 2, to); BindInt(s, 3, from); BindInt(s, 4, bucket);
-                    var points = new List<ChartPoint>(); int rc;
-                    while ((rc = Native.sqlite3_step(s)) == Native.Row) points.Add(new ChartPoint { UnixMs = Native.sqlite3_column_int64(s, 0), Bpm = Native.sqlite3_column_double(s, 1), Min = Native.sqlite3_column_double(s, 2), Max = Native.sqlite3_column_double(s, 3) });
-                    if (rc != Native.Done) Check(rc); return points;
-                } finally { Native.sqlite3_finalize(s); }
+                var points = new List<ChartPoint>();
+                using (var s = new Statement(this, "SELECT MIN(utc_ms),AVG(bpm),MIN(bpm),MAX(bpm) FROM readings WHERE utc_ms>=? AND utc_ms<? AND " + ValidReadingCondition + " GROUP BY (utc_ms-?)/? ORDER BY MIN(utc_ms);", from, to, from, bucket))
+                    while (s.Read()) points.Add(new ChartPoint { UnixMs = s.Integer(0), Bpm = s.Real(1), Min = s.Real(2), Max = s.Real(3) });
+                return points;
             }
         }
     }

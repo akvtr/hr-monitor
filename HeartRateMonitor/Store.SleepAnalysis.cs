@@ -11,7 +11,6 @@ namespace HeartRateMonitor
             firstDay = firstDay.Date; lastDay = lastDay.Date;
             if (lastDay < firstDay || (lastDay - firstDay).TotalDays > 366) throw new ArgumentOutOfRangeException(nameof(lastDay));
             long from = SleepDayBoundary(firstDay, zone, boundaryHour), to = SleepDayBoundary(lastDay.AddDays(1), zone, boundaryHour);
-            lock (gate) { EnsureSleepManagement(); }
             return ReadSnapshot(() => {
                 var result = new SleepAnalysis();
                 var included = new List<SleepInterval>();

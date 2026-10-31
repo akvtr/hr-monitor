@@ -28,12 +28,6 @@ namespace HeartRateMonitor
             Marshal.Copy(p, bytes, 0, length);
             return utf8Encoding.GetString(bytes);
         }
-        private static string ColumnText(IntPtr statement, int column)
-        {
-            // SQLite text values have an explicit byte length and can contain embedded NULs.
-            IntPtr text = Native.sqlite3_column_text(statement, column);
-            return Text(text, Native.sqlite3_column_bytes(statement, column));
-        }
 
         private void Check(int rc) { if (rc != Native.Ok) throw new IOException("SQLite: " + Text(Native.sqlite3_errmsg(db))); }
         private IntPtr Prepare(string sql)
@@ -46,25 +40,16 @@ namespace HeartRateMonitor
         private void Execute(string sql)
         {
             lock (gate) {
-                var statement = Prepare(sql);
-                try {
-                    int result;
-                    do { result = Native.sqlite3_step(statement); } while (result == Native.Row);
-                    if (result != Native.Done) Check(result);
-                } finally { Native.sqlite3_finalize(statement); }
+                using (var statement = new Statement(this, sql)) statement.Run();
             }
         }
+        private int ChangedRows => Native.sqlite3_changes(db);
+        private long LastInsertedId => Native.sqlite3_last_insert_rowid(db);
         private void RollbackActiveTransaction()
         {
             // A closed connection or an automatic SQLite rollback already ended the transaction.
             if (db != IntPtr.Zero && Native.sqlite3_get_autocommit(db) == 0) Execute("ROLLBACK;");
         }
-        private void BindText(IntPtr s, int n, string text)
-        {
-            var bytes = Utf8(text ?? "");
-            Check(Native.sqlite3_bind_text(s, n, bytes, bytes.Length - 1, Native.Transient));
-        }
-        private void BindInt(IntPtr s, int n, long number) => Check(Native.sqlite3_bind_int64(s, n, number));
 
         public void Dispose()
         {
@@ -73,6 +58,45 @@ namespace HeartRateMonitor
                 Native.sqlite3_close_v2(db);
                 db = IntPtr.Zero;
             }
+        }
+        // Finalizes on every exit path so a failed step or bind cannot leak a prepared statement.
+        private sealed class Statement : IDisposable
+        {
+            private readonly Store store;
+            private readonly IntPtr handle;
+            internal Statement(Store store, string sql, params long[] values)
+            {
+                this.store = store;
+                handle = store.Prepare(sql);
+                try { for (int i = 0; i < values.Length; i++) Bind(i + 1, values[i]); }
+                catch { Dispose(); throw; }
+            }
+            internal void Bind(int index, long value) => store.Check(Native.sqlite3_bind_int64(handle, index, value));
+            internal void Bind(int index, string value)
+            {
+                var bytes = Utf8(value ?? "");
+                store.Check(Native.sqlite3_bind_text(handle, index, bytes, bytes.Length - 1, Native.Transient));
+            }
+            // Returns true while a row is available; statement failures throw instead of ending the rows.
+            internal bool Read()
+            {
+                int rc = Native.sqlite3_step(handle);
+                if (rc == Native.Row) return true;
+                if (rc != Native.Done) store.Check(rc);
+                return false;
+            }
+            internal void Run() { while (Read()) { } }
+            internal void Reset() => store.Check(Native.sqlite3_reset(handle));
+            internal bool IsNull(int column) => Native.sqlite3_column_type(handle, column) == Native.Null;
+            internal long Integer(int column) => Native.sqlite3_column_int64(handle, column);
+            internal double Real(int column) => Native.sqlite3_column_double(handle, column);
+            internal string Text(int column)
+            {
+                // SQLite text values have an explicit byte length and can contain embedded NULs.
+                IntPtr text = Native.sqlite3_column_text(handle, column);
+                return Store.Text(text, Native.sqlite3_column_bytes(handle, column));
+            }
+            public void Dispose() => Native.sqlite3_finalize(handle);
         }
         private static class Native
         {
