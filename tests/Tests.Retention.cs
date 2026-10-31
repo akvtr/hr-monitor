@@ -94,6 +94,37 @@ internal static partial class Tests
         }
     }
 
+    private static void TestRetentionBatches(string folder)
+    {
+        string storeDatabase = Path.Combine(folder, "retention-store-batches.db");
+        using (var store = new Store(storeDatabase)) {
+            foreach (long time in new long[] { 1000, 2000, 3000, 4000 }) store.Add(new Reading { UnixMs = time, Bpm = 70 });
+            store.SaveSleepInterval(new SleepInterval { From = 100, To = 200 });
+            Check(store.DeleteBefore(3500, 2) == 2 && store.PrunedSleepIntervals == 1, "a retention batch removes at most its row limit along with ended sleep labels");
+            Check(store.Query(0, 5000).Select(row => row.UnixMs).SequenceEqual(new long[] { 4000, 3000 }), "a retention batch removes the oldest expired readings first");
+            Check(store.DeleteBefore(3500, 2) == 1 && store.DeleteBefore(3500, 2) == 0, "repeated batches finish at the cutoff and then report nothing to delete");
+            Check(store.Query(0, 5000).Single().UnixMs == 4000, "retention batches keep readings at or after the cutoff");
+        }
+
+        string database = Path.Combine(folder, "retention-engine-batches.db");
+        long expired = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - 10 * DayMilliseconds;
+        using (var store = new Store(database))
+            for (int i = 0; i < 7; i++) store.Add(new Reading { UnixMs = expired + i, Bpm = 70 });
+        int notifications = 0;
+        using (var deleted = new ManualResetEventSlim()) {
+            var engine = new RecordingEngine(database, new Settings { OscEnabled = false }, TimeSpan.FromSeconds(30), 2);
+            engine.RetentionChanged += () => { Interlocked.Increment(ref notifications); deleted.Set(); };
+            try {
+                engine.Configure(new Settings { OscEnabled = false, RetentionDays = 1 });
+                Check(deleted.Wait(3000), "a policy change finishes a multi-batch cleanup without waiting for the next scheduled check");
+                using (var store = new Store(database)) Check(store.Bounds() == null, "batched cleanup removes every expired reading");
+                Thread.Sleep(200);
+                Check(Volatile.Read(ref notifications) == 1, "one cleanup notifies observers once regardless of its batch count");
+            } finally { engine.StopAsync().GetAwaiter().GetResult(); }
+        }
+        Throws<ArgumentOutOfRangeException>(() => new RecordingEngine(database, new Settings(), TimeSpan.FromSeconds(1), 0), "retention batches must be able to delete rows");
+    }
+
     private static void TestStartupRetention(string folder)
     {
         string startupRetentionDatabase = Path.Combine(folder, "retention-startup.db");

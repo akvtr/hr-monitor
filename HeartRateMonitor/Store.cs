@@ -8,6 +8,7 @@ namespace HeartRateMonitor
     public sealed partial class Store : IDisposable
     {
         private const string ValidReadingCondition = "bpm>0 AND (contact IS NULL OR contact=1)";
+        private const int UnlimitedRows = -1;
         // Every open applies these, so each statement must be safe against existing user databases.
         private static readonly string[] Schema = {
             "PRAGMA journal_mode=WAL;",
@@ -69,14 +70,16 @@ namespace HeartRateMonitor
                 }
             }
         }
-        public int DeleteBefore(long utcMs)
+        public int DeleteBefore(long utcMs) => DeleteBefore(utcMs, UnlimitedRows);
+        // Deletes the oldest expired readings first. A bounded count keeps each write transaction short.
+        internal int DeleteBefore(long utcMs, int maximumRows)
         {
             return InTransaction(() => {
                 using (var prune = new Statement(this, "DELETE FROM sleep_intervals WHERE to_ms<=?;", utcMs)) {
                     prune.Run();
                     PrunedSleepIntervals = ChangedRows;
                 }
-                using (var s = new Statement(this, "DELETE FROM readings WHERE utc_ms < ?;", utcMs)) {
+                using (var s = new Statement(this, "DELETE FROM readings WHERE id IN (SELECT id FROM readings WHERE utc_ms<? ORDER BY utc_ms,id LIMIT ?);", utcMs, maximumRows)) {
                     s.Run();
                     return ChangedRows;
                 }

@@ -107,6 +107,7 @@ internal static partial class Tests
             TestSleepDeletion(folder);
             TestOyasumiDiscoveryCancellation(folder);
             TestRetentionBoundary(folder);
+            TestRetentionBatches(folder);
             TestStartupRetention(folder);
             TestIdleRetention(folder);
             TestQueueDrain(folder);

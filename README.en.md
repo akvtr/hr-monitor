@@ -217,7 +217,7 @@ If settings cannot be loaded, the app displays a warning and starts in safe mode
 Set retention under **Settings → Data storage**:
 
 - **Options**: **Unlimited** (default), **1 day**, **7 days**, **30 days**, **90 days**, or **365 days**. Retention defaults to Unlimited when migrating from settings without a retention field.
-- **Automatic Cleanup Timing**: With finite retention, readings older than the selected number of 24-hour days relative to the current time are automatically deleted at startup, after policy changes, and during checks every minute while running. **Existing readings are included.**
+- **Automatic Cleanup Timing**: With finite retention, readings older than the selected number of 24-hour days relative to the current time are automatically deleted at startup, after policy changes, and during checks every minute while running. **Existing readings are included.** While running, large cleanups proceed in small batches so recording and OSC continue.
 - **Sleep Label Cutoff**: Sleep labels ending at or before the cutoff time are permanently deleted too. Intervals crossing the cutoff keep their original timestamps.
 - **Active Policy Notice**: The active policy appears on Live and History.
 

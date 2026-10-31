@@ -9,6 +9,7 @@ namespace HeartRateMonitor
     {
         private const int IdleWaitMilliseconds = 30000;
         private const int MinimumWaitMilliseconds = 1;
+        private const int DefaultRetentionBatchRows = 5000;
         private enum WorkKind { Reading, OscTest, Retention, Configure }
         private sealed class Work
         {
@@ -26,6 +27,9 @@ namespace HeartRateMonitor
         private readonly ReceptionTimer receptionTimer = new ReceptionTimer();
         private bool timeoutSent;
         private Settings timeoutConfiguration;
+        private readonly int retentionBatchRows;
+        private TimeSpan nextRetention;
+        private bool retentionDeleted;
         public event Action<Reading, string, string> Processed;
         public event Action<OscTransmission> Transmitted;
         public event Action<string> Error;
@@ -34,10 +38,12 @@ namespace HeartRateMonitor
         public string StartupRetentionError { get; private set; }
         public RecordingEngine(string database, Settings initial)
             : this(database, initial, TimeSpan.FromMinutes(1)) { }
-        internal RecordingEngine(string database, Settings initial, TimeSpan retentionInterval)
+        internal RecordingEngine(string database, Settings initial, TimeSpan retentionInterval, int retentionBatchRows = DefaultRetentionBatchRows)
         {
             if (retentionInterval <= TimeSpan.Zero || retentionInterval > TimeSpan.FromMinutes(1)) throw new ArgumentOutOfRangeException(nameof(retentionInterval));
+            if (retentionBatchRows < 1) throw new ArgumentOutOfRangeException(nameof(retentionBatchRows));
             if (initial == null) throw new ArgumentNullException(nameof(initial));
+            this.retentionBatchRows = retentionBatchRows;
             settings = initial.Copy();
             settings.Validate();
             var store = new Store(database);
@@ -50,17 +56,18 @@ namespace HeartRateMonitor
         {
             using (store)
             using (var osc = new OscSender()) {
-                var nextRetention = retentionInterval;
+                nextRetention = retentionInterval;
                 while (true) {
                     if (!queue.IsCompleted) CheckOscTimeout(osc);
-                    var remaining = nextRetention - retentionClock.Elapsed;
-                    if (remaining <= TimeSpan.Zero) {
-                        nextRetention = retentionClock.Elapsed + retentionInterval;
-                        PruneExpired(store);
-                        continue;
+                    if (retentionClock.Elapsed >= nextRetention) {
+                        // One bounded batch per pass: queued readings and OSC run between batches,
+                        // so a large cleanup cannot silence the avatar or block other database writers.
+                        bool moreExpired = PruneExpiredBatch(store);
+                        nextRetention = retentionClock.Elapsed + (moreExpired ? TimeSpan.Zero : retentionInterval);
                     }
+                    double remaining = (nextRetention - retentionClock.Elapsed).TotalMilliseconds;
                     Work work;
-                    int waitMilliseconds = (int)Math.Ceiling(Math.Min(SilenceWaitMilliseconds(), remaining.TotalMilliseconds));
+                    int waitMilliseconds = (int)Math.Ceiling(Math.Max(0, Math.Min(SilenceWaitMilliseconds(), remaining)));
                     if (!queue.TryTake(out work, waitMilliseconds)) {
                         if (queue.IsCompleted) break;
                         continue;
@@ -74,7 +81,7 @@ namespace HeartRateMonitor
             switch (work.Kind) {
                 case WorkKind.Reading: ProcessReading(store, osc, work.Reading); break;
                 case WorkKind.OscTest: ProcessOscTest(osc, work); break;
-                case WorkKind.Retention: PruneExpired(store); break;
+                case WorkKind.Retention: nextRetention = TimeSpan.Zero; break;
                 case WorkKind.Configure: break;
                 default: throw new InvalidOperationException("Unknown recording work kind.");
             }
@@ -112,14 +119,24 @@ namespace HeartRateMonitor
                 return "sent";
             } catch (Exception ex) { NotifyObservers(OscFailed, handler => handler(ex.Message)); return "error"; }
         }
-        private void PruneExpired(Store store)
+        // Returns true when a full batch suggests more expired rows remain.
+        private bool PruneExpiredBatch(Store store)
         {
             try {
                 var cutoff = settings.RetentionCutoff(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-                if (cutoff.HasValue && (store.DeleteBefore(cutoff.Value) > 0 || store.PrunedSleepIntervals > 0))
-                    NotifyObservers(RetentionChanged, handler => handler());
+                if (cutoff.HasValue) {
+                    int deleted = store.DeleteBefore(cutoff.Value, retentionBatchRows);
+                    retentionDeleted |= deleted > 0 || store.PrunedSleepIntervals > 0;
+                    if (deleted == retentionBatchRows) return true;
+                }
             }
             catch (Exception ex) { NotifyObservers(Error, handler => handler(Words.T("古い記録の削除に失敗しました: ", "Could not delete expired recordings: ") + ex.Message), reportErrors: false); }
+            // Observers reload history, so notify once per cleanup rather than once per batch.
+            if (retentionDeleted) {
+                retentionDeleted = false;
+                NotifyObservers(RetentionChanged, handler => handler());
+            }
+            return false;
         }
         private int DeleteExpired(Store store)
         {
