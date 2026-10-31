@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 
 namespace HeartRateMonitor
 {
@@ -44,40 +43,6 @@ namespace HeartRateMonitor
             long shift = Math.Max(domain.From - selection.From, Math.Min(domain.To - width - selection.From, delta));
             long from = selection.From + shift;
             return new TimeWindow(from, from + width);
-        }
-        public static TimeWindow Resize(TimeWindow domain, TimeWindow selection, bool left, long time)
-        {
-            selection = Clamp(domain, selection);
-            long minimum = Math.Min(MinimumWidth, domain.To - domain.From);
-            return left ? new TimeWindow(Math.Max(domain.From, Math.Min(selection.To - minimum, time)), selection.To)
-                : new TimeWindow(selection.From, Math.Min(domain.To, Math.Max(selection.From + minimum, time)));
-        }
-        // A bounded preview derived exclusively from chronological recorded bucket averages.
-        // Exact statistics are queried separately after interaction ends.
-        public static List<ChartPoint> Preview(List<ChartPoint> source, TimeWindow range, int maximum = 400)
-        {
-            if (source == null) throw new ArgumentNullException(nameof(source));
-            if (range == null) throw new ArgumentNullException(nameof(range));
-            var result = new List<ChartPoint>();
-            long width = ChartBuckets.Width(range.From, range.To, maximum), group = -1;
-            long? previous = null;
-            ChartPoint aggregate = null; int count = 0;
-            foreach (var point in source) {
-                if (point == null || (previous.HasValue && point.UnixMs < previous.Value))
-                    throw new ArgumentException("Preview requires non-null chart points in chronological order.", nameof(source));
-                previous = point.UnixMs;
-                if (point.UnixMs < range.From || point.UnixMs >= range.To) continue;
-                long next = (point.UnixMs - range.From) / width;
-                if (aggregate == null || next != group) {
-                    if (aggregate != null) aggregate.Bpm /= count;
-                    aggregate = new ChartPoint { UnixMs = point.UnixMs, Min = point.Min, Max = point.Max };
-                    result.Add(aggregate); group = next; count = 0;
-                }
-                aggregate.Bpm += point.Bpm; count++;
-                aggregate.Min = Math.Min(aggregate.Min, point.Min); aggregate.Max = Math.Max(aggregate.Max, point.Max);
-            }
-            if (aggregate != null) aggregate.Bpm /= count;
-            return result;
         }
     }
 }

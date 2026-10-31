@@ -46,60 +46,26 @@ internal static partial class Tests
             Check(right.From == origin + 400000 && right.To == edgeDomain.To && left.From == origin && left.To == origin + 600000,
                 "pan preserves direction and width near integer timestamp limit " + origin);
         }
-        var resized = HistorySelection.Resize(domain, range, true, 3600000);
-        Check(resized.From == range.To - 60000 && resized.To == range.To, "left range handle cannot cross right handle");
-        resized = HistorySelection.Resize(domain, range, false, 0);
-        Check(resized.From == range.From && resized.To == range.From + 60000, "right range handle cannot cross left handle");
-        resized = HistorySelection.Resize(domain, range, false, long.MaxValue);
-        Check(resized.To == domain.To && resized.From == range.From, "range zoom clamps to retained data");
         var shortened = HistorySelection.Clamp(new TimeWindow(1500000, 1700000), range);
         Check(shortened.From == 1500000 && shortened.To == 1700000, "retention shrinking the domain clamps both selection boundaries");
         var single = HistorySelection.Clamp(new TimeWindow(1000, 1001), range);
         Check(single.From == 1000 && single.To == 1001, "single reading selection remains valid");
         var oversized = HistorySelection.Clamp(domain, new TimeWindow(-60000, 90000000));
         Check(oversized.From == 0 && oversized.To == domain.To, "all-data preset covers available domain");
-        var points = new List<ChartPoint>();
-        for (int i = 0; i <= 3600; i++) points.Add(new ChartPoint { UnixMs = i * 1000L, Bpm = 60 + i % 20, Min = 50, Max = 100 });
-        var preview = HistorySelection.Preview(points, new TimeWindow(600000, 1200000), 100);
-        Check(preview.Count <= 100 && preview.All(p => p.UnixMs >= 600000 && p.UnixMs < 1200000), "drag preview is bounded and respects half-open selected range");
-        Check(preview.All(p => p.Min == 50 && p.Max == 100 && p.Bpm >= 60 && p.Bpm <= 79), "drag preview preserves recorded extrema");
-        Check(points[600].Bpm == 60 && points.Count == 3601, "drag preview leaves cached measurements unchanged");
-        Check(HistorySelection.Preview(points, new TimeWindow(4000000, 4600000)).Count == 0, "empty selected period never fabricates points");
     }
 
     private static void TestChartAggregationBoundaries(string folder)
     {
-        var range = new TimeWindow(0, 2000);
-        var source = new List<ChartPoint> {
-            new ChartPoint { UnixMs = 0, Bpm = 60, Min = 50, Max = 70 },
-            new ChartPoint { UnixMs = 0, Bpm = 100, Min = 90, Max = 110 },
-            new ChartPoint { UnixMs = 1000, Bpm = 80, Min = 70, Max = 90 },
-            new ChartPoint { UnixMs = 2000, Bpm = 999, Min = 999, Max = 999 }
-        };
-        var preview = HistorySelection.Preview(source, range, 2);
-        Check(preview.Count == 2 && preview[0].UnixMs == 0 && preview[0].Bpm == 80 && preview[0].Min == 50 && preview[0].Max == 110 && preview[1].Bpm == 80,
-            "preview combines duplicate timestamps, preserves extrema and excludes the end boundary");
-        foreach (int maximum in new[] { 0, -1, 14401, int.MaxValue })
-            Throws<ArgumentOutOfRangeException>(() => HistorySelection.Preview(source, range, maximum), "preview rejects invalid bucket limits: " + maximum);
-        Throws<ArgumentException>(() => HistorySelection.Preview(new List<ChartPoint> { source[0], source[2], source[1] }, range, 2),
-            "preview rejects out-of-order points instead of exceeding its bucket limit");
-        Throws<ArgumentNullException>(() => HistorySelection.Preview(null, range), "preview rejects a missing source explicitly");
-        Throws<ArgumentNullException>(() => HistorySelection.Preview(source, null), "preview rejects a missing range explicitly");
-        Throws<ArgumentException>(() => HistorySelection.Preview(new List<ChartPoint> { null }, range), "preview rejects a missing point explicitly");
-        Throws<OverflowException>(() => HistorySelection.Preview(source, new TimeWindow(long.MinValue, long.MaxValue)), "preview rejects intervals with an unrepresentable width");
-
         var wide = new TimeWindow(0, long.MaxValue);
         var widePoints = new List<ChartPoint> {
             new ChartPoint { UnixMs = 0, Bpm = 60, Min = 60, Max = 60 },
             new ChartPoint { UnixMs = long.MaxValue / 2, Bpm = 80, Min = 80, Max = 80 },
             new ChartPoint { UnixMs = long.MaxValue - 1, Bpm = 100, Min = 100, Max = 100 }
         };
-        preview = HistorySelection.Preview(widePoints, wide, 2);
-        Check(preview.Count == 2 && preview[0].Bpm == 70 && preview[1].Bpm == 100, "preview ceiling division does not overflow a representable wide interval");
         using (var store = new Store(Path.Combine(folder, "bucket-boundaries.db"))) {
             foreach (var point in widePoints) store.Add(new Reading { UnixMs = point.UnixMs, Bpm = (int)point.Bpm });
             var chart = store.Chart(wide.From, wide.To, 2);
-            Check(chart.Count == 2 && chart[0].Bpm == 70 && chart[1].Bpm == 100, "SQLite and preview aggregation use the same bounded bucket width at integer limits");
+            Check(chart.Count == 2 && chart[0].Bpm == 70 && chart[1].Bpm == 100, "chart bucket width stays bounded and does not overflow a representable wide interval");
             foreach (int maximum in new[] { 0, -1, 14401, int.MaxValue })
                 Throws<ArgumentOutOfRangeException>(() => store.Chart(0, 2000, maximum), "SQLite chart rejects invalid bucket limits: " + maximum);
             Throws<OverflowException>(() => store.Chart(long.MinValue, long.MaxValue), "chart rejects intervals whose width cannot fit a signed timestamp");
@@ -198,7 +164,6 @@ internal static partial class Tests
         var spring = new DateTime(2024, 3, 10); var autumn = new DateTime(2024, 11, 3);
         Check(DailyActivity.Midnight(spring.AddDays(1), pacific) - DailyActivity.Midnight(spring, pacific) == 23 * 3600000L, "calendar respects 23-hour daylight-saving day");
         Check(DailyActivity.Midnight(autumn.AddDays(1), pacific) - DailyActivity.Midnight(autumn, pacific) == 25 * 3600000L, "calendar respects 25-hour daylight-saving day");
-        Check(new long[] { 0, 1, 599, 600, 3599, 3600, 10799, 10800 }.Select(DailyActivity.Level).SequenceEqual(new[] { 0, 1, 1, 2, 2, 3, 3, 4 }), "calendar color thresholds are fixed sample counts");
     }
 
     private static void TestMidnightTransitions(string folder)

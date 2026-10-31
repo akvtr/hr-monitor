@@ -30,12 +30,6 @@ namespace HeartRateMonitor
             bool highContrast = SystemParameters.HighContrast;
             bool dark = !highContrast && IsDark(mode);
             var colors = new Dictionary<string, string[]> {
-                { "Activity0", new[] { "#C5D4D0", "#4B5056" } },
-                { "Activity1", new[] { "#A0C9C0", "#3E536F" } },
-                { "Activity2", new[] { "#6AA99B", "#597EA9" } },
-                { "Activity3", new[] { "#3B8979", "#7CA4D4" } },
-                { "Activity4", new[] { "#167868", "#AACBFA" } },
-                { "Scrim", new[] { "#66000000", "#99000000" } },
                 { "Background", new[] { "#F1F6F5", "#161616" } },
                 { "Surface", new[] { "#FFFFFF", "#202020" } },
                 { "SurfaceRaised", new[] { "#FFFFFF", "#252525" } },
@@ -51,25 +45,21 @@ namespace HeartRateMonitor
                 { "AccentSoft", new[] { "#E5F4EF", "#27364A" } },
                 { "AccentInk", new[] { "#FFFFFF", "#101C2F" } },
                 { "Success", new[] { "#176D49", "#8BCC9B" } },
-                { "SuccessSoft", new[] { "#E2F5EC", "#26392C" } },
                 { "Warning", new[] { "#825000", "#F0C36C" } },
-                { "WarningSoft", new[] { "#FFF4D6", "#48391C" } },
                 { "Danger", new[] { "#B04439", "#FF9588" } },
                 { "DangerSoft", new[] { "#FCE9E7", "#452522" } }
             };
             if (highContrast) {
                 var system = new Dictionary<string, Brush> {
-                    { "Scrim", SystemColors.WindowBrush }, { "Background", SystemColors.WindowBrush }, { "Surface", SystemColors.WindowBrush }, { "SurfaceRaised", SystemColors.WindowBrush },
+                    { "Background", SystemColors.WindowBrush }, { "Surface", SystemColors.WindowBrush }, { "SurfaceRaised", SystemColors.WindowBrush },
                     { "SurfaceAlt", SystemColors.ControlBrush }, { "Input", SystemColors.WindowBrush }, { "Text", SystemColors.WindowTextBrush },
                     { "TextMuted", SystemColors.ControlTextBrush }, { "Line", SystemColors.WindowTextBrush }, { "ChartGrid", SystemColors.GrayTextBrush },
                     { "Hover", SystemColors.ControlBrush }, { "Focus", SystemColors.HighlightBrush }, { "Accent", SystemColors.HighlightBrush },
                     { "AccentSoft", SystemColors.ControlBrush }, { "AccentInk", SystemColors.HighlightTextBrush },
-                    { "Success", SystemColors.WindowTextBrush }, { "SuccessSoft", SystemColors.ControlBrush },
-                    { "Warning", SystemColors.WindowTextBrush }, { "WarningSoft", SystemColors.ControlBrush },
+                    { "Success", SystemColors.WindowTextBrush }, { "Warning", SystemColors.WindowTextBrush },
                     { "Danger", SystemColors.WindowTextBrush }, { "DangerSoft", SystemColors.ControlBrush }
                 };
                 foreach (var pair in system) window.Resources[pair.Key] = pair.Value;
-                for (int i = 0; i <= 4; i++) window.Resources["Activity" + i] = i == 0 ? SystemColors.ControlBrush : SystemColors.HighlightBrush;
             } else foreach (var pair in colors) {
                     var target = (Color)ColorConverter.ConvertFromString(pair.Value[dark ? 1 : 0]);
                     var previous = window.Resources[pair.Key] as SolidColorBrush;

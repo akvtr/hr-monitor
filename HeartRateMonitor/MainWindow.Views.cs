@@ -81,13 +81,6 @@ namespace HeartRateMonitor
             if (!string.IsNullOrWhiteSpace(helper)) { var note = Label(helper, 11); note.Margin = new Thickness(0, -8, 0, 12); stack.Children.Add(note); }
             return stack;
         }
-        private static UIElement ScrollPage(Grid grid, double minimumHeight)
-        {
-            grid.MinHeight = minimumHeight;
-            var scroll = new ScrollViewer { Content = grid, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-            scroll.SizeChanged += (s, e) => grid.Height = Math.Max(minimumHeight, scroll.ActualHeight);
-            return scroll;
-        }
         private void BuildUi()
         {
             if (connectionPopup != null) connectionPopup.IsOpen = false;
