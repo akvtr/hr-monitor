@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
@@ -26,6 +27,8 @@ namespace HeartRateMonitor
         private long? sleepSelectedId;
         private bool sleepManagementLoading, sleepManagementDirty = true;
         private DateTime sleepManagementRefreshAt = DateTime.MinValue, sleepManagementNextMinute = DateTime.MinValue;
+        private SleepRecord SelectedSleepRecord => sleepAnalysis?.Records.FirstOrDefault(r => r.Interval.Id == sleepSelectedId);
+        private IEnumerable<SleepRecord> SleepRecordsNewestFirst => sleepAnalysis.Records.OrderByDescending(r => r.Interval.From).ThenByDescending(r => r.Interval.Id);
 
         private UIElement SleepManagementView()
         {
@@ -158,7 +161,7 @@ namespace HeartRateMonitor
             } finally {
                 if (revision == sleepManagementRevision) {
                     sleepManagementLoading = false;
-                    SynchronizeSleepLabelSelection(sleepAnalysis?.Records.FirstOrDefault(r => r.Interval.Id == sleepSelectedId));
+                    SynchronizeSleepLabelSelection(SelectedSleepRecord);
                 }
             }
         }
@@ -179,7 +182,7 @@ namespace HeartRateMonitor
             long from = Store.SleepDayBoundary(first, TimeZoneInfo.Local, boundary), to = Store.SleepDayBoundary(last.AddDays(1), TimeZoneInfo.Local, boundary);
             var visible = sleepAnalysis.Records.Where(r => r.Interval.From < to && r.Interval.To > from).OrderByDescending(r => r.Interval.From).ToList();
             if (sleepLabelListMode) {
-                if (!sleepAnalysis.Records.Any(r => r.Interval.Id == sleepSelectedId)) sleepSelectedId = sleepAnalysis.Records.OrderByDescending(r => r.Interval.From).ThenByDescending(r => r.Interval.Id).FirstOrDefault()?.Interval.Id;
+                if (SelectedSleepRecord == null) sleepSelectedId = SleepRecordsNewestFirst.FirstOrDefault()?.Interval.Id;
             } else if (!visible.Any(r => r.Interval.Id == sleepSelectedId)) sleepSelectedId = visible.FirstOrDefault()?.Interval.Id;
             sleepRhythm.SelectedId = sleepSelectedId;
             sleepRhythm.SetData(visible.Select(r => r.Interval).ToList(), first, last, boundary, TimeZoneInfo.Local);
@@ -191,10 +194,10 @@ namespace HeartRateMonitor
         private async Task ShowSleepDetail()
         {
             int revision = ++sleepDetailRevision;
-            var record = sleepAnalysis?.Records.FirstOrDefault(r => r.Interval.Id == sleepSelectedId);
+            var record = SelectedSleepRecord;
             SynchronizeSleepLabelSelection(record);
             sleepRhythm.SelectedId = record?.Interval.Id; sleepRhythm.Refresh();
-            sleepDetailChart.Points = new System.Collections.Generic.List<ChartPoint>(); sleepDetailChart.Average = null;
+            sleepDetailChart.Points = new List<ChartPoint>(); sleepDetailChart.Average = null;
             sleepDetailChart.From = record?.Interval.From ?? Store.SleepDayBoundary(sleepRhythm.FirstDay, TimeZoneInfo.Local, settings.SleepDayBoundaryHour);
             sleepDetailChart.To = record?.Interval.To ?? Store.SleepDayBoundary(sleepRhythm.LastDay.AddDays(1), TimeZoneInfo.Local, settings.SleepDayBoundaryHour);
             sleepDetailChart.InvalidateVisual();
@@ -211,7 +214,7 @@ namespace HeartRateMonitor
                 var chart = await Task.Run(() => history.LoadWindow(new TimeWindow(interval.From, interval.To)));
                 if (revision != sleepDetailRevision || closing) return;
                 sleepDetailChart.Points = chart.Points; sleepDetailChart.Average = record.Summary.Count > 0 ? (double?)record.Summary.Average : null;
-                sleepDetailChart.GapMs = Math.Max(15000, (interval.To - interval.From) / 400 * 2); sleepDetailChart.InvalidateVisual();
+                sleepDetailChart.GapMs = ChartBuckets.GapMilliseconds(interval.To - interval.From); sleepDetailChart.InvalidateVisual();
             } catch (Exception ex) { if (revision == sleepDetailRevision && !closing) sleepDetail.Text = T("心拍グラフを読み込めません: ", "Could not load heart-rate chart: ") + ex.Message; }
         }
 

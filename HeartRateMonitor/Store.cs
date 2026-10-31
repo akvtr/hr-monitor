@@ -140,7 +140,7 @@ namespace HeartRateMonitor
                 }
             }
         }
-        public List<ChartPoint> Chart(long from, long to, int maximumPoints = 400)
+        public List<ChartPoint> Chart(long from, long to, int maximumPoints = ChartBuckets.DefaultPoints)
         {
             long bucket = ChartBuckets.Width(from, to, maximumPoints);
             return InTransaction(() => {

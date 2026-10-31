@@ -21,7 +21,8 @@ namespace HeartRateMonitor
         private Ellipse connectionDot;
         private TabControl tabs;
         private readonly System.Collections.Generic.List<RadioButton> livePresets = new System.Collections.Generic.List<RadioButton>();
-        private static readonly long[] livePresetWidths = { 600000, 1800000, 3600000 };
+        private const long LiveMaximumWidth = 3600000;
+        private static readonly long[] livePresetWidths = { 600000, 1800000, LiveMaximumWidth };
         private long liveWidth = 600000;
         private TimeSpanPicker liveSpanPicker;
         private static TextBlock Label(string text, double size = 14, string color = "TextMuted")
@@ -62,6 +63,13 @@ namespace HeartRateMonitor
             button.Height = 44;
             if (button.ToolTip == null) button.ToolTip = text;
             ToolTipService.SetShowOnDisabled(button, true);
+        }
+        private static Grid TwoColumns(UIElement left, UIElement right, double gap = 18)
+        {
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition()); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(gap) }); grid.ColumnDefinitions.Add(new ColumnDefinition());
+            grid.Children.Add(left); Grid.SetColumn(right, 2); grid.Children.Add(right);
+            return grid;
         }
         private static StackPanel Stack(params UIElement[] children) { var stack = new StackPanel(); foreach (var child in children) stack.Children.Add(child); return stack; }
         private static StackPanel Horizontal(params UIElement[] children) { var stack = Stack(children); stack.Orientation = Orientation.Horizontal; return stack; }
@@ -226,7 +234,7 @@ namespace HeartRateMonitor
             var scale = Stack(presets, liveSpanPicker); scale.Margin = new Thickness(24, 0, 0, 0); scale.VerticalAlignment = VerticalAlignment.Center;
             var chartHeader = new Grid { Margin = new Thickness(0, 0, 0, 12) }; chartHeader.ColumnDefinitions.Add(new ColumnDefinition()); chartHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             chartHeader.Children.Add(current); Grid.SetColumn(scale, 1); chartHeader.Children.Add(scale);
-            liveChart.GapMs = 15000;
+            liveChart.GapMs = ChartBuckets.MinimumGapMilliseconds;
             liveChart.MinHeight = 180; AutomationProperties.SetAutomationId(liveChart, "LiveChart");
             var chartContent = new Grid(); chartContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); chartContent.RowDefinitions.Add(new RowDefinition { MinHeight = 180 }); chartContent.Children.Add(chartHeader); Grid.SetRow(liveChart, 1); chartContent.Children.Add(liveChart);
             var grid = new Grid { MinHeight = 360 }; grid.RowDefinitions.Add(new RowDefinition()); grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });

@@ -14,10 +14,12 @@ namespace HeartRateMonitor
         public List<SleepInterval> SleepIntervals = new List<SleepInterval>();
         public long From;
         public long To;
-        public long GapMs = 15000;
+        public long GapMs = ChartBuckets.MinimumGapMilliseconds;
         public double? Average;
         public bool ShowDateLabels;
         public bool ShowMidnightSeparators;
+        private const double PlotLeft = 42, PlotTop = 18, PlotRightInset = 18;
+        private double PlotWidth => ActualWidth - PlotLeft - PlotRightInset;
         private double PlotBottom => ActualHeight - (ShowDateLabels ? 72 : 52);
         private Point pointer;
         private bool pointerInside;
@@ -48,7 +50,7 @@ namespace HeartRateMonitor
             // Make empty areas part of the hit-test surface. Without a background
             // drawing WPF only raises mouse events over the visible grid/data lines.
             dc.DrawRectangle(Brushes.Transparent, null, new Rect(new Point(0, 0), RenderSize));
-            double left = 42, top = 18, width = ActualWidth - 60, height = PlotBottom - top;
+            double left = PlotLeft, top = PlotTop, width = PlotWidth, height = PlotBottom - top;
             if (width < 10 || height < 10) return;
             var valid = Points.Where(p => p.UnixMs >= From && p.UnixMs <= To).ToList();
             double min = valid.Count == 0 ? 40 : Math.Max(0, Math.Floor((valid.Min(p => p.Min) - 10) / 20) * 20);

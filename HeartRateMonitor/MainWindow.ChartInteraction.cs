@@ -28,8 +28,8 @@ namespace HeartRateMonitor
                     ZoomHistory(anchor, delta);
                 } else {
                     liveChart.ClearSelection();
-                    var domain = new TimeWindow(0, 3600000);
-                    var zoom = HistorySelection.Zoom(domain, new TimeWindow(3600000 - liveWidth, 3600000), delta, 1);
+                    var domain = new TimeWindow(0, LiveMaximumWidth);
+                    var zoom = HistorySelection.Zoom(domain, new TimeWindow(LiveMaximumWidth - liveWidth, LiveMaximumWidth), delta, 1);
                     liveWidth = zoom.To - zoom.From;
                     Tick();
                 }

@@ -115,7 +115,8 @@ namespace HeartRateMonitor
             tray?.Dispose(); canClose = true;
         }
         private void ApplyTheme() { ApplyThemeTransition(false); }
-        private void ApplyThemeTransition(bool animate) { ThemeManager.Apply(this, settings.Theme, animate, () => { liveChart.InvalidateVisual(); historyChart.InvalidateVisual(); sleepRhythm?.InvalidateVisual(); sleepDetailChart?.InvalidateVisual(); }); UpdateThemeIcon(animate); liveChart.InvalidateVisual(); historyChart.InvalidateVisual(); sleepRhythm?.InvalidateVisual(); sleepDetailChart?.InvalidateVisual(); }
+        private void ApplyThemeTransition(bool animate) { ThemeManager.Apply(this, settings.Theme, animate, InvalidateCharts); UpdateThemeIcon(animate); InvalidateCharts(); }
+        private void InvalidateCharts() { liveChart.InvalidateVisual(); historyChart.InvalidateVisual(); sleepRhythm?.InvalidateVisual(); sleepDetailChart?.InvalidateVisual(); }
         private void SystemThemeChanged(object sender, UserPreferenceChangedEventArgs e) { Ui(ApplyTheme); }
         private void SetState(ConnectionUpdate value)
         {
@@ -201,10 +202,10 @@ namespace HeartRateMonitor
                 if (!sleepHistoryLoading) { sleepHistoryDirty = false; _ = RefreshSleepHistory(); }
             }
             if (!closing && tabs.SelectedIndex == 1 && DateTime.UtcNow >= activityRefreshAt) _ = RefreshActivity();
-            liveSpanPicker?.Update(liveWidth, 3600000);
+            liveSpanPicker?.Update(liveWidth, LiveMaximumWidth);
             for (int i = 0; i < livePresets.Count; i++) livePresets[i].IsChecked = liveWidth == livePresetWidths[i];
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            livePoints.RemoveAll(p => p.UnixMs < now - 3600000);
+            livePoints.RemoveAll(p => p.UnixMs < now - LiveMaximumWidth);
             var visible = livePoints.Where(p => p.UnixMs >= now - liveWidth).ToList();
             liveChart.Average = visible.Count > 0 ? (double?)visible.Average(p => p.Bpm) : null;
             liveChart.Points = visible; liveChart.From = now - liveWidth; liveChart.To = now; liveChart.InvalidateVisual();

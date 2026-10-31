@@ -23,7 +23,7 @@ namespace HeartRateMonitor
         private Point dragOrigin;
         private bool selecting, selectionMoved;
         private string selectionError;
-        private double Fraction(double x) => Math.Max(0, Math.Min(1, (x - 42) / Math.Max(1, ActualWidth - 60)));
+        private double Fraction(double x) => Math.Max(0, Math.Min(1, (x - PlotLeft) / Math.Max(1, PlotWidth)));
         private void InitializeInteraction()
         {
             Focusable = true;
@@ -35,7 +35,7 @@ namespace HeartRateMonitor
             };
             MouseLeftButtonDown += (s, e) => {
                 var point = e.GetPosition(this);
-                if (!RangeSelectionEnabled || To <= From || point.X < 42 || point.X > ActualWidth - 18 || point.Y < 18 || point.Y > PlotBottom) return;
+                if (!RangeSelectionEnabled || To <= From || point.X < PlotLeft || point.X > PlotLeft + PlotWidth || point.Y < PlotTop || point.Y > PlotBottom) return;
                 Focus(); selecting = true; selectionMoved = false; dragOrigin = point; dragView = new TimeWindow(From, To);
                 CaptureMouse(); e.Handled = true;
             };

@@ -74,16 +74,11 @@ namespace HeartRateMonitor
             };
             retentionChoice.SelectionChanged += (s, e) => updateRetentionHelp(); updateRetentionHelp();
 
-            var portFields = new Grid(); portFields.ColumnDefinitions.Add(new ColumnDefinition()); portFields.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) }); portFields.ColumnDefinitions.Add(new ColumnDefinition());
-            portFields.Children.Add(Field(T("送信先IPアドレス", "Destination IP address"), host)); var portField = Field(T("ポート", "Port"), port); Grid.SetColumn(portField, 2); portFields.Children.Add(portField);
-            var conversionFields = new Grid(); conversionFields.ColumnDefinitions.Add(new ColumnDefinition()); conversionFields.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) }); conversionFields.ColumnDefinitions.Add(new ColumnDefinition());
-            conversionFields.Children.Add(Field(T("最小 bpm → 0.0", "Minimum bpm → 0.0"), percentMin)); var maxField = Field(T("最大 bpm → 1.0", "Maximum bpm → 1.0"), percentMax); Grid.SetColumn(maxField, 2); conversionFields.Children.Add(maxField);
+            var portFields = TwoColumns(Field(T("送信先IPアドレス", "Destination IP address"), host), Field(T("ポート", "Port"), port));
+            var conversionFields = TwoColumns(Field(T("最小 bpm → 0.0", "Minimum bpm → 0.0"), percentMin), Field(T("最大 bpm → 1.0", "Maximum bpm → 1.0"), percentMax));
             var oscSection = Stack(Heading(T("送信先とパラメーター", "Destination & parameters")), oscEnabled, portFields,
                 Field(T("Intパラメーター名", "Int parameter name"), intName), Field(T("Floatパラメーター名", "Float parameter name"), floatName));
-            var fallbackFields = new Grid(); fallbackFields.ColumnDefinitions.Add(new ColumnDefinition()); fallbackFields.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) }); fallbackFields.ColumnDefinitions.Add(new ColumnDefinition());
-            fallbackFields.Children.Add(Field(T("Int代替値（0〜255）", "Int fallback (0–255)"), oscTimeoutInt));
-            var floatFallback = Field(T("Float代替値（0.0〜1.0）", "Float fallback (0.0–1.0)"), oscTimeoutFloat);
-            Grid.SetColumn(floatFallback, 2); fallbackFields.Children.Add(floatFallback);
+            var fallbackFields = TwoColumns(Field(T("Int代替値（0〜255）", "Int fallback (0–255)"), oscTimeoutInt), Field(T("Float代替値（0.0〜1.0）", "Float fallback (0.0–1.0)"), oscTimeoutFloat));
             var valuesSection = Stack(Heading(T("送信値と無受信時の動作", "Values & timeout behavior")),
                 Label(T("心拍値の変換（Floatパラメーター）", "Heart-rate conversion (Float parameter)"), 12, "Text"), conversionFields,
                 new Border { Height = 16 }, Field(T("無受信時の送信動作", "Transmission on receive timeout"), oscTimeoutMode), new Border { Height = 12 },

@@ -122,10 +122,9 @@ namespace HeartRateMonitor
             CancelSleepLabelDeletion(false); sleepLabelListMode = list; UpdateSleepLabelView();
             if (sleepAnalysis == null) return;
             // When returning to the rhythm, show the page containing the selected label.
-            var record = sleepAnalysis.Records.FirstOrDefault(r => r.Interval.Id == sleepSelectedId);
+            var record = SelectedSleepRecord;
             if (!list && record != null) {
-                var day = TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(record.Interval.From), TimeZoneInfo.Local).DateTime.AddHours(-settings.SleepDayBoundaryHour).Date;
-                day = day < sleepRangeFirstDay ? sleepRangeFirstDay : day > sleepRangeLastDay ? sleepRangeLastDay : day;
+                var day = record.Day < sleepRangeFirstDay ? sleepRangeFirstDay : record.Day > sleepRangeLastDay ? sleepRangeLastDay : record.Day;
                 sleepRhythmPageOffset = (sleepRangeLastDay - day).Days / 7 * 7;
             }
             await ShowSleepRhythmPage();
@@ -143,7 +142,7 @@ namespace HeartRateMonitor
 
         private void UpdateSleepLabelRows()
         {
-            var rows = sleepAnalysis.Records.OrderByDescending(r => r.Interval.From).ThenByDescending(r => r.Interval.Id).Select(r => new SleepLabelRow {
+            var rows = SleepRecordsNewestFirst.Select(r => new SleepLabelRow {
                 Id = r.Interval.Id, Range = SleepLabelRange(r.Interval), Duration = SleepDuration(r.DurationMilliseconds),
                 State = r.Interval.IsOngoing ? T("記録中", "Recording") : r.Interval.Excluded ? T("集計対象外", "Excluded from averages") : T("記録完了", "Completed")
             }).ToList();
@@ -183,7 +182,7 @@ namespace HeartRateMonitor
 
         private void RequestSleepLabelDeletion()
         {
-            var record = sleepAnalysis?.Records.FirstOrDefault(r => r.Interval.Id == sleepSelectedId);
+            var record = SelectedSleepRecord;
             if (record == null || record.Interval.IsOngoing || sleepLabelDeleting || sleepManagementLoading) return;
             sleepLabelDeleteId = record.Interval.Id; sleepLabelDeleteTarget.Text = SleepLabelRange(record.Interval);
             sleepLabelActionStatus.Text = ""; sleepLabelConfirmation.Visibility = Visibility.Visible;
@@ -196,7 +195,7 @@ namespace HeartRateMonitor
             if (sleepLabelDeleting || sleepLabelConfirmation == null) return;
             sleepLabelDeleteId = null; sleepLabelConfirmation.Visibility = Visibility.Collapsed; sleepLabelList.IsEnabled = true;
             UpdateSleepLabelView();
-            var record = sleepAnalysis?.Records.FirstOrDefault(r => r.Interval.Id == sleepSelectedId);
+            var record = SelectedSleepRecord;
             sleepLabelDelete.IsEnabled = record != null && !record.Interval.IsOngoing && !sleepManagementLoading;
             if (focus) sleepLabelDelete.Focus();
         }
@@ -205,7 +204,7 @@ namespace HeartRateMonitor
         {
             if (!sleepLabelDeleteId.HasValue || sleepLabelDeleting || closing) return;
             long id = sleepLabelDeleteId.Value;
-            var ordered = sleepAnalysis.Records.OrderByDescending(r => r.Interval.From).ThenByDescending(r => r.Interval.Id).ToList();
+            var ordered = SleepRecordsNewestFirst.ToList();
             int index = ordered.FindIndex(r => r.Interval.Id == id);
             long? adjacent = index >= 0 && ordered.Count > 1 ? (long?)ordered[index + 1 < ordered.Count ? index + 1 : index - 1].Interval.Id : null;
             sleepLabelDeleting = true; sleepPage.IsEnabled = false;

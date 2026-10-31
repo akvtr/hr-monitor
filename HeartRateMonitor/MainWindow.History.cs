@@ -95,7 +95,7 @@ namespace HeartRateMonitor
             historyStats.Text = T("読み込み中…", "Loading…");
             historyChart.Average = null;
             historyChart.Points = new List<ChartPoint>(); historyChart.From = historyWindow.From; historyChart.To = historyWindow.To;
-            historyChart.GapMs = Math.Max(15000, (historyWindow.To - historyWindow.From) / 400 * 2); historyChart.InvalidateVisual();
+            historyChart.GapMs = ChartBuckets.GapMilliseconds(historyWindow.To - historyWindow.From); historyChart.InvalidateVisual();
             historyDebounce.Stop(); historyDebounce.Start();
         }
         private void SynchronizeHistoryControls(TimeWindow domain)
@@ -135,7 +135,7 @@ namespace HeartRateMonitor
                 historyChart.Average = summary.Count > 0 ? (double?)summary.Average : null;
                 historyStats.Text = summary.Count == 0 ? T("この期間に有効な心拍データはありません。", "No valid heart-rate samples in this window.") : T($"{summary.Count:N0} 件 · 最小 {summary.Min}   平均 {summary.Average:0.0}   最大 {summary.Max} bpm", $"{summary.Count:N0} samples · Min {summary.Min}   Avg {summary.Average:0.0}   Max {summary.Max} bpm");
                 historyChart.SleepIntervals = result.SleepIntervals;
-                historyChart.Points = result.Points; historyChart.From = range.From; historyChart.To = range.To; historyChart.GapMs = Math.Max(15000, (range.To - range.From) / 400 * 2); historyChart.InvalidateVisual();
+                historyChart.Points = result.Points; historyChart.From = range.From; historyChart.To = range.To; historyChart.GapMs = ChartBuckets.GapMilliseconds(range.To - range.From); historyChart.InvalidateVisual();
                 historyLoaded = true; UpdateExportButtons();
             } catch (Exception ex) { if (revision == historyRevision) historyStats.Text = T("読込エラー: ", "Read failed: ") + ex.Message; }
         }
