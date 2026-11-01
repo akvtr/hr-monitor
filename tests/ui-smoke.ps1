@@ -314,6 +314,20 @@ try {
     if (![WindowVisibility]::IsWindowVisible($windowHandle)) { throw 'Second launch did not restore the tray window.' }
     $window = [System.Windows.Automation.AutomationElement]::FromHandle($windowHandle)
     Write-Output 'PASS launching again restores the same tray instance'
+    $shortDataPath = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($dataPath).ShortPath
+    if ($shortDataPath -ieq $dataPath) {
+        Write-Output 'SKIP short-path launch: this volume has no 8.3 alias for the data folder'
+    } else {
+        [void][WindowVisibility]::PostMessage($windowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+        Start-Sleep -Milliseconds 400
+        if ([WindowVisibility]::IsWindowVisible($windowHandle)) { throw 'Close did not hide the window before the short-path launch.' }
+        $second = Start-Process -FilePath $appPath -ArgumentList @('--data-dir', ('"' + $shortDataPath + '"')) -WindowStyle Hidden -PassThru
+        if (!$second.WaitForExit(5000) -or $second.ExitCode -ne 0) { throw 'Short-path launch did not signal the existing instance.' }
+        Start-Sleep -Milliseconds 300
+        if (![WindowVisibility]::IsWindowVisible($windowHandle)) { throw 'Short-path launch did not restore the tray window.' }
+        $window = [System.Windows.Automation.AutomationElement]::FromHandle($windowHandle)
+        Write-Output 'PASS launching with the 8.3 alias restores the same tray instance'
+    }
 } finally {
     if (!$appProcess.HasExited) {
         (Find-Control 'Tab2').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()

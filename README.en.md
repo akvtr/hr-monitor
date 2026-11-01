@@ -356,7 +356,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\ui-smoke.ps1
 
 - `tests/ui-smoke.ps1`: Seeds a temporary database labeled `ISOLATED UI TEST` and exercises tab switching, time sliders, calendar controls, sleep view layouts, settings persistence, language switching, and tray residency.
 - `--smoke-test`: Checks Japanese/English and Light/Dark/System pages, captures PNGs, and writes `smoke-checks.txt`.
-- **Data Isolation**: Smoke mode saves test settings, so it **requires** `--data-dir <path>` pointing to an isolated directory. Smoke mode rejects an omitted data directory or the normal profile directory (`%LOCALAPPDATA%\HeartRateMonitor`). A missing `--data-dir` value, duplicate `--data-dir` option, or unknown argument also causes a startup error.
+- **Data Isolation**: Smoke mode saves test settings, so it **requires** `--data-dir <path>` pointing to an isolated directory. Smoke mode rejects an omitted data directory or the normal profile directory (`%LOCALAPPDATA%\HeartRateMonitor`). Windows 8.3 short paths count as the same location as their long form, so a short path to the normal profile is rejected too, and a short path cannot start a second instance on the same data directory. A missing `--data-dir` value, duplicate `--data-dir` option, or unknown argument also causes a startup error.
 
 ### Architecture and Reference Implementation
 

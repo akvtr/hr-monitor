@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using HeartRateMonitor;
@@ -62,5 +64,43 @@ internal static partial class Tests
             }
         }
         Check(File.ReadAllText(blocker) == "preserve this file", "failed smoke startup preserves the invalid data-directory target");
+        TestStartupShortPathAliases(folder);
     }
+
+    private static void TestStartupShortPathAliases(string folder)
+    {
+        const string alias = @"C:\HR-ALI~1", longName = @"C:\hr-alias-long-name";
+        Func<string, string> resolver = path => path == alias ? longName : path == @"C:\" ? path : null;
+        foreach (string variant in new[] { alias, alias + "\\" })
+            Check(StartupOptions.Parse(new[] { "--data-dir", variant }, resolver).DataDirectory == longName, "startup expands a short directory alias: " + variant);
+        Check(StartupOptions.Parse(new[] { "--data-dir", alias + @"\missing\child" }, resolver).DataDirectory == longName + @"\missing\child",
+            "startup expands the existing ancestor and keeps directories that do not exist yet");
+        Check(StartupOptions.Parse(new[] { "--data-dir", alias }, path => null).DataDirectory == alias, "startup keeps the written path when Windows cannot expand any part of it");
+
+        // The fake alias keeps this check away from the real normal profile on disk.
+        string normalDirectory = StartupOptions.Parse(new string[0]).DataDirectory;
+        Func<string, string> normalAlias = path => path == alias ? normalDirectory : path;
+        var normal = StartupOptions.Parse(new string[0], normalAlias);
+        Check(StartupOptions.Parse(new[] { "--data-dir", alias }, normalAlias).InstanceKey == normal.InstanceKey, "a short alias of the normal profile shares its instance identity");
+        Throws<ArgumentException>(() => StartupOptions.Parse(new[] { "--smoke-test", "--data-dir", alias }, normalAlias), "smoke startup rejects a short alias of the normal profile");
+
+        // Real aliases depend on the volume's 8.3 setting, so this part only runs where one exists.
+        string directory = Path.Combine(folder, "startup directory with a long name");
+        Directory.CreateDirectory(directory);
+        var shortName = new StringBuilder(ShortPathCapacity);
+        int length = GetShortPathNameW(directory, shortName, shortName.Capacity);
+        Check(length > 0 && length < shortName.Capacity, "the test can read the short form of an isolated directory");
+        if (string.Equals(shortName.ToString(), directory, StringComparison.OrdinalIgnoreCase)) return;
+        foreach (string suffix in new[] { "", @"\missing\child" }) {
+            var fromLong = StartupOptions.Parse(new[] { "--data-dir", directory + suffix });
+            var fromShort = StartupOptions.Parse(new[] { "--data-dir", shortName + suffix });
+            Check(fromShort.InstanceKey == fromLong.InstanceKey && string.Equals(fromShort.DataDirectory, fromLong.DataDirectory, StringComparison.OrdinalIgnoreCase),
+                "long and real 8.3 paths share one instance identity: " + shortName + suffix);
+        }
+    }
+
+    private const int ShortPathCapacity = 1024;
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern int GetShortPathNameW(string longPath, StringBuilder shortPath, int capacity);
 }

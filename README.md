@@ -358,7 +358,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\ui-smoke.ps1
 
 - `tests/ui-smoke.ps1`: `ISOLATED UI TEST` と明記した一時データを使用し、タブ切替、スライダー操作、睡眠ビュー適合、設定保存、言語切替、トレイ格納を自動検証します。
 - `--smoke-test`: 日本語・英語とLight・Dark・Systemの画面を描画確認し、PNGと `smoke-checks.txt` を出力します。
-- **データ隔離の要件**: スモークテストはテスト用の設定も保存するため、`--data-dir` には必ず通常の保存先とは別の専用ディレクトリを指定してください。保存先の省略や通常保存先（`%LOCALAPPDATA%\HeartRateMonitor`）の指定は拒否されます。値がない `--data-dir`、その重複指定、不明な引数も起動エラーになります。
+- **データ隔離の要件**: スモークテストはテスト用の設定も保存するため、`--data-dir` には必ず通常の保存先とは別の専用ディレクトリを指定してください。保存先の省略や通常保存先（`%LOCALAPPDATA%\HeartRateMonitor`）の指定は拒否されます。Windowsの8.3短縮パスは元の長いパスと同じ保存先として扱うため、短縮パスによる通常保存先の指定も拒否され、同じ保存先での二重起動にもなりません。値がない `--data-dir`、その重複指定、不明な引数も起動エラーになります。
 
 ### コンポーネント設計と参考実装
 
