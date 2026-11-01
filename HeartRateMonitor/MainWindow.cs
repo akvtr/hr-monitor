@@ -206,7 +206,9 @@ namespace HeartRateMonitor
             for (int i = 0; i < livePresets.Count; i++) livePresets[i].IsChecked = liveWidth == livePresetWidths[i];
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             livePoints.RemoveAll(p => p.UnixMs < now - LiveMaximumWidth);
-            var visible = livePoints.Where(p => p.UnixMs >= now - liveWidth).ToList();
+            // A backward clock change can leave cached samples in the future. The chart does not
+            // draw them, so the statistics must not count them until the clock catches up.
+            var visible = livePoints.Where(p => p.UnixMs >= now - liveWidth && p.UnixMs <= now).ToList();
             liveChart.Average = visible.Count > 0 ? (double?)visible.Average(p => p.Bpm) : null;
             liveChart.Points = visible; liveChart.From = now - liveWidth; liveChart.To = now; liveChart.InvalidateVisual();
             if (liveChart.SelectedRange != null && liveChart.SelectedRange.To <= liveChart.From) liveChart.ClearSelection();

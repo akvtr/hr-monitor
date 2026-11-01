@@ -83,6 +83,7 @@ internal static partial class Tests
             TestCustomOscTransmission(folder);
             TestHistorySelection();
             TestChartAggregationBoundaries(folder);
+            TestLiveStatsIgnoreFutureSamples(folder);
             TestChartInteraction();
             TestChartDragReturnsToOrigin();
             TestChartTimeTicks();

@@ -7,6 +7,29 @@ using HeartRateMonitor;
 
 internal static partial class Tests
 {
+    private static void TestLiveStatsIgnoreFutureSamples(string folder)
+    {
+        RunOnSta(() => {
+            string directory = System.IO.Path.Combine(folder, "live-future-samples");
+            new Settings { Language = "en", AutoConnect = false, CloseToTray = false, OscEnabled = false, OyasumiEnabled = false }
+                .Save(System.IO.Path.Combine(directory, "settings.json"));
+            var window = new MainWindow(directory);
+            try {
+                const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+                long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                var cache = (System.Collections.Generic.List<ChartPoint>)typeof(MainWindow).GetField("livePoints", fields).GetValue(window);
+                cache.Add(new ChartPoint { UnixMs = now - 1000, Bpm = 60, Min = 60, Max = 60 });
+                cache.Add(new ChartPoint { UnixMs = now + 300000, Bpm = 200, Min = 200, Max = 200 });
+                typeof(MainWindow).GetMethod("Tick", fields).Invoke(window, null);
+                var chart = (HeartChart)typeof(MainWindow).GetField("liveChart", fields).GetValue(window);
+                var stats = (System.Windows.Controls.TextBlock)typeof(MainWindow).GetField("liveStats", fields).GetValue(window);
+                Check(chart.Points.Count == 1 && chart.Points[0].Bpm == 60 && chart.Average == 60, "live chart excludes a sample left in the future by a clock change");
+                Check(stats.Text.Contains("Min 60") && stats.Text.Contains("Avg 60.0") && stats.Text.Contains("Max 60"), "live statistics match the samples inside the chart window");
+                Check(cache.Count == 2, "a future sample stays cached so it appears once the clock catches up");
+            } finally { window.EndSession(); window.Close(); }
+        }, "Live future-sample verification failed");
+    }
+
     private static void TestChartDragReturnsToOrigin()
     {
         RunOnSta(() => {
