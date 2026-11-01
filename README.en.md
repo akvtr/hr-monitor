@@ -189,6 +189,10 @@ Settings offers two disconnection / receive-timeout modes, applied via **Save & 
   - If the interval has already expired when a setting is applied, fallbacks are sent after applying it.
   - Changing fallback values during silence sends the new values once; saving unchanged settings does not resend them.
   - One-shot tests do not count as received notifications and do not reset the timer; timeout fallbacks can replace test values.
+- **On App Exit**:
+  - In both modes, after processing received notifications, the app sends zero to the Int and Float parameters once. It does not use the fallback values and creates no stored reading.
+  - Nothing is sent while OSC is disabled, or when the close button only hides the app to the tray.
+  - A forced termination or crash cannot send these values. Because they are sent over UDP, receipt or application in VRChat is not guaranteed.
 
 ---
 

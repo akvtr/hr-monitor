@@ -10,6 +10,7 @@ namespace HeartRateMonitor
         private const int IdleWaitMilliseconds = 30000;
         private const int MinimumWaitMilliseconds = 1;
         private const int DefaultRetentionBatchRows = 5000;
+        private const int ExitClearBpm = 0;
         private enum WorkKind { Reading, OscTest, Retention, Configure }
         private sealed class Work
         {
@@ -74,7 +75,19 @@ namespace HeartRateMonitor
                     }
                     ProcessWork(store, osc, work);
                 }
+                ClearOscOnExit(osc);
             }
+        }
+        // The receiver would otherwise show the last heart rate indefinitely. This runs after the
+        // queue drains so no reading can overwrite it, and applies in every timeout mode because
+        // those modes describe silence while the app is running. It is neither a reading nor a
+        // fallback, so it raises no Transmitted event for the closing UI.
+        private void ClearOscOnExit(OscSender osc)
+        {
+            var current = settings;
+            if (!current.OscEnabled) return;
+            try { osc.Send(current, new OscValues(current, ExitClearBpm)); }
+            catch (Exception ex) { NotifyObservers(OscFailed, handler => handler(ex.Message)); }
         }
         private void ProcessWork(Store store, OscSender osc, Work work)
         {

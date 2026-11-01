@@ -134,8 +134,10 @@ internal static partial class Tests
             Check(transmissions.Select(t => t.Integer).SequenceEqual(new[] { 80, 100 }), "OSC sends accepted values despite later input mutation");
             IPEndPoint remote = null;
             Check(Bits(receiver.Receive(ref remote)) == 80 && Bits(receiver.Receive(ref remote)) == BitConverter.ToInt32(BitConverter.GetBytes(0.4f), 0) &&
-                Bits(receiver.Receive(ref remote)) == 100 && Bits(receiver.Receive(ref remote)) == BitConverter.ToInt32(BitConverter.GetBytes(0.5f), 0) && receiver.Available == 0,
+                Bits(receiver.Receive(ref remote)) == 100 && Bits(receiver.Receive(ref remote)) == BitConverter.ToInt32(BitConverter.GetBytes(0.5f), 0),
                 "actual UDP packets preserve both snapshots in queue order");
+            Check(Bits(receiver.Receive(ref remote)) == 0 && Bits(receiver.Receive(ref remote)) == 0 && receiver.Available == 0,
+                "only the shutdown clear follows the snapshots");
         }
     }
 
@@ -194,6 +196,7 @@ internal static partial class Tests
             receiver.Receive(ref remote);
             Check(Bits(receiver.Receive(ref remote)) == 255, "live high-rate sample clamps only its OSC integer");
             receiver.Receive(ref remote);
+            Check(Bits(receiver.Receive(ref remote)) == 0 && Bits(receiver.Receive(ref remote)) == 0, "shutdown clear follows the live samples");
             Check(receiver.Available == 0, "zero and absent-contact samples emit no extra OSC datagrams");
             using (var store = new Store(database))
                 Check(store.Query(0, long.MaxValue).Select(r => r.Bpm).SequenceEqual(new[] { 300, 0, 90, 80 }), "recording pipeline preserves raw readings even when OSC suppresses or clamps them");

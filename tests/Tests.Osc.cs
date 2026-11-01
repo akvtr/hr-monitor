@@ -156,6 +156,75 @@ internal static partial class Tests
         }
     }
 
+    private static void TestOscClearOnExit(string folder)
+    {
+        foreach (bool keepLast in new[] { true, false }) {
+            string database = Path.Combine(folder, "osc-exit-" + keepLast + ".db");
+            using (var receiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0))) {
+                receiver.Client.ReceiveTimeout = 2000;
+                var config = new Settings { Port = ((IPEndPoint)receiver.Client.LocalEndPoint).Port, OscZeroOnTimeout = !keepLast, OscTimeoutSeconds = 3600,
+                    OscTimeoutInt = 42, OscTimeoutFloat = 0.75f, IntParameter = "Exit/Int", FloatParameter = "Exit/Float" };
+                var transmissions = new System.Collections.Concurrent.ConcurrentQueue<OscTransmission>();
+                var engine = new RecordingEngine(database, config);
+                engine.Transmitted += transmissions.Enqueue;
+                engine.Accept(new Reading { UnixMs = 1000, Bpm = 80 });
+                engine.Accept(new Reading { UnixMs = 2000, Bpm = 90 });
+                engine.StopAsync().GetAwaiter().GetResult();
+                IPEndPoint remote = null;
+                var received = new System.Collections.Generic.List<byte[]>();
+                for (int i = 0; i < 6; i++) received.Add(receiver.Receive(ref remote));
+                Check(Bits(received[0]) == 80 && Bits(received[2]) == 90, "queued readings are sent before the exit clear; keepLast=" + keepLast);
+                Check(Address(received[4]) == Settings.Address(config.IntParameter) && Type(received[4]) == 'i' && Bits(received[4]) == 0 &&
+                    Address(received[5]) == Settings.Address(config.FloatParameter) && Type(received[5]) == 'f' && Bits(received[5]) == BitConverter.ToInt32(BitConverter.GetBytes(0f), 0),
+                    "exit clears both configured parameters to zero regardless of fallback values; keepLast=" + keepLast);
+                Check(receiver.Available == 0 && transmissions.Count == 2, "exit clear is sent once and is not reported as a live transmission; keepLast=" + keepLast);
+                using (var store = new Store(database)) Check(store.Query(0, long.MaxValue).Count == 2, "exit clear creates no stored reading; keepLast=" + keepLast);
+            }
+        }
+
+        using (var receiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0))) {
+            var config = new Settings { Port = ((IPEndPoint)receiver.Client.LocalEndPoint).Port, OscEnabled = false };
+            new RecordingEngine(Path.Combine(folder, "osc-exit-disabled.db"), config).StopAsync().GetAwaiter().GetResult();
+            Thread.Sleep(50);
+            Check(receiver.Available == 0, "disabled OSC sends no exit clear");
+        }
+
+        string failureDatabase = Path.Combine(folder, "osc-exit-failure.db");
+        var failing = new RecordingEngine(failureDatabase, new Settings { OscEnabled = false });
+        var failures = new System.Collections.Generic.List<string>();
+        failing.OscFailed += failures.Add;
+        failing.Accept(new Reading { UnixMs = 1000, Bpm = 80 });
+        // Validation rejects unusable endpoints, so reach the send failure by replacing the applied snapshot.
+        typeof(RecordingEngine).GetField("settings", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .SetValue(failing, new Settings { Host = "invalid", OscZeroOnTimeout = false });
+        failing.StopAsync().GetAwaiter().GetResult();
+        Check(failures.Count > 0, "a failed exit clear is reported instead of being treated as sent");
+        using (var store = new Store(failureDatabase)) Check(store.Query(0, long.MaxValue).Count == 1, "a failed exit clear does not lose accepted readings");
+
+        RunOnSta(() => {
+            foreach (bool sessionEnding in new[] { false, true }) {
+                string directory = Path.Combine(folder, "osc-exit-window-" + sessionEnding);
+                using (var receiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0))) {
+                    receiver.Client.ReceiveTimeout = 2000;
+                    new Settings { AutoConnect = false, CloseToTray = false, OyasumiEnabled = false, OscZeroOnTimeout = false, Port = ((IPEndPoint)receiver.Client.LocalEndPoint).Port }
+                        .Save(Path.Combine(directory, "settings.json"));
+                    var window = new MainWindow(directory);
+                    try {
+                        if (sessionEnding) window.EndSession();
+                        else {
+                            var closed = new System.Threading.Tasks.TaskCompletionSource<bool>(System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
+                            window.Closed += (sender, args) => closed.SetResult(true);
+                            window.Close();
+                            WaitForDispatcherTask(closed.Task);
+                        }
+                        IPEndPoint remote = null;
+                        Check(Bits(receiver.Receive(ref remote)) == 0 && Bits(receiver.Receive(ref remote)) == 0, "window shutdown clears OSC values; sessionEnding=" + sessionEnding);
+                    } finally { window.EndSession(); window.Close(); }
+                }
+            }
+        }, "OSC exit clear window verification failed");
+    }
+
     private static void TestOscSenderLifecycle()
     {
         using (var first = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
