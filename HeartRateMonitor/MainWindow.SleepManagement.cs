@@ -206,16 +206,25 @@ namespace HeartRateMonitor
                 return;
             }
             var interval = record.Interval;
-            string time = LocalTime(interval.From) + " → " + LocalTime(interval.To);
-            sleepDetail.Text = time + " · " + (record.Summary.Count > 0 ? T($"平均 {record.Summary.Average:0.0} bpm", $"Avg {record.Summary.Average:0.0} bpm") : T("心拍データなし", "No heart-rate data")) +
-                (interval.IsOngoing ? T(" · 記録中", " · Recording") : "");
-            sleepDetail.ToolTip = time + " · " + SleepDuration(record.DurationMilliseconds) + (record.Summary.Count > 0 ? T($" · 最小 {record.Summary.Min} · 最大 {record.Summary.Max} bpm · {record.Summary.Count:N0}件", $" · Min {record.Summary.Min} · Max {record.Summary.Max} bpm · {record.Summary.Count:N0} samples") : "");
+            ShowSleepDetailSummary(record, record.Summary);
             try {
                 var chart = await Task.Run(() => history.LoadWindow(new TimeWindow(interval.From, interval.To)));
                 if (revision != sleepDetailRevision || closing) return;
-                sleepDetailChart.Points = chart.Points; sleepDetailChart.Average = record.Summary.Count > 0 ? (double?)record.Summary.Average : null;
+                // Readings can be saved after the analysis snapshot, so the text and average
+                // must come from the same read as the plotted points.
+                ShowSleepDetailSummary(record, chart.Summary);
+                sleepDetailChart.Points = chart.Points; sleepDetailChart.Average = chart.Summary.Count > 0 ? (double?)chart.Summary.Average : null;
                 sleepDetailChart.GapMs = ChartBuckets.GapMilliseconds(interval.To - interval.From); sleepDetailChart.InvalidateVisual();
             } catch (Exception ex) { if (revision == sleepDetailRevision && !closing) sleepDetail.Text = T("心拍グラフを読み込めません: ", "Could not load heart-rate chart: ") + ex.Message; }
+        }
+
+        private void ShowSleepDetailSummary(SleepRecord record, HistorySummary summary)
+        {
+            var interval = record.Interval;
+            string time = LocalTime(interval.From) + " → " + LocalTime(interval.To);
+            sleepDetail.Text = time + " · " + (summary.Count > 0 ? T($"平均 {summary.Average:0.0} bpm", $"Avg {summary.Average:0.0} bpm") : T("心拍データなし", "No heart-rate data")) +
+                (interval.IsOngoing ? T(" · 記録中", " · Recording") : "");
+            sleepDetail.ToolTip = time + " · " + SleepDuration(record.DurationMilliseconds) + (summary.Count > 0 ? T($" · 最小 {summary.Min} · 最大 {summary.Max} bpm · {summary.Count:N0}件", $" · Min {summary.Min} · Max {summary.Max} bpm · {summary.Count:N0} samples") : "");
         }
 
         private static string SleepDuration(double milliseconds)

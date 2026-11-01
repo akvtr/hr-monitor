@@ -212,4 +212,33 @@ internal static partial class Tests
             }
         }, "Sleep startup write-lock recovery verification failed");
     }
+
+    private static void TestSleepDetailUsesChartSnapshot(string folder)
+    {
+        RunOnSta(() => {
+            string directory = Path.Combine(folder, "sleep-detail-snapshot");
+            new Settings { Language = "en", AutoConnect = false, CloseToTray = false, OscEnabled = false, OyasumiEnabled = false }
+                .Save(Path.Combine(directory, "settings.json"));
+            var interval = new SleepInterval { From = SleepUtc(1, 23), To = SleepUtc(2, 7) };
+            using (var store = new Store(Path.Combine(directory, "heartrate.db"))) {
+                store.SaveSleepInterval(interval);
+                store.Add(new Reading { UnixMs = SleepUtc(2, 0), Bpm = 88 });
+            }
+            var window = new MainWindow(directory);
+            try {
+                const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic;
+                // An analysis taken before the reading was saved reports no heart-rate data.
+                var analysis = new SleepAnalysis();
+                analysis.Records.Add(new SleepRecord { Interval = interval, Summary = new HistorySummary(), Day = new DateTime(2026, 1, 1) });
+                typeof(MainWindow).GetField("sleepAnalysis", members).SetValue(window, analysis);
+                typeof(MainWindow).GetField("sleepSelectedId", members).SetValue(window, (long?)interval.Id);
+                WaitForDispatcherTask((System.Threading.Tasks.Task)typeof(MainWindow).GetMethod("ShowSleepDetail", members).Invoke(window, null));
+                var detail = (System.Windows.Controls.TextBlock)typeof(MainWindow).GetField("sleepDetail", members).GetValue(window);
+                var chart = (HeartChart)typeof(MainWindow).GetField("sleepDetailChart", members).GetValue(window);
+                Check(chart.Points.Count == 1 && chart.Average == 88, "sleep detail average comes from the same read as its plotted points");
+                Check(detail.Text.Contains("Avg 88.0 bpm") && !detail.Text.Contains("No heart-rate data"), "sleep detail text does not contradict a plotted reading saved after the analysis");
+                Check(((string)detail.ToolTip).Contains("1 samples"), "sleep detail tooltip counts the plotted reading");
+            } finally { window.EndSession(); window.Close(); }
+        }, "Sleep detail snapshot verification failed");
+    }
 }
