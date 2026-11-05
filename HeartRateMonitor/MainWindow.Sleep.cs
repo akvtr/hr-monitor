@@ -13,17 +13,19 @@ namespace HeartRateMonitor
         private TextBlock sleepSettingsStatus, sleepHistoryStatus;
         private bool sleepHistoryDirty;
         private bool sleepHistoryLoading;
+        // Advanced after a sleep label is deleted so history reads started earlier cannot redraw it.
+        private int sleepLabelDeletionRevision;
 
         private async Task RefreshSleepHistory()
         {
             if (historyWindow == null) return;
             sleepHistoryLoading = true;
-            int revision = historyRevision, boundsRevision = historyBoundsRevision;
+            int revision = historyRevision, boundsRevision = historyBoundsRevision, deletionRevision = sleepLabelDeletionRevision;
             var range = historyWindow;
             try {
                 var result = await Task.Run(() => history.LoadSleepWindow(range));
                 if (closing) return;
-                if (revision != historyRevision || boundsRevision != historyBoundsRevision) {
+                if (revision != historyRevision || boundsRevision != historyBoundsRevision || deletionRevision != sleepLabelDeletionRevision) {
                     sleepHistoryDirty = true; return;
                 }
                 historyData = result.Bounds;

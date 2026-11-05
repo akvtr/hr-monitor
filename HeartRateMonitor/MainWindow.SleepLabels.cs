@@ -220,7 +220,7 @@ namespace HeartRateMonitor
             } finally { sleepLabelDeleting = false; if (!closing) sleepPage.IsEnabled = true; }
             if (closing) return;
             CancelSleepLabelDeletion(false);
-            if (deleted) { sleepSelectedId = adjacent; sleepHistoryDirty = true; }
+            if (deleted) { sleepSelectedId = adjacent; sleepHistoryDirty = true; sleepLabelDeletionRevision++; }
             await RefreshSleepManagement();
             if (deleted) await RefreshSleepHistory();
             sleepLabelActionStatus.Text = message;

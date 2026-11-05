@@ -127,14 +127,15 @@ namespace HeartRateMonitor
         private async Task LoadHistory()
         {
             historyDebounce.Stop(); if (historyWindow == null) return;
-            var range = historyWindow; int revision = historyRevision;
+            var range = historyWindow; int revision = historyRevision, deletionRevision = sleepLabelDeletionRevision;
             try {
                 var result = await Task.Run(() => history.LoadWindow(range));
                 if (revision != historyRevision || closing) return;
                 var summary = result.Summary;
                 historyChart.Average = summary.Count > 0 ? (double?)summary.Average : null;
                 historyStats.Text = summary.Count == 0 ? T("この期間に有効な心拍データはありません。", "No valid heart-rate samples in this window.") : T($"{summary.Count:N0} 件 · 最小 {summary.Min}   平均 {summary.Average:0.0}   最大 {summary.Max} bpm", $"{summary.Count:N0} samples · Min {summary.Min}   Avg {summary.Average:0.0}   Max {summary.Max} bpm");
-                historyChart.SleepIntervals = result.SleepIntervals;
+                if (deletionRevision == sleepLabelDeletionRevision) historyChart.SleepIntervals = result.SleepIntervals;
+                else sleepHistoryDirty = true;
                 historyChart.Points = result.Points; historyChart.From = range.From; historyChart.To = range.To; historyChart.GapMs = ChartBuckets.GapMilliseconds(range.To - range.From); historyChart.InvalidateVisual();
                 historyLoaded = true; UpdateExportButtons();
             } catch (Exception ex) { if (revision == historyRevision) historyStats.Text = T("読込エラー: ", "Read failed: ") + ex.Message; }
