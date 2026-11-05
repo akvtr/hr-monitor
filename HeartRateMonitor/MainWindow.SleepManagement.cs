@@ -38,8 +38,8 @@ namespace HeartRateMonitor
             AutomationProperties.SetAutomationId(sleepRangeChoice, "SleepRangeChoice");
             AutomationProperties.SetName(sleepRangeChoice, T("睡眠の集計期間", "Sleep summary period"));
             var today = DateTime.Now.AddHours(-settings.SleepDayBoundaryHour).Date;
-            sleepFromDate = Input((sleepCustomFrom ?? today.AddDays(-6)).ToString("yyyy/MM/dd"));
-            sleepToDate = Input((sleepCustomTo ?? today).ToString("yyyy/MM/dd"));
+            sleepFromDate = Input((sleepCustomFrom ?? today.AddDays(-6)).ToString("yyyy/MM/dd", CultureInfo.InvariantCulture));
+            sleepToDate = Input((sleepCustomTo ?? today).ToString("yyyy/MM/dd", CultureInfo.InvariantCulture));
             sleepFromDate.Width = sleepToDate.Width = 126; sleepFromDate.Height = sleepToDate.Height = 36;
             sleepFromDate.Margin = sleepToDate.Margin = new Thickness(0);
             AutomationProperties.SetAutomationId(sleepFromDate, "SleepFromDate"); AutomationProperties.SetAutomationId(sleepToDate, "SleepToDate");

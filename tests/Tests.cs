@@ -107,6 +107,7 @@ internal static partial class Tests
             TestOyasumiSleep(folder);
             TestSleepManagement(folder);
             TestSleepDetailUsesChartSnapshot(folder);
+            TestSleepRangeUsesGregorianInput(folder);
             TestSleepDeletion(folder);
             TestSleepDeletionDiscardsStaleHistory(folder);
             TestOyasumiDiscoveryCancellation(folder);

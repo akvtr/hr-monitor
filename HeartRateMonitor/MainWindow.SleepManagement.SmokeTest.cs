@@ -80,8 +80,8 @@ namespace HeartRateMonitor
                 throw new InvalidOperationException("Previous sleep timeline pages must retain their one-screen date span.");
             VerifySleepPageFits(); await ChangeSleepRhythmPage(1);
             sleepRangeChoice.SelectedIndex = 2;
-            sleepFromDate.Text = DateTime.Today.AddDays(-29).ToString("yyyy/MM/dd");
-            sleepToDate.Text = DateTime.Today.ToString("yyyy/MM/dd");
+            sleepFromDate.Text = DateTime.Today.AddDays(-29).ToString("yyyy/MM/dd", System.Globalization.CultureInfo.InvariantCulture);
+            sleepToDate.Text = DateTime.Today.ToString("yyyy/MM/dd", System.Globalization.CultureInfo.InvariantCulture);
             await ApplySleepRange(); await Task.Delay(40); UpdateLayout();
             VerifySleepPageFits();
             var previousSleepStatus = sleepMonitor.Status;

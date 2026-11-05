@@ -37,7 +37,7 @@ namespace HeartRateMonitor
             }
             try {
                 sleepRangeChoice.SelectedIndex = 2;
-                sleepFromDate.Text = sleepToDate.Text = day.ToString("yyyy/MM/dd");
+                sleepFromDate.Text = sleepToDate.Text = day.ToString("yyyy/MM/dd", System.Globalization.CultureInfo.InvariantCulture);
                 await ApplySleepRange();
                 sleepLabelsOption.IsChecked = true; await ChangeSleepLabelView(true);
                 await Task.Delay(40); UpdateLayout();
