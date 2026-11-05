@@ -1,4 +1,4 @@
-# Heart Rate Monitor 0.23.1
+# Heart Rate Monitor 0.23.2
 
 A Windows desktop application that receives heart-rate notifications from standard BLE Heart Rate Service sensors, stores timestamped readings in a local SQLite database, and visualizes real-time and historical trends using interactive charts. It supports VRChat OSC output, CSV export, automated sleep mode logging and analysis via OyasumiVR integration, Japanese and English user interfaces, Light/Dark/System themes, and task tray residency. No external account or cloud service is required.
 
@@ -336,7 +336,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test
   - Keep current development build outputs directly under `artifacts/` (do not create `artifacts/dev-*` directories).
   - Store logs and verification files in `artifacts/logs/`, and repository maintenance backups in `artifacts/backups/`.
   - Builds and verification do not finalize the product version or automatically create version directories.
-  - Reserve `artifacts/versions/version-X.Y.Z/` for finalized snapshots only when explicitly instructed to finalize a version. The existing `artifacts/versions/version-0.0.0/` is for unversioned legacy artifacts. The product version remains `0.23.1`.
+  - Reserve `artifacts/versions/version-X.Y.Z/` for finalized snapshots only when explicitly instructed to finalize a version. The existing `artifacts/versions/version-0.0.0/` is for unversioned legacy artifacts. The product version remains `0.23.2`.
 
 ### Automated Tests and UI Smoke Testing
 

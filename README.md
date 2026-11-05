@@ -1,4 +1,4 @@
-# Heart Rate Monitor 0.23.1
+# Heart Rate Monitor 0.23.2
 
 標準BLE Heart Rate Service対応センサーから心拍数を受信し、ローカルのSQLiteデータベースに記録してリアルタイムおよび過去の推移をグラフ表示するWindowsデスクトップアプリケーションです。VRChat向けOSC送信、CSVエクスポート、OyasumiVRと連携した睡眠モードの自動記録と分析、日本語・英語UI切替、Light・Dark・Systemテーマ対応、タスクトレイ常駐に対応しています。外部アカウントやクラウドサービスへの登録は不要です。
 
@@ -338,7 +338,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test
   - 開発出力は直接 `artifacts/` 直下に配置し、`artifacts/dev-*` 等は作成しません。
   - ログと検証資料は `artifacts/logs/`、リポジトリ保守用バックアップは `artifacts/backups/` に保存します。
   - ビルドや検証によって製品バージョンを確定・引き上げることはなく、バージョン別フォルダーも自動作成しません。
-  - `artifacts/versions/version-X.Y.Z/` は明示的に指示されたバージョン確定スナップショット用、既存の `artifacts/versions/version-0.0.0/` はバージョン不明の旧生成物用です。現在の製品バージョンは `0.23.1` です。
+  - `artifacts/versions/version-X.Y.Z/` は明示的に指示されたバージョン確定スナップショット用、既存の `artifacts/versions/version-0.0.0/` はバージョン不明の旧生成物用です。現在の製品バージョンは `0.23.2` です。
 
 ### 自動テストとUIスモークテスト
 

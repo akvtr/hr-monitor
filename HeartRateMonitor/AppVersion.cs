@@ -13,7 +13,7 @@ namespace HeartRateMonitor
 {
     internal static class AppVersion
     {
-        internal const string Product = "0.23.1";
-        internal const string Assembly = "0.23.1.0";
+        internal const string Product = "0.23.2";
+        internal const string Assembly = "0.23.2.0";
     }
 }
