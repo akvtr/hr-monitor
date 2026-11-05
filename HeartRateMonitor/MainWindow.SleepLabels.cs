@@ -165,8 +165,8 @@ namespace HeartRateMonitor
         }
 
         private static string SleepLabelRange(SleepInterval interval) =>
-            DateTimeOffset.FromUnixTimeMilliseconds(interval.From).LocalDateTime.ToString("yyyy/MM/dd HH:mm:ss") + " → " +
-            DateTimeOffset.FromUnixTimeMilliseconds(interval.To).LocalDateTime.ToString("yyyy/MM/dd HH:mm:ss");
+            DateTimeOffset.FromUnixTimeMilliseconds(interval.From).LocalDateTime.ToString("yyyy/MM/dd HH:mm:ss", Words.DateCulture) + " → " +
+            DateTimeOffset.FromUnixTimeMilliseconds(interval.To).LocalDateTime.ToString("yyyy/MM/dd HH:mm:ss", Words.DateCulture);
 
         private void SynchronizeSleepLabelSelection(SleepRecord record)
         {

@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 namespace HeartRateMonitor
 {
@@ -6,6 +7,8 @@ namespace HeartRateMonitor
     {
         public static string Language = "ja";
         public static string T(string japanese, string english) => Language == "en" ? english : japanese;
+        // Dates follow the Gregorian yyyy/MM/dd inputs; OS calendars such as UmAlQura cannot format every accepted date.
+        public static CultureInfo DateCulture => CultureInfo.GetCultureInfo(Language == "en" ? "en-US" : "ja-JP");
     }
     public enum ConnectionPhase { Stopped, Searching, Detected, Connecting, AwaitingData, Receiving, NoSignal, Retrying, Error }
     public enum ConnectionProblem { None, NotFound, Adapter, Permission, Busy, Unreachable, Timeout, NoData, Other }

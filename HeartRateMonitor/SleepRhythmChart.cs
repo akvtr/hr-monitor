@@ -160,7 +160,7 @@ namespace HeartRateMonitor
             string state = interval.Excluded ? Words.T(" · 集計から除外", " · Excluded from averages") : "";
             if (interval.IsOngoing) state += Words.T(" · 記録中", " · Recording");
             string format = start.Offset == end.Offset ? "yyyy/MM/dd HH:mm" : "yyyy/MM/dd HH:mm zzz";
-            return start.ToString(format) + " – " + end.ToString(format)
+            return start.ToString(format, Words.DateCulture) + " – " + end.ToString(format, Words.DateCulture)
                 + Words.T($" · {(int)duration.TotalHours}時間{duration.Minutes:00}分", $" · {(int)duration.TotalHours}h {duration.Minutes:00}m") + state;
         }
 

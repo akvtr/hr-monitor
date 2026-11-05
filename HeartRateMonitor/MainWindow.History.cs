@@ -118,12 +118,12 @@ namespace HeartRateMonitor
             }
             if (historyJumpStatus != null) historyJumpStatus.Text = "";
             historyRange.Text = start.ToString("HH:mm:ss") + "  —  " + end.ToString("HH:mm:ss");
-            historyBounds.Text = start.Date == end.Date ? start.ToString("yyyy/MM/dd (ddd)") : start.ToString("yyyy/MM/dd") + "  →  " + end.ToString("yyyy/MM/dd");
+            historyBounds.Text = start.Date == end.Date ? start.ToString("yyyy/MM/dd (ddd)", Words.DateCulture) : start.ToString("yyyy/MM/dd", Words.DateCulture) + "  →  " + end.ToString("yyyy/MM/dd", Words.DateCulture);
             historyRange.ToolTip = LocalTime(historyWindow.From) + "  →  " + LocalTime(historyWindow.To);
             historyBack.IsEnabled = historyData != null && historyWindow.From > domain.From;
             historyForward.IsEnabled = historyData != null && historyWindow.To < domain.To;
         }
-        private static string LocalTime(long value) => DateTimeOffset.FromUnixTimeMilliseconds(value).LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss");
+        private static string LocalTime(long value) => DateTimeOffset.FromUnixTimeMilliseconds(value).LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", Words.DateCulture);
         private async Task LoadHistory()
         {
             historyDebounce.Stop(); if (historyWindow == null) return;

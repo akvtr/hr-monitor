@@ -35,7 +35,7 @@ namespace HeartRateMonitor
                 if (x - lastLineX < 4) continue;
                 dc.DrawLine(pen, new Point(x, top), new Point(x, top + height));
                 lastLineX = x;
-                var label = new FormattedText(DateTimeOffset.FromUnixTimeMilliseconds(midnight).LocalDateTime.ToString("yyyy/MM/dd") + " 00:00",
+                var label = new FormattedText(DateTimeOffset.FromUnixTimeMilliseconds(midnight).LocalDateTime.ToString("yyyy/MM/dd", Words.DateCulture) + " 00:00",
                     CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI, Yu Gothic UI"), 10, ink, VisualTreeHelper.GetDpi(this).PixelsPerDip);
                 double labelX = Math.Max(left, Math.Min(left + width - label.Width - 8, x + 4));
                 if (labelX < lastLabelRight + 8) continue;

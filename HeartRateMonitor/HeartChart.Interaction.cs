@@ -105,7 +105,7 @@ namespace HeartRateMonitor
             var endTime = DateTimeOffset.FromUnixTimeMilliseconds(range.To).LocalDateTime;
             string format = range.To - range.From < 60000 ? "HH:mm:ss.fff" : "HH:mm:ss";
             string title = startTime.ToString(format) + "  —  " + endTime.ToString(format);
-            string date = startTime.Date == endTime.Date ? startTime.ToString("MM/dd") : startTime.ToString("MM/dd") + " → " + endTime.ToString("MM/dd");
+            string date = startTime.Date == endTime.Date ? startTime.ToString("MM/dd", Words.DateCulture) : startTime.ToString("MM/dd", Words.DateCulture) + " → " + endTime.ToString("MM/dd", Words.DateCulture);
             var summary = SelectedSummary;
             string stats = selectionError != null ? Words.T("読込エラー: ", "Read failed: ") + selectionError
                 : summary == null ? Words.T("平均を計算中…", "Calculating average…")

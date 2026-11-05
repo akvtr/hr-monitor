@@ -186,7 +186,7 @@ namespace HeartRateMonitor
             } else if (!visible.Any(r => r.Interval.Id == sleepSelectedId)) sleepSelectedId = visible.FirstOrDefault()?.Interval.Id;
             sleepRhythm.SelectedId = sleepSelectedId;
             sleepRhythm.SetData(visible.Select(r => r.Interval).ToList(), first, last, boundary, TimeZoneInfo.Local);
-            sleepRhythmRange.Text = first.ToString("MM/dd") + " – " + last.ToString("MM/dd");
+            sleepRhythmRange.Text = first.ToString("MM/dd", Words.DateCulture) + " – " + last.ToString("MM/dd", Words.DateCulture);
             sleepRhythmPrevious.IsEnabled = first > sleepRangeFirstDay; sleepRhythmNext.IsEnabled = last < sleepRangeLastDay;
             await ShowSleepDetail();
         }
