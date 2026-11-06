@@ -37,6 +37,7 @@ A Windows desktop application that receives heart-rate notifications from standa
 - [Disclaimer and Data Handling](#disclaimer-and-data-handling)
   - [Disclaimer](#disclaimer)
   - [Data Handling](#data-handling)
+  - [License](#license)
 - [Development, Build, and Verification](#development-build-and-verification)
   - [Tech Stack and Build Prerequisites](#tech-stack-and-build-prerequisites)
   - [Build Commands and Artifacts](#build-commands-and-artifacts)
@@ -327,6 +328,10 @@ Switch between **Rhythm** and **Records** in the upper card.
 - **Data Sent Outside the Application**: When OSC output is enabled, heart rate values are sent over UDP to the configured destination (by default `127.0.0.1:9000` on the same PC). If you change the destination to another PC or network address, heart rate values travel over the network unencrypted. The OyasumiVR integration only reads the sleep mode state from OyasumiVR on the same PC (`127.0.0.1`) and does not send heart rate values.
 - **Your Responsibility**: You are responsible for storing, sharing, and deleting exported CSV files, folder backups, and copied diagnostic logs. Heart rate and sleep records are personal health-related information; review them before giving them to anyone else.
 - **Deleting Data**: Exit the application from the tray, then delete the data folder to remove all data stored by this application. As with retention cleanup, **deletion cannot be undone**.
+
+### License
+
+This application is released under the [MIT License](LICENSE).
 
 ---
 
