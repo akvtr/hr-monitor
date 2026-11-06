@@ -34,6 +34,9 @@ A Windows desktop application that receives heart-rate notifications from standa
   - [Sleep Dashboard and Analysis Statistics](#sleep-dashboard-and-analysis-statistics)
   - [Sleep Rhythm and Records List (Deleting Labels)](#sleep-rhythm-and-records-list-deleting-labels)
 - [Troubleshooting and Limitations](#troubleshooting-and-limitations)
+- [Disclaimer and Data Handling](#disclaimer-and-data-handling)
+  - [Disclaimer](#disclaimer)
+  - [Data Handling](#data-handling)
 - [Development, Build, and Verification](#development-build-and-verification)
   - [Tech Stack and Build Prerequisites](#tech-stack-and-build-prerequisites)
   - [Build Commands and Artifacts](#build-commands-and-artifacts)
@@ -304,6 +307,26 @@ Switch between **Rhythm** and **Records** in the upper card.
 
 - **System Tray Menu Appearance**: While the WPF window supports Light, Dark, and System themes, the standard WinForms tray menu uses default OS styling and does not explicitly follow the app palette.
 - **Hardware Verification Scope**: Sensor compatibility, sleep recovery, sustained recording, and delivery into VRChat require hardware verification; automated tests do not establish those results.
+
+---
+
+## Disclaimer and Data Handling
+
+### Disclaimer
+
+- **Not for Medical Use**: This application is not a medical device and is not intended to diagnose, treat, or prevent any disease or to assess health conditions. Do not use the heart rate, average sleeping heart rate, sleep duration, or any other displayed or recorded value for medical decisions. Consult a medical professional if you feel unwell.
+- **Measurement Accuracy**: Heart rate values are recorded and displayed as received from the sensor. Their accuracy depends on the sensor, how it is worn, and connection quality; this application does not guarantee their accuracy or completeness. Sleep labels reflect OyasumiVR's sleep mode state and do not determine or guarantee actual sleep.
+- **No Warranty**: This application is provided "as is", without warranty of any kind, express or implied, including merchantability, fitness for a particular purpose, uninterrupted operation, or reliable storage and transmission of data.
+- **Limitation of Liability**: To the maximum extent permitted by law, the author accepts no liability for any damages arising from the use of or inability to use this application, including but not limited to data loss or corruption, undelivered or incorrect OSC transmissions, malfunctions of devices or software, and decisions about health. Use this application at your own risk.
+- **Unofficial Tool**: This is an unofficial tool and is not affiliated with, endorsed by, or sponsored by VRChat, OyasumiVR, the Bluetooth SIG, or any sensor manufacturer. Product and service names mentioned are trademarks or registered trademarks of their respective owners.
+
+### Data Handling
+
+- **Local Storage Only**: Heart rate readings, sleep labels, settings, and diagnostic logs are stored only in the data folder on this PC (normally `%LOCALAPPDATA%\HeartRateMonitor\`). The application does not send data to the author or any third-party server, collect usage telemetry, check for updates, or make other external connections.
+- **Stored Information**: Readings such as timestamps and heart rate, sleep labels, application settings, the name, Bluetooth address, and device ID of the previously connected sensor, and diagnostic logs about connection, recording, and transmission. The database and settings files are not encrypted, so anyone with access to the PC can read them.
+- **Data Sent Outside the Application**: When OSC output is enabled, heart rate values are sent over UDP to the configured destination (by default `127.0.0.1:9000` on the same PC). If you change the destination to another PC or network address, heart rate values travel over the network unencrypted. The OyasumiVR integration only reads the sleep mode state from OyasumiVR on the same PC (`127.0.0.1`) and does not send heart rate values.
+- **Your Responsibility**: You are responsible for storing, sharing, and deleting exported CSV files, folder backups, and copied diagnostic logs. Heart rate and sleep records are personal health-related information; review them before giving them to anyone else.
+- **Deleting Data**: Exit the application from the tray, then delete the data folder to remove all data stored by this application. As with retention cleanup, **deletion cannot be undone**.
 
 ---
 
