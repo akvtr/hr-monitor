@@ -27,7 +27,6 @@ $common = @('/nologo','/nostdlib+','/langversion:latest','/nullable:disable','/p
 $manifestPath = Join-Path $root 'HeartRateMonitor\app.manifest'
 & $dotnet $compiler @common @refs '/target:winexe' "/out:$out\HeartRateMonitor.exe" "/win32manifest:$manifestPath" "/win32icon:$iconPath" "/resource:$root\HeartRateMonitor\Theme.xaml,HeartRateMonitor.Theme.xaml" "/resource:$iconPath,HeartRateMonitor.AppIcon.ico" @source
 if ($LASTEXITCODE -ne 0) { throw 'Application build failed.' }
-Copy-Item (Join-Path $root 'HeartRateMonitor\App.config') (Join-Path $out 'HeartRateMonitor.exe.config') -Force
 if ($Test) {
     & (Join-Path $root 'tests\build-sdk.ps1')
     if ($LASTEXITCODE -ne 0) { throw 'SDK discovery tests failed.' }
@@ -37,7 +36,6 @@ if ($Test) {
     $testSources += Join-Path $root 'tests\BluetoothDiagnostic.Queries.cs'
     & $dotnet $compiler @common @refs '/target:exe' "/out:$out\HeartRateMonitor.Tests.exe" "/reference:$out\HeartRateMonitor.exe" @testSources
     if ($LASTEXITCODE -ne 0) { throw 'Test build failed.' }
-    Copy-Item (Join-Path $root 'HeartRateMonitor\App.config') (Join-Path $out 'HeartRateMonitor.Tests.exe.config') -Force
     & (Join-Path $out 'HeartRateMonitor.Tests.exe')
     if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
 }
@@ -45,11 +43,10 @@ if ($Diagnostic) {
     $diagnosticSources = @(Get-ChildItem (Join-Path $root 'tests') -Filter 'BluetoothDiagnostic*.cs' | Sort-Object Name | ForEach-Object FullName)
     & $dotnet $compiler @common @refs '/target:exe' "/out:$out\BluetoothDiagnostic.exe" "/reference:$out\HeartRateMonitor.exe" @diagnosticSources
     if ($LASTEXITCODE -ne 0) { throw 'Diagnostic build failed.' }
-    Copy-Item (Join-Path $root 'HeartRateMonitor\App.config') (Join-Path $out 'BluetoothDiagnostic.exe.config') -Force
     & (Join-Path $out 'BluetoothDiagnostic.exe')
     if ($LASTEXITCODE -ne 0) { throw 'Bluetooth diagnostic failed.' }
 }
 Copy-Item -LiteralPath (Join-Path $root 'README.md'),(Join-Path $root 'README.en.md') -Destination $out -Force
-$packageFiles = @('HeartRateMonitor.exe','HeartRateMonitor.exe.config','README.md','README.en.md') | ForEach-Object { Join-Path $out $_ }
+$packageFiles = @('HeartRateMonitor.exe','README.md','README.en.md') | ForEach-Object { Join-Path $out $_ }
 Compress-Archive -LiteralPath $packageFiles -DestinationPath (Join-Path $out 'HeartRateMonitor-win-x64.zip') -Force
 Write-Host "Built: $out\HeartRateMonitor.exe"

@@ -57,7 +57,7 @@ A Windows desktop application that receives heart-rate notifications from standa
 
 ### First Run and Basic Steps
 
-Extract the ZIP package and run `HeartRateMonitor.exe`. When built from source code, the executable is at `artifacts/HeartRateMonitor.exe`. Keep `HeartRateMonitor.exe.config` beside it.
+Extract the ZIP package and run `HeartRateMonitor.exe`. When built from source code, the executable is at `artifacts/HeartRateMonitor.exe`. The EXE runs on its own from any folder.
 
 1. **Prepare Sensor**: Turn on Windows Bluetooth, wear the sensor, and switch it on.
 2. **Automatic Connection**: Discovery starts automatically on launch. The previously verified successful device is tried first (attempting direct connection even if absent from discovery advertisements), followed by devices advertising or registered in Windows with the standard heart-rate service. No manufacturer or model is favored; a name alone does not qualify an unverified device.
@@ -356,7 +356,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test
 - **Output Artifacts**:
   - Development builds overwrite files directly under `artifacts/`:
   - `artifacts/HeartRateMonitor.exe` (main application)
-  - `artifacts/HeartRateMonitor.exe.config` (runtime configuration)
   - `artifacts/README.md` and `artifacts/README.en.md` (packaged documentation)
   - `artifacts/HeartRateMonitor-win-x64.zip` (standalone ZIP package)
 - **Build Precautions**: Exit the application from the tray before replacing a running EXE.

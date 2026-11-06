@@ -57,7 +57,7 @@
 
 ### 初回起動と基本手順
 
-配布ZIPを展開し、`HeartRateMonitor.exe` を実行します。ソースからビルドした場合は `artifacts/HeartRateMonitor.exe` です。EXEと同梱の `HeartRateMonitor.exe.config` を同じフォルダーに置いてください。
+配布ZIPを展開し、`HeartRateMonitor.exe` を実行します。ソースからビルドした場合は `artifacts/HeartRateMonitor.exe` です。EXE単体で動作し、任意のフォルダーに置けます。
 
 1. **センサーの準備**: WindowsのBluetoothを有効にし、心拍センサーを装着して電源を入れます。
 2. **自動接続**: 初期設定では起動時に自動検索・接続します。前回成功した検証済み機器を優先し（広告が見つからない場合でも直接接続を試行）、その次に標準心拍サービスを広告する機器やWindowsに心拍サービスが登録された機器を試します。メーカーや機種名による優先はなく、名前だけで未検証機器を接続候補にすることはありません。
@@ -358,9 +358,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test
 - **成果物の配置**:
   - 開発ビルドは常に `artifacts/` 直下に出力され、前回の開発ビルドを上書きします。
   - `artifacts/HeartRateMonitor.exe`
-  - `artifacts/HeartRateMonitor.exe.config`
   - `artifacts/README.md` および `artifacts/README.en.md`
-  - `artifacts/HeartRateMonitor-win-x64.zip`（EXE、構成ファイル、日英READMEを同梱）
+  - `artifacts/HeartRateMonitor-win-x64.zip`（EXEと日英READMEを同梱）
 - **ビルド時の注意**: 実行中のEXEを置き換える前に、トレイからアプリを終了してください。
 - **フォルダー規則とバージョン方針**:
   - 開発出力は直接 `artifacts/` 直下に配置し、`artifacts/dev-*` 等は作成しません。
