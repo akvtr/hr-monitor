@@ -186,6 +186,7 @@ Settings offers two disconnection / receive-timeout modes, applied via **Save & 
    - Applies from app startup before notifications arrive, and while manually stopped. Each notification (including 0 bpm or lack of contact) resets the silence timer.
    - Timing uses monotonic elapsed time independent of system clock changes.
    - Identified in transmission status as “Timeout fallback sent via UDP” and creates no stored readings. Valid measurements resume normal output automatically.
+   - **Retry After Send Failures**: If sending raises an error, the error is shown and the send is retried during the same silent period, waiting 1 second and doubling up to 60 seconds between attempts. Retries resend both Int and Float because the Int datagram may already have gone out. Once a send succeeds, it is not repeated. A successful UDP send does not prove delivery.
    - No fallbacks are sent while OSC is disabled or after app exit.
 
 - **Migration and Application Rules**:

@@ -63,6 +63,7 @@ internal static partial class Tests
             TestStartupErrorDiagnostics(folder);
             TestOscErrorDiagnostics(folder);
             TestOscReceiveTimeout(folder);
+            TestOscTimeoutRetry(folder);
             TestOscClearOnExit(folder);
             TestHistoryRepository(folder);
             TestStoreBounds(folder);

@@ -11,6 +11,8 @@ namespace HeartRateMonitor
         private const int MinimumWaitMilliseconds = 1;
         private const int DefaultRetentionBatchRows = 5000;
         private const int ExitClearBpm = 0;
+        private static readonly TimeSpan DefaultOscRetryDelay = TimeSpan.FromSeconds(1);
+        private static readonly TimeSpan MaximumOscRetryDelay = TimeSpan.FromSeconds(60);
         private enum WorkKind { Reading, OscTest, Retention, Configure }
         private sealed class Work
         {
@@ -28,6 +30,11 @@ namespace HeartRateMonitor
         private readonly ReceptionTimer receptionTimer = new ReceptionTimer();
         private bool timeoutSent;
         private Settings timeoutConfiguration;
+        private readonly Stopwatch timeoutRetryClock = Stopwatch.StartNew();
+        private readonly TimeSpan initialTimeoutRetryDelay;
+        private TimeSpan timeoutRetryDelay;
+        private TimeSpan? timeoutRetryAt;
+        private readonly Action<OscSender, Settings, OscValues> transmit;
         private readonly int retentionBatchRows;
         private TimeSpan nextRetention;
         private bool retentionDeleted;
@@ -39,12 +46,17 @@ namespace HeartRateMonitor
         public string StartupRetentionError { get; private set; }
         public RecordingEngine(string database, Settings initial)
             : this(database, initial, TimeSpan.FromMinutes(1)) { }
-        internal RecordingEngine(string database, Settings initial, TimeSpan retentionInterval, int retentionBatchRows = DefaultRetentionBatchRows)
+        internal RecordingEngine(string database, Settings initial, TimeSpan retentionInterval, int retentionBatchRows = DefaultRetentionBatchRows,
+            TimeSpan? timeoutRetryDelay = null, Action<OscSender, Settings, OscValues> transmit = null)
         {
             if (retentionInterval <= TimeSpan.Zero || retentionInterval > TimeSpan.FromMinutes(1)) throw new ArgumentOutOfRangeException(nameof(retentionInterval));
             if (retentionBatchRows < 1) throw new ArgumentOutOfRangeException(nameof(retentionBatchRows));
+            if (timeoutRetryDelay <= TimeSpan.Zero || timeoutRetryDelay > MaximumOscRetryDelay) throw new ArgumentOutOfRangeException(nameof(timeoutRetryDelay));
             if (initial == null) throw new ArgumentNullException(nameof(initial));
             this.retentionBatchRows = retentionBatchRows;
+            initialTimeoutRetryDelay = timeoutRetryDelay ?? DefaultOscRetryDelay;
+            this.timeoutRetryDelay = initialTimeoutRetryDelay;
+            this.transmit = transmit ?? ((sender, config, values) => sender.Send(config, values));
             settings = initial.Copy();
             settings.Validate();
             var store = new Store(database);
@@ -103,7 +115,7 @@ namespace HeartRateMonitor
         {
             try {
                 Send(osc, work.Configuration, work.TestBpm, true);
-                timeoutSent = false;
+                RearmOscTimeout();
                 work.Completion.SetResult(true);
             } catch (Exception ex) {
                 NotifyObservers(OscFailed, handler => handler(ex.Message));
@@ -112,7 +124,7 @@ namespace HeartRateMonitor
         }
         private void ProcessReading(Store store, OscSender osc, Reading reading)
         {
-            timeoutSent = false;
+            RearmOscTimeout();
             string storage = SaveReading(store, reading);
             string sending = SendReading(osc, reading);
             NotifyObservers(Processed, handler => handler(reading, storage, sending));
@@ -164,14 +176,29 @@ namespace HeartRateMonitor
                 previous.OscTimeoutSeconds != current.OscTimeoutSeconds || previous.Host != current.Host || previous.Port != current.Port ||
                 previous.OscTimeoutInt != current.OscTimeoutInt || previous.OscTimeoutFloat != current.OscTimeoutFloat ||
                 previous.IntParameter != current.IntParameter || previous.FloatParameter != current.FloatParameter)
-                timeoutSent = false;
+                RearmOscTimeout();
             timeoutConfiguration = current;
             if (!current.OscEnabled || !current.OscZeroOnTimeout || timeoutSent || queue.Count > 0) return;
             if (receptionTimer.ElapsedSeconds < current.OscTimeoutSeconds) return;
-            // One attempt per silent period; a new reading or relevant configuration change rearms it.
-            timeoutSent = true;
-            try { Send(osc, current, 0, false, true); }
-            catch (Exception ex) { NotifyObservers(OscFailed, handler => handler(ex.Message)); }
+            if (timeoutRetryAt.HasValue && timeoutRetryClock.Elapsed < timeoutRetryAt.Value) return;
+            // One successful send per silent period; a new reading or relevant configuration change rearms it.
+            // Both values are resent after a failure because the Int datagram may have gone out alone.
+            try {
+                Send(osc, current, 0, false, true);
+                timeoutSent = true;
+                timeoutRetryAt = null;
+            } catch (Exception ex) {
+                // Back off so a lasting failure neither spins the worker nor floods the log.
+                timeoutRetryAt = timeoutRetryClock.Elapsed + timeoutRetryDelay;
+                timeoutRetryDelay = TimeSpan.FromTicks(Math.Min(timeoutRetryDelay.Ticks * 2, MaximumOscRetryDelay.Ticks));
+                NotifyObservers(OscFailed, handler => handler(ex.Message));
+            }
+        }
+        private void RearmOscTimeout()
+        {
+            timeoutSent = false;
+            timeoutRetryAt = null;
+            timeoutRetryDelay = initialTimeoutRetryDelay;
         }
         // Sleep until the silence deadline instead of polling. Every event that can move the
         // deadline (a notification, a one-shot test, a configuration change) wakes the queue wait.
@@ -180,13 +207,14 @@ namespace HeartRateMonitor
             var current = settings;
             if (!current.OscEnabled || !current.OscZeroOnTimeout || timeoutSent) return IdleWaitMilliseconds;
             double remaining = (current.OscTimeoutSeconds - receptionTimer.ElapsedSeconds) * 1000;
+            if (timeoutRetryAt.HasValue) remaining = Math.Max(remaining, (timeoutRetryAt.Value - timeoutRetryClock.Elapsed).TotalMilliseconds);
             return Math.Max(MinimumWaitMilliseconds, Math.Min(IdleWaitMilliseconds, remaining));
         }
         private void Send(OscSender sender, Settings config, int bpm, bool test, bool timeout = false)
         {
             if (!config.OscEnabled) throw new InvalidOperationException(Words.T("設定でOSC送信を有効にして保存してください。", "Enable OSC in Settings and save first."));
             var values = new OscValues(config, bpm, timeout);
-            sender.Send(config, values);
+            transmit(sender, config, values);
             var transmission = new OscTransmission { Endpoint = config.Host + ":" + config.Port, IntAddress = values.IntAddress, FloatAddress = values.FloatAddress, Integer = values.Integer, Percent = values.Percent, Test = test, Timeout = timeout };
             NotifyObservers(Transmitted, handler => handler(transmission));
         }

@@ -156,6 +156,75 @@ internal static partial class Tests
         }
     }
 
+    private const int TransmitNormally = 0, FailBeforeSending = 1, FailAfterSending = 2;
+
+    private static void TestOscTimeoutRetry(string folder)
+    {
+        string database = Path.Combine(folder, "osc-timeout-retry.db");
+        var retryDelay = TimeSpan.FromMilliseconds(200);
+        using (var receiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0))) {
+            receiver.Client.ReceiveTimeout = 3000;
+            var config = new Settings { Port = ((IPEndPoint)receiver.Client.LocalEndPoint).Port, OscZeroOnTimeout = true, OscTimeoutSeconds = 1,
+                OscTimeoutInt = 42, OscTimeoutFloat = 0.75f, IntParameter = "Retry/Int", FloatParameter = "Retry/Float" };
+            int mode = FailBeforeSending;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var attempts = new System.Collections.Concurrent.ConcurrentQueue<TimeSpan>();
+            var failures = new System.Collections.Concurrent.ConcurrentQueue<string>();
+            var engine = new RecordingEngine(database, config, TimeSpan.FromMinutes(1), timeoutRetryDelay: retryDelay, transmit: (sender, settings, values) => {
+                attempts.Enqueue(clock.Elapsed);
+                int current = Volatile.Read(ref mode);
+                if (current == FailBeforeSending) throw new SocketException((int)SocketError.NetworkUnreachable);
+                sender.Send(settings, values);
+                if (current == FailAfterSending) throw new SocketException((int)SocketError.NetworkUnreachable);
+            });
+            engine.OscFailed += failures.Enqueue;
+            Action receiveFallback = () => {
+                IPEndPoint remote = null;
+                byte[] a = receiver.Receive(ref remote), b = receiver.Receive(ref remote);
+                Check(Bits(a) == 42 && Bits(b) == BitConverter.ToInt32(BitConverter.GetBytes(0.75f), 0), "a timeout retry sends both fallback values");
+            };
+            try {
+                WaitUntil(() => attempts.Count >= 3);
+                var times = attempts.ToArray();
+                Check(failures.Count >= 3 && receiver.Available == 0, "each failed timeout send is reported and sends nothing");
+                Check(times[1] - times[0] >= retryDelay - TimeSpan.FromMilliseconds(20) && times[2] - times[1] >= retryDelay + retryDelay - TimeSpan.FromMilliseconds(20),
+                    "failed timeout sends are retried with a doubling delay instead of every poll");
+
+                Volatile.Write(ref mode, TransmitNormally);
+                receiveFallback();
+                int afterRecovery = attempts.Count;
+                Thread.Sleep(1200);
+                Check(receiver.Available == 0 && attempts.Count == afterRecovery, "a successful retry ends retries for the silent period");
+
+                engine.Accept(new Reading { UnixMs = 1000, Bpm = 80 });
+                IPEndPoint live = null;
+                Check(Bits(receiver.Receive(ref live)) == 80, "a reading is sent normally after recovery"); receiver.Receive(ref live);
+                Volatile.Write(ref mode, FailAfterSending);
+                receiveFallback();
+                int failuresBeforeResend = failures.Count;
+                Volatile.Write(ref mode, TransmitNormally);
+                receiveFallback();
+                Thread.Sleep(600);
+                Check(failuresBeforeResend > 0 && receiver.Available == 0, "values sent before an exception are resent together once, then not repeated");
+
+                engine.Accept(new Reading { UnixMs = 2000, Bpm = 80 });
+                receiver.Receive(ref live); receiver.Receive(ref live);
+                Volatile.Write(ref mode, FailBeforeSending);
+                int failuresBeforeSilence = failures.Count;
+                WaitUntil(() => failures.Count > failuresBeforeSilence);
+                config.OscEnabled = false; engine.Configure(config);
+                Thread.Sleep(300);
+                int afterDisable = attempts.Count;
+                Thread.Sleep(1200);
+                Check(attempts.Count == afterDisable, "disabling OSC stops pending timeout retries");
+                Volatile.Write(ref mode, TransmitNormally);
+                config.OscEnabled = true; engine.Configure(config);
+                receiveFallback();
+            } finally { engine.StopAsync().GetAwaiter().GetResult(); }
+            using (var store = new Store(database)) Check(store.Query(0, long.MaxValue).Count == 2, "timeout retries create no stored readings");
+        }
+    }
+
     private static void TestOscClearOnExit(string folder)
     {
         foreach (bool keepLast in new[] { true, false }) {
