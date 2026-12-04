@@ -4,6 +4,15 @@
 
 [English](README.en.md)
 
+## 読む代わりにAIに聞く
+
+エージェントの時代です。全部読む前に、Claude Code / Codex / AntigravityなどのAIエージェントにプロンプトを渡してください。
+
+```
+次のREADMEを読んで、その内容を要約してください。
+https://raw.githubusercontent.com/akvtr/hr-monitor/refs/heads/main/README.md
+```
+
 ---
 
 ## 目次
