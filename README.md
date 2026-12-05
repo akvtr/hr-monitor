@@ -6,7 +6,7 @@
 
 ## 読む代わりにAIに聞く
 
-エージェントの時代です。全部読む前に、Claude Code / Codex / AntigravityなどのAIエージェントにプロンプトを渡してください。
+全部読む前に、Claude Code / Codex / AntigravityなどのAIエージェントにプロンプトを渡してください。
 
 ```
 次のREADMEを読んで、その内容を要約してください。

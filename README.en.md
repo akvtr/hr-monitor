@@ -6,7 +6,7 @@ A Windows desktop application that receives heart-rate notifications from standa
 
 ## Ask an AI Instead
 
-It's the Age of Agents. Before reading the whole thing, please submit a prompt to an AI agent such as Claude Code, Codex or Antigravity.
+Before reading the whole thing, please submit a prompt to an AI agent such as Claude Code, Codex or Antigravity.
 
 ```
 Please read the following README and summarise its contents.
