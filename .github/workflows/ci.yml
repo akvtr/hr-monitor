@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    # The hosted image provides the .NET SDK (Roslyn) and Windows SDK union metadata that build.ps1 resolves.
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and run tests
+        shell: powershell
+        run: |
+          # Keep the full output: the first failed check ends the run, so the log is the only failure record.
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test 2>&1 | Tee-Object -FilePath build-test.log
+          exit $LASTEXITCODE
+
+      - name: Upload build and test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-test-log
+          path: build-test.log
+          if-no-files-found: ignore
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: HeartRateMonitor-win-x64
+          path: artifacts/HeartRateMonitor-win-x64.zip
+          if-no-files-found: error

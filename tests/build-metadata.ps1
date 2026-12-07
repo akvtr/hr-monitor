@@ -2,6 +2,8 @@ $ErrorActionPreference = 'Stop'
 $resolver = Join-Path (Split-Path $PSScriptRoot) 'tools\resolve-windows-metadata.ps1'
 $directory = Join-Path $env:TEMP ('hr-metadata-tests-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $directory | Out-Null
+# TEMP can be an 8.3 short path (as on CI runners) while the resolver reports long paths.
+$directory = (Get-Item -LiteralPath $directory).FullName
 $count = 0
 function Check([bool]$Condition, [string]$Name) {
     if (!$Condition) { throw $Name }
