@@ -176,6 +176,17 @@ internal static partial class Tests
             new DeviceChoice { DeviceId = "same-id", HasHeartRateService = true },
             new DeviceChoice { ServiceId = "same-id", HasHeartRateService = true }
         }, 0).Count == 2, "candidate identity distinguishes device and service IDs");
+        var pairedContainer = Guid.NewGuid();
+        var registered = BluetoothMonitor.MergeRegisteredServices(new List<DeviceChoice> {
+            new DeviceChoice { Name = "Windows heart sensor", ServiceId = "paired-service", HasHeartRateService = true, ContainerId = pairedContainer },
+            new DeviceChoice { Name = "HW706", DeviceId = "paired-device", Address = 40, ContainerId = pairedContainer },
+            new DeviceChoice { Name = "Unpaired service", ServiceId = "lone-service", HasHeartRateService = true, ContainerId = Guid.NewGuid() },
+            new DeviceChoice { Name = "Unknown container", ServiceId = "unknown-service", HasHeartRateService = true }
+        });
+        var paired = AutoConnector.Candidates(registered, 0).Where(d => d.Address == 40).ToList();
+        Check(registered.Count == 3 && paired.Count == 1 && paired[0].DeviceId == "paired-device" && paired[0].ServiceId == "paired-service" && paired[0].Name == "HW706",
+            "paired endpoint and its heart service in one container become a single candidate");
+        Check(AutoConnector.Candidates(registered, 0).Count == 3, "services without a matching paired endpoint remain separate candidates");
         var config = new Settings();
         Func<TimeSpan, CancellationToken, Task> quickDelay = (span, token) => Task.Delay(5, token);
 
