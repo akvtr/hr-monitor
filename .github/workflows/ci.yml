@@ -28,6 +28,31 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test 2>&1 | Tee-Object -FilePath build-test.log
           exit $LASTEXITCODE
 
+      - name: Run rendering smoke test
+        shell: powershell
+        run: |
+          $dataPath = Join-Path $env:RUNNER_TEMP 'render-smoke'
+          # Bound the wait so a hung window fails this step instead of holding the job until its timeout.
+          $timeoutMilliseconds = 300000
+          $process = Start-Process -FilePath .\artifacts\HeartRateMonitor.exe -ArgumentList @('--data-dir', "`"$dataPath`"", '--smoke-test') -PassThru
+          # Caching the handle keeps ExitCode available after the process ends.
+          $null = $process.Handle
+          if (!$process.WaitForExit($timeoutMilliseconds)) { $process.Kill(); throw 'Rendering smoke test timed out.' }
+          $errorPath = Join-Path $dataPath 'error.txt'
+          if (Test-Path $errorPath) { Get-Content $errorPath }
+          if ($process.ExitCode -ne 0 -or (Test-Path $errorPath)) { throw "Rendering smoke test failed with exit code $($process.ExitCode)." }
+          Get-Content (Join-Path $dataPath 'smoke-checks.txt')
+
+      - name: Upload rendering smoke results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-smoke
+          path: |
+            ${{ runner.temp }}/render-smoke/*.png
+            ${{ runner.temp }}/render-smoke/*.txt
+          if-no-files-found: ignore
+
       - name: Upload build and test log
         if: always()
         uses: actions/upload-artifact@v4
