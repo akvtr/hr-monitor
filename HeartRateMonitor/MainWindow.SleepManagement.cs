@@ -157,6 +157,7 @@ namespace HeartRateMonitor
                 sleepStatus.ToolTip = sleepManagementConnection.Text;
                 sleepManagementRefreshAt = DateTime.UtcNow.AddSeconds(10); sleepManagementNextMinute = DateTime.UtcNow.AddMinutes(1);
             } catch (Exception ex) {
+                appLog.Add(LogLevel.Error, LogCategory.Sleep, "Could not load sleep records.", ex);
                 if (revision == sleepManagementRevision && !closing) { sleepStatus.Text = T("睡眠記録を読み込めません: ", "Could not load sleep records: ") + ex.Message; sleepManagementRefreshAt = DateTime.UtcNow.AddSeconds(15); sleepManagementNextMinute = sleepManagementRefreshAt; }
             } finally {
                 if (revision == sleepManagementRevision) {
@@ -215,7 +216,7 @@ namespace HeartRateMonitor
                 ShowSleepDetailSummary(record, chart.Summary);
                 sleepDetailChart.Points = chart.Points; sleepDetailChart.Average = chart.Summary.Count > 0 ? (double?)chart.Summary.Average : null;
                 sleepDetailChart.GapMs = ChartBuckets.GapMilliseconds(interval.To - interval.From); sleepDetailChart.InvalidateVisual();
-            } catch (Exception ex) { if (revision == sleepDetailRevision && !closing) sleepDetail.Text = T("心拍グラフを読み込めません: ", "Could not load heart-rate chart: ") + ex.Message; }
+            } catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Sleep, "Could not load the sleep heart-rate chart.", ex); if (revision == sleepDetailRevision && !closing) sleepDetail.Text = T("心拍グラフを読み込めません: ", "Could not load heart-rate chart: ") + ex.Message; }
         }
 
         private void ShowSleepDetailSummary(SleepRecord record, HistorySummary summary)

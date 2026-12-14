@@ -92,7 +92,8 @@ namespace HeartRateMonitor
                 Label(T("同じPCのOyasumiVRでOSCを有効にしてください。2秒ごとに確認し、取得不能な間は睡眠に含めません。", "Enable OSC in OyasumiVR on this PC. Checks every 2 seconds; unavailable periods are excluded."), 12), sleepSettingsStatus,
                 new Border { Height = 12 }, Field(T("睡眠の一日の開始時刻", "Sleep day starts at"), sleepBoundaryChoice));
             var storageSection = Stack(Heading(T("データ保存", "Data storage")), Field(T("保存期間", "Retention period"), retentionChoice), retentionHelp,
-                new Border { Height = 18 }, Label(T("データ保存先", "Data location"), 12, "Text"), storageLocation);
+                new Border { Height = 18 }, Label(T("データ保存先", "Data location"), 12, "Text"), storageLocation,
+                new Border { Height = 18 }, LogStorageControls());
             var sections = new Grid { VerticalAlignment = VerticalAlignment.Top };
             AutomationProperties.SetAutomationId(sections, "SettingsSections");
             settingsSections = new FrameworkElement[] { generalSection, sensorSection, storageSection, oyasumiSection, oscSection, valuesSection, (FrameworkElement)OscTestControls() };
@@ -144,9 +145,10 @@ namespace HeartRateMonitor
                 next.SleepDayBoundaryHour = sleepBoundaryChoice.SelectedIndex;
                 next.Validate(); next.Save(settingsPath, keepBackup: !settingsLoadFailed);
                 settingsLoadFailed = false;
+                appLog.Add(LogLevel.Info, LogCategory.Settings, "Settings saved: " + DescribeSettings(next));
                 settings = next; engine.Configure(next); sleepMonitor.Configure(next); Words.Language = next.Language;
                 BuildUi(); ApplyThemeTransition(true); tray?.Refresh(); Tick(); settingsStatus.Text = T("設定を保存・適用しました。", "Settings saved and applied.");
-            } catch (Exception ex) { settingsStatus.Text = T("保存できません: ", "Could not save: ") + ex.Message; }
+            } catch (Exception ex) { appLog.Add(LogLevel.Warning, LogCategory.Settings, "Settings were not applied.", ex); settingsStatus.Text = T("保存できません: ", "Could not save: ") + ex.Message; }
         }
         private static string RetentionNotice(int days) => days == 0 ? T("保存期間: 無期限", "Retention: unlimited") :
             T($"保存期間: {days}日（自動削除）", $"Retention: {days} days (automatic deletion)");

@@ -36,7 +36,7 @@ namespace HeartRateMonitor
                 var activity = await Task.Run(() => history.LoadActivity(month, TimeZoneInfo.Local));
                 if (revision != activityRevision || closing) return;
                 activityCalendar.SetDays(activity);
-            } catch (Exception ex) { if (revision == activityRevision && !closing) activityCalendar.SetError(ex.Message); }
+            } catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.History, "Could not load the activity calendar.", ex); if (revision == activityRevision && !closing) activityCalendar.SetError(ex.Message); }
             finally { if (revision == activityRevision) { activityLoading = false; activityRefreshAt = DateTime.UtcNow.AddMinutes(1); } }
         }
         private async Task RefreshHistory(bool latestWindow)
@@ -58,7 +58,7 @@ namespace HeartRateMonitor
                 historyWidth = historyWindow.To - historyWindow.From;
                 ScheduleHistory();
                 await LoadHistory();
-            } catch (Exception ex) { if (revision == historyBoundsRevision) historyStats.Text = ex.Message; }
+            } catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.History, "Could not load the history range.", ex); if (revision == historyBoundsRevision) historyStats.Text = ex.Message; }
         }
         private void UpdateHistoryWidth()
         {
@@ -138,7 +138,7 @@ namespace HeartRateMonitor
                 else sleepHistoryDirty = true;
                 historyChart.Points = result.Points; historyChart.From = range.From; historyChart.To = range.To; historyChart.GapMs = ChartBuckets.GapMilliseconds(range.To - range.From); historyChart.InvalidateVisual();
                 historyLoaded = true; UpdateExportButtons();
-            } catch (Exception ex) { if (revision == historyRevision) historyStats.Text = T("読込エラー: ", "Read failed: ") + ex.Message; }
+            } catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.History, "Could not load history.", ex); if (revision == historyRevision) historyStats.Text = T("読込エラー: ", "Read failed: ") + ex.Message; }
         }
         private void UpdateExportButtons()
         {
@@ -164,8 +164,9 @@ namespace HeartRateMonitor
                 var export = Task.Run(() => history.Export(dialog.FileName, range));
                 historyExport = export;
                 var count = await export;
+                appLog.Add(LogLevel.Info, LogCategory.History, $"CSV export completed: {count} readings.");
                 exportStatus.Text = T($"{count:N0}件を書き出しました: ", $"Exported {count:N0} samples: ") + dialog.FileName;
-            } catch (Exception ex) { exportStatus.Text = T("書き出しエラー: ", "Export failed: ") + ex.Message; }
+            } catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.History, "CSV export failed.", ex); exportStatus.Text = T("書き出しエラー: ", "Export failed: ") + ex.Message; }
             finally { historyExport = Task.CompletedTask; exportingHistory = false; UpdateExportButtons(); }
         }
     }

@@ -39,7 +39,7 @@ internal static partial class Tests
                     using (var store = new Store(Path.Combine(directory, "heartrate.db")))
                         Check(store.Query(0, long.MaxValue).Count == 1,
                             "shutdown drains accepted readings after sleep-label work succeeds or fails; failure=" + fail);
-                    if (fail) Check(File.ReadAllText(Path.Combine(directory, "connection.log")).Contains("ISOLATED SLEEP LABEL DELETE FAILURE"),
+                    if (fail) Check(ReadLogs(directory).Contains("ISOLATED SLEEP LABEL DELETE FAILURE"),
                         "shutdown records a failed sleep-label operation rather than silently abandoning it");
                 } finally {
                     deletion.TrySetResult(false); window.EndSession(); window.Close(); processed.Dispose();

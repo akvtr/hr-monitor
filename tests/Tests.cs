@@ -80,7 +80,13 @@ internal static partial class Tests
             TestSettingsRecoveryAfterConnection(folder);
             TestAtomicFileWrites(folder);
             TestAtomicFileCleanupFailure(folder);
-            TestConnectionLog(folder);
+            TestAppLog(folder);
+            TestAppLogFiles(folder);
+            TestAppLogCultureInvariance(folder);
+            TestLogRedaction(folder);
+            TestRecordingLogEntries(folder);
+            TestConnectionLogEntries();
+            TestLogFolderControl(folder);
             TestCustomOscTransmission(folder);
             TestHistorySelection();
             TestChartAggregationBoundaries(folder);

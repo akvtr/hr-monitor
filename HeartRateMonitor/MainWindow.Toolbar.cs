@@ -123,7 +123,7 @@ namespace HeartRateMonitor
                     Left = screen.X / scale.M11 - width * fraction; Top = screen.Y / scale.M22 - Math.Min(30, toolbarDragOrigin.Y);
                 }
                 try { DragMove(); }
-                catch (InvalidOperationException ex) { errorText.Text = T("ウィンドウを移動できません: ", "Could not move window: ") + ex.Message; }
+                catch (InvalidOperationException ex) { appLog.Add(LogLevel.Warning, LogCategory.App, "Could not move the window.", ex); errorText.Text = T("ウィンドウを移動できません: ", "Could not move window: ") + ex.Message; }
                 e.Handled = true;
             };
             bar.MouseLeftButtonUp += (s, e) => { if (toolbarDragArmed) { toolbarDragArmed = false; bar.ReleaseMouseCapture(); e.Handled = true; } };

@@ -21,6 +21,7 @@ namespace HeartRateMonitor
         private CancellationTokenSource lifetime;
         private Task running = Task.CompletedTask;
         public event Action<string> Status;
+        public event Action<LogEntry> Logged;
         public event Action<List<DeviceChoice>> Discovered;
         public event Action<ConnectionUpdate> StateChanged;
         public bool Active => !running.IsCompleted;
@@ -71,8 +72,8 @@ namespace HeartRateMonitor
                 token.ThrowIfCancellationRequested();
                 var fallback = SelectCandidates(new List<DeviceChoice>(), settings(), connected);
                 if (fallback.Count == 0) throw;
-                Status?.Invoke(Words.T("検索失敗: ", "Discovery failed: ") + ex.Message +
-                    Words.T(" · 検証済み機器に直接接続します", " · Connecting directly to the verified sensor"));
+                Log(LogLevel.Warning, Words.T("検索失敗: ", "Discovery failed: ") + ex.Message +
+                    Words.T(" · 検証済み機器に直接接続します", " · Connecting directly to the verified sensor"), ex);
                 return fallback;
             }
             token.ThrowIfCancellationRequested();
@@ -110,7 +111,7 @@ namespace HeartRateMonitor
                             try { await transport.ConnectOnceAsync(choice, token); }
                             catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
                             catch (UnauthorizedAccessException) { throw; }
-                            catch (Exception ex) { token.ThrowIfCancellationRequested(); Status?.Invoke(choice.Name + ": " + ex.Message); }
+                            catch (Exception ex) { token.ThrowIfCancellationRequested(); Log(LogLevel.Warning, choice.Name + ": " + ex.Message, ex); }
                             token.ThrowIfCancellationRequested();
                             if (connected != null) {
                                 if (!settings().AutoReconnect) { Status?.Invoke("接続が終了しました · 自動再接続はオフです"); return; }
@@ -122,12 +123,13 @@ namespace HeartRateMonitor
                     // Windows can finish an outstanding operation with a transport/permission
                     // error after cancellation. That result belongs to the stopped operation.
                     } catch (Exception) when (token.IsCancellationRequested) { break; }
-                    catch (UnauthorizedAccessException ex) { Status?.Invoke("自動接続を停止 · " + ex.Message); StateChanged?.Invoke(new ConnectionUpdate { Phase = ConnectionPhase.Error, Problem = ConnectionUpdate.Classify(ex), Detail = ex.Message }); return; }
-                    catch (Exception ex) { Status?.Invoke("自動接続: " + ex.Message + " · 再試行します"); StateChanged?.Invoke(new ConnectionUpdate { Phase = ConnectionPhase.Retrying, Problem = ConnectionUpdate.Classify(ex), Detail = ex.Message }); }
+                    catch (UnauthorizedAccessException ex) { Log(LogLevel.Error, "自動接続を停止 · " + ex.Message, ex); StateChanged?.Invoke(new ConnectionUpdate { Phase = ConnectionPhase.Error, Problem = ConnectionUpdate.Classify(ex), Detail = ex.Message }); return; }
+                    catch (Exception ex) { Log(LogLevel.Warning, "自動接続: " + ex.Message + " · 再試行します", ex); StateChanged?.Invoke(new ConnectionUpdate { Phase = ConnectionPhase.Retrying, Problem = ConnectionUpdate.Classify(ex), Detail = ex.Message }); }
                     await delay(TimeSpan.FromSeconds(5), token);
                 }
             } catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             finally { transport.Connected -= remember; }
         }
+        private void Log(LogLevel level, string message, Exception exception) => Logged?.Invoke(new LogEntry(level, LogCategory.Connection, message, exception));
     }
 }
