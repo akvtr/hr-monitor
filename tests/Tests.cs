@@ -88,6 +88,10 @@ internal static partial class Tests
             TestRecordingLogEntries(folder);
             TestConnectionLogEntries();
             TestLogFolderControl(folder);
+            TestLogRecords(folder);
+            TestLogFilter();
+            TestClipboardRetry();
+            TestLogViewerPage(folder);
             TestCustomOscTransmission(folder);
             TestHistorySelection();
             TestChartAggregationBoundaries(folder);

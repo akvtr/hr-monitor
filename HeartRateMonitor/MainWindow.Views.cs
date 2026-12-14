@@ -174,21 +174,23 @@ namespace HeartRateMonitor
 
             tabs = new TabControl { TabStripPlacement = Dock.Left, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0) };
             AutomationProperties.SetAutomationId(tabs, "MainTabs");
-            var views = new[] { LiveView(), HistoryView(), SleepManagementView(), SettingsView() };
-            var names = new[] { T("ライブ", "Live"), T("履歴", "History"), T("睡眠", "Sleep"), T("設定", "Settings") };
-            var descriptions = new[] { T("ライブ心拍", "Live heart rate"), T("履歴・CSV出力", "History & CSV export"), T("睡眠管理", "Sleep management"), T("設定", "Settings") };
+            var views = new[] { LiveView(), HistoryView(), SleepManagementView(), SettingsView(), LogView() };
+            var names = new[] { T("ライブ", "Live"), T("履歴", "History"), T("睡眠", "Sleep"), T("設定", "Settings"), T("ログ", "Logs") };
+            var descriptions = new[] { T("ライブ心拍", "Live heart rate"), T("履歴・CSV出力", "History & CSV export"), T("睡眠管理", "Sleep management"), T("設定", "Settings"), T("診断ログ", "Diagnostic logs") };
+            var ids = new[] { "Tab0", "Tab1", "SleepTab", "Tab2", "LogsTab" };
             var icons = new[] {
                 "M 1,8 L 4,8 6,3 9,13 11,8 15,8",
                 "M 2,2 L 2,14 15,14 M 5,10 L 8,6 11,8 15,3",
                 "M 11,1 A 7,7 0 1 0 15,11 A 6,6 0 0 1 11,1",
-                "M 2,4 L 14,4 M 2,12 L 14,12 M 6,1 L 6,7 M 10,9 L 10,15"
+                "M 2,4 L 14,4 M 2,12 L 14,12 M 6,1 L 6,7 M 10,9 L 10,15",
+                "M 1,3 L 2,3 M 5,3 L 15,3 M 1,8 L 2,8 M 5,8 L 15,8 M 1,13 L 2,13 M 5,13 L 15,13"
             };
             for (int i = 0; i < views.Length; i++) {
                 var icon = new Path { Data = Geometry.Parse(icons[i]), Width = 16, Height = 16, StrokeThickness = 1.5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), Focusable = false };
                 icon.SetBinding(Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(TabItem), 1) });
                 var label = new TextBlock { Text = names[i], VerticalAlignment = VerticalAlignment.Center };
                 var tab = new TabItem { Header = Horizontal(icon, label), Content = views[i], ToolTip = descriptions[i] };
-                AutomationProperties.SetAutomationId(tab, i == 2 ? "SleepTab" : "Tab" + (i == 3 ? 2 : i)); AutomationProperties.SetName(tab, descriptions[i]); tabs.Items.Add(tab);
+                AutomationProperties.SetAutomationId(tab, ids[i]); AutomationProperties.SetName(tab, descriptions[i]); tabs.Items.Add(tab);
             }
             tabs.SelectionChanged += async (s, e) => {
                 if (e.Source != tabs) return;

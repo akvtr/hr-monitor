@@ -83,6 +83,7 @@ namespace HeartRateMonitor
             // Readings refresh the page themselves; the timer only keeps it moving between them.
             timer.Tick += (s, e) => { if (readingRefresh.ElapsedSeconds >= ReadingRefreshCoverSeconds) Tick(); };
             timer.Start();
+            logTimer.Tick += (s, e) => RefreshLogs();
             Closing += OnClosing;
             SourceInitialized += (s, e) => ApplyTheme();
             SystemEvents.UserPreferenceChanged += SystemThemeChanged;
@@ -105,7 +106,7 @@ namespace HeartRateMonitor
         public void ExitApplication() { exitRequested = true; Close(); }
         private void BeginShutdown()
         {
-            closing = true; closingToken.Cancel(); scanCancellation?.Cancel(); timer.Stop(); historyDebounce.Stop();
+            closing = true; closingToken.Cancel(); scanCancellation?.Cancel(); timer.Stop(); logTimer.Stop(); historyDebounce.Stop();
             _ = sleepMonitor.StopAsync();
             SystemEvents.UserPreferenceChanged -= SystemThemeChanged;
         }
