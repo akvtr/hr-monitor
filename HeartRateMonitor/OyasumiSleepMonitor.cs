@@ -12,7 +12,8 @@ namespace HeartRateMonitor
     internal sealed class OyasumiSleepStatus
     {
         internal readonly string State, Detail;
-        internal OyasumiSleepStatus(string state, string detail = "") { State = state; Detail = detail; }
+        internal readonly Exception Failure;
+        internal OyasumiSleepStatus(string state, string detail = "", Exception failure = null) { State = state; Detail = detail; Failure = failure; }
     }
     internal sealed class OyasumiSleepMonitor
     {
@@ -83,7 +84,7 @@ namespace HeartRateMonitor
                                 if (currentRevision != revision || stopping.IsCancellationRequested) continue;
                                 if (!asleep.HasValue) {
                                     CloseTracker(ref tracker); cachedPort = 0;
-                                    Publish(failure == null ? OyasumiSleepState.Waiting : OyasumiSleepState.Unavailable, failure?.Message ?? "");
+                                    Publish(failure == null ? OyasumiSleepState.Waiting : OyasumiSleepState.Unavailable, failure?.Message ?? "", failure);
                                 } else {
                                     Observe(asleep.Value, ref tracker);
                                     Publish(asleep.Value ? OyasumiSleepState.Sleeping : OyasumiSleepState.Awake, "127.0.0.1:" + cachedPort);
@@ -92,14 +93,14 @@ namespace HeartRateMonitor
                         }
                     } catch (OperationCanceledException) {
                         try { CloseTracker(ref tracker); }
-                        catch (Exception ex) { Publish(OyasumiSleepState.Error, ex.Message); }
+                        catch (Exception ex) { Publish(OyasumiSleepState.Error, ex.Message, ex); }
                     }
                     catch (Exception ex) {
                         try { CloseTracker(ref tracker); } catch { }
                         cachedPort = 0;
                         lock (gate) {
                             // Discovery is synchronous and may fail after its request was canceled.
-                            if (currentRevision == revision && !stopping.IsCancellationRequested) Publish(OyasumiSleepState.Error, ex.Message);
+                            if (currentRevision == revision && !stopping.IsCancellationRequested) Publish(OyasumiSleepState.Error, ex.Message, ex);
                         }
                     }
                     finally {
@@ -110,7 +111,7 @@ namespace HeartRateMonitor
                 }
             } finally {
                 try { CloseTracker(ref tracker); }
-                catch (Exception ex) { Publish(OyasumiSleepState.Error, ex.Message); }
+                catch (Exception ex) { Publish(OyasumiSleepState.Error, ex.Message, ex); }
                 finally { observationStore?.Dispose(); observationStore = null; }
             }
         }
@@ -132,10 +133,10 @@ namespace HeartRateMonitor
                 try { DataChanged?.Invoke(); } catch { }
             }
         }
-        private void Publish(string state, string detail = "")
+        private void Publish(string state, string detail = "", Exception failure = null)
         {
             if (status.State == state && status.Detail == detail) return;
-            status = new OyasumiSleepStatus(state, detail);
+            status = new OyasumiSleepStatus(state, detail, failure);
             try { StatusChanged?.Invoke(status); } catch { }
         }
     }

@@ -23,7 +23,7 @@ namespace HeartRateMonitor
                 if (ownsTemporary) {
                     try { File.Delete(temporary); }
                     catch (Exception cleanupError) {
-                        throw new AggregateException(Words.T("ファイル保存と一時ファイルの削除に失敗しました。", "The file write and temporary-file cleanup both failed."), writeError, cleanupError);
+                        throw Words.Error(message => new AggregateException(message, writeError, cleanupError), "ファイル保存と一時ファイルの削除に失敗しました。", "The file write and temporary-file cleanup both failed.");
                     }
                 }
                 throw;

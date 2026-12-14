@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 
 namespace HeartRateMonitor
@@ -27,18 +28,23 @@ namespace HeartRateMonitor
                     MessageBox.Show(Words.T("Heart Rate Monitorは起動済みです。タスクトレイから開いてください。", "Heart Rate Monitor is already running. Open it from the system tray."), "Heart Rate Monitor");
                     return 1;
                 }
+                var log = new AppLog(data);
+                AppDomain.CurrentDomain.UnhandledException += (s, e) => log.Add(LogLevel.Error, LogCategory.App, "Unhandled exception; terminating: " + e.IsTerminating, e.ExceptionObject as Exception);
+                TaskScheduler.UnobservedTaskException += (s, e) => log.Add(LogLevel.Warning, LogCategory.App, "Unobserved task exception.", e.Exception);
                 try {
                     using (var signal = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceNotification.EventName(hash))) {
                         Directory.CreateDirectory(data);
                         var app = new App();
-                        var window = new MainWindow(data);
+                        var window = new MainWindow(data, log);
                         if (options.SmokeTest) window.EnableSmokeTest(Path.Combine(data, "smoke.png"), options.Compact);
                         app.SessionEnding += (s, e) => window.EndSession();
                         var registration = ThreadPool.RegisterWaitForSingleObject(signal, (s, timedOut) => { if (!window.Dispatcher.HasShutdownStarted) window.Dispatcher.BeginInvoke(new Action(window.RestoreWindow)); }, null, -1, false);
                         try { app.Run(window); } finally { registration.Unregister(null); }
                     }
+                    log.Add(LogLevel.Info, LogCategory.App, "Exited.");
                     return 0;
                 } catch (Exception ex) {
+                    log.Add(LogLevel.Error, LogCategory.App, "The app stopped because of an unhandled exception.", ex);
                     if (options.SmokeTest) {
                         Console.Error.WriteLine(ex.ToString());
                         try { File.WriteAllText(Path.Combine(data, "error.txt"), ex.ToString()); }

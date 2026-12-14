@@ -92,7 +92,8 @@ namespace HeartRateMonitor
                 Label(T("同じPCのOyasumiVRでOSCを有効にしてください。2秒ごとに確認し、取得不能な間は睡眠に含めません。", "Enable OSC in OyasumiVR on this PC. Checks every 2 seconds; unavailable periods are excluded."), 12), sleepSettingsStatus,
                 new Border { Height = 12 }, Field(T("睡眠の一日の開始時刻", "Sleep day starts at"), sleepBoundaryChoice));
             var storageSection = Stack(Heading(T("データ保存", "Data storage")), Field(T("保存期間", "Retention period"), retentionChoice), retentionHelp,
-                new Border { Height = 18 }, Label(T("データ保存先", "Data location"), 12, "Text"), storageLocation);
+                new Border { Height = 18 }, Label(T("データ保存先", "Data location"), 12, "Text"), storageLocation,
+                new Border { Height = 18 }, LogStorageControls());
             var sections = new Grid { VerticalAlignment = VerticalAlignment.Top };
             AutomationProperties.SetAutomationId(sections, "SettingsSections");
             settingsSections = new FrameworkElement[] { generalSection, sensorSection, storageSection, oyasumiSection, oscSection, valuesSection, (FrameworkElement)OscTestControls() };
@@ -125,28 +126,29 @@ namespace HeartRateMonitor
         {
             try {
                 var next = settings.Copy(); int value;
-                next.Host = host.Text.Trim(); if (!int.TryParse(port.Text, out value)) throw new ArgumentException(T("ポートは整数で入力してください。", "Port must be an integer.")); next.Port = value;
+                next.Host = host.Text.Trim(); if (!int.TryParse(port.Text, out value)) throw Words.Error(message => new ArgumentException(message), "ポートは整数で入力してください。", "Port must be an integer."); next.Port = value;
                 next.IntParameter = intName.Text.Trim(); next.FloatParameter = floatName.Text.Trim();
-                if (!int.TryParse(percentMin.Text, out value)) throw new ArgumentException(T("最小心拍数は整数で入力してください。", "Minimum heart rate must be an integer.")); next.PercentMin = value;
-                if (!int.TryParse(percentMax.Text, out value)) throw new ArgumentException(T("最大心拍数は整数で入力してください。", "Maximum heart rate must be an integer.")); next.PercentMax = value;
+                if (!int.TryParse(percentMin.Text, out value)) throw Words.Error(message => new ArgumentException(message), "最小心拍数は整数で入力してください。", "Minimum heart rate must be an integer."); next.PercentMin = value;
+                if (!int.TryParse(percentMax.Text, out value)) throw Words.Error(message => new ArgumentException(message), "最大心拍数は整数で入力してください。", "Maximum heart rate must be an integer."); next.PercentMax = value;
                 next.OscEnabled = oscEnabled.IsChecked == true; next.AutoConnect = autoConnect.IsChecked == true; next.AutoReconnect = autoReconnect.IsChecked == true; next.CloseToTray = closeToTray.IsChecked == true;
                 next.OscZeroOnTimeout = oscTimeoutMode.SelectedIndex == 1;
-                if (!int.TryParse(oscTimeoutSeconds.Text, out value)) throw new ArgumentException(T("無受信時間は整数で入力してください。", "Receive timeout must be an integer.")); next.OscTimeoutSeconds = value;
-                if (!int.TryParse(oscTimeoutInt.Text, out value)) throw new ArgumentException(T("Int代替値は整数で入力してください。", "Int fallback must be an integer.")); next.OscTimeoutInt = value;
+                if (!int.TryParse(oscTimeoutSeconds.Text, out value)) throw Words.Error(message => new ArgumentException(message), "無受信時間は整数で入力してください。", "Receive timeout must be an integer."); next.OscTimeoutSeconds = value;
+                if (!int.TryParse(oscTimeoutInt.Text, out value)) throw Words.Error(message => new ArgumentException(message), "Int代替値は整数で入力してください。", "Int fallback must be an integer."); next.OscTimeoutInt = value;
                 float fallback;
-                if (!float.TryParse(oscTimeoutFloat.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out fallback)) throw new ArgumentException(T("Float代替値は数値で入力してください。", "Float fallback must be a number.")); next.OscTimeoutFloat = fallback;
+                if (!float.TryParse(oscTimeoutFloat.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out fallback)) throw Words.Error(message => new ArgumentException(message), "Float代替値は数値で入力してください。", "Float fallback must be a number."); next.OscTimeoutFloat = fallback;
                 next.Theme = new[] { "System", "Dark", "Light" }[themeChoice.SelectedIndex]; next.Language = languageChoice.SelectedIndex == 1 ? "en" : "ja";
-                if (retentionChoice.SelectedIndex < 0) throw new ArgumentException(T("保存期間を選択してください。", "Choose a retention period."));
+                if (retentionChoice.SelectedIndex < 0) throw Words.Error(message => new ArgumentException(message), "保存期間を選択してください。", "Choose a retention period.");
                 next.RetentionDays = Settings.RetentionDayOptions[retentionChoice.SelectedIndex];
                 next.OyasumiEnabled = oyasumiEnabled.IsChecked == true;
-                if (!int.TryParse(oyasumiPort.Text, out value)) throw new ArgumentException(T("OSCQueryポートは整数で入力してください。", "OSCQuery port must be an integer."));
+                if (!int.TryParse(oyasumiPort.Text, out value)) throw Words.Error(message => new ArgumentException(message), "OSCQueryポートは整数で入力してください。", "OSCQuery port must be an integer.");
                 next.OyasumiQueryPort = value;
                 next.SleepDayBoundaryHour = sleepBoundaryChoice.SelectedIndex;
                 next.Validate(); next.Save(settingsPath, keepBackup: !settingsLoadFailed);
                 settingsLoadFailed = false;
+                appLog.Add(LogLevel.Info, LogCategory.Settings, "Settings saved: " + DescribeSettings(next));
                 settings = next; engine.Configure(next); sleepMonitor.Configure(next); Words.Language = next.Language;
                 BuildUi(); ApplyThemeTransition(true); tray?.Refresh(); Tick(); settingsStatus.Text = T("設定を保存・適用しました。", "Settings saved and applied.");
-            } catch (Exception ex) { settingsStatus.Text = T("保存できません: ", "Could not save: ") + ex.Message; }
+            } catch (Exception ex) { appLog.Add(LogLevel.Warning, LogCategory.Settings, "Settings were not applied.", ex); settingsStatus.Text = T("保存できません: ", "Could not save: ") + ex.Message; }
         }
         private static string RetentionNotice(int days) => days == 0 ? T("保存期間: 無期限", "Retention: unlimited") :
             T($"保存期間: {days}日（自動削除）", $"Retention: {days} days (automatic deletion)");

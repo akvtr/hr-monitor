@@ -38,7 +38,7 @@ namespace HeartRateMonitor
                 settings = next;
                 themeChoice.SelectedIndex = next.Theme == "Dark" ? 1 : 2;
                 ApplyThemeTransition(true);
-            } catch (Exception ex) { errorText.Text = T("テーマを保存できません: ", "Could not save theme: ") + ex.Message; }
+            } catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Settings, "Could not save the theme.", ex); errorText.Text = T("テーマを保存できません: ", "Could not save theme: ") + ex.Message; }
         }
         private void UpdateThemeIcon(bool animate)
         {

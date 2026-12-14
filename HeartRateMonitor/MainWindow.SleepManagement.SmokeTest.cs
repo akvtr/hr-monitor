@@ -87,7 +87,7 @@ namespace HeartRateMonitor
             var previousSleepStatus = sleepMonitor.Status;
             var publishSleepStatus = typeof(OyasumiSleepMonitor).GetMethod("Publish", BindingFlags.Instance | BindingFlags.NonPublic);
             try {
-                publishSleepStatus.Invoke(sleepMonitor, new object[] { "Unavailable", "isolated smoke" }); UpdateSleepStatus();
+                publishSleepStatus.Invoke(sleepMonitor, new object[] { "Unavailable", "isolated smoke", null }); UpdateSleepStatus();
                 await Task.Delay(40); UpdateLayout();
                 if (sleepManagementConnection.Visibility != Visibility.Visible || sleepStatus.Visibility != Visibility.Collapsed ||
                     sleepManagementConnection.ToolTip?.ToString().Contains("isolated smoke") != true)
@@ -98,7 +98,7 @@ namespace HeartRateMonitor
                     throw new InvalidOperationException("The sleep integration warning must fit within its single-screen footer.");
                 VerifySleepPageFits();
             } finally {
-                publishSleepStatus.Invoke(sleepMonitor, new object[] { previousSleepStatus.State, previousSleepStatus.Detail }); UpdateSleepStatus();
+                publishSleepStatus.Invoke(sleepMonitor, new object[] { previousSleepStatus.State, previousSleepStatus.Detail, null }); UpdateSleepStatus();
             }
             sleepRangeChoice.SelectedIndex = rangeChoice;
             sleepFromDate.Text = fromDate; sleepToDate.Text = toDate;

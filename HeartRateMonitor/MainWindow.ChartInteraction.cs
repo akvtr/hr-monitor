@@ -20,6 +20,7 @@ namespace HeartRateMonitor
                     var summary = await Task.Run(() => history.Summarize(range));
                     if (!closing && revision == chart.SelectionRevision && (chart == liveChart || chart == historyChart)) chart.SetSelectionSummary(summary);
                 } catch (Exception ex) {
+                    appLog.Add(LogLevel.Error, LogCategory.History, "Could not summarise the selected interval.", ex);
                     if (!closing && revision == chart.SelectionRevision && (chart == liveChart || chart == historyChart)) chart.SetSelectionSummary(null, ex.Message);
                 }
             };

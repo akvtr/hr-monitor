@@ -63,7 +63,7 @@ internal static partial class Tests
                     Check(closed.Task.Result, "window closes after draining recordings despite a failed connection task");
                     using (var store = new Store(Path.Combine(directory, "heartrate.db")))
                         Check(store.Query(0, 3000).Count == 2, "shutdown preserves every queued reading after a connection failure");
-                    Check(File.ReadAllText(Path.Combine(directory, "connection.log")).Contains("ISOLATED SHUTDOWN FAILURE"),
+                    Check(ReadLogs(directory).Contains("ISOLATED SHUTDOWN FAILURE"),
                         "shutdown records the connection failure while completing writer cleanup");
                     window.RestoreWindow();
                     Check(!window.IsVisible, "late restore requests leave a closed window closed without throwing");

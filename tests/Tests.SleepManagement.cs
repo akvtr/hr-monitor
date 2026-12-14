@@ -201,7 +201,7 @@ internal static partial class Tests
                 MainWindow window = null;
                 try {
                     window = new MainWindow(directory);
-                    Check(File.ReadAllText(Path.Combine(directory, "connection.log")).Contains("Could not prepare sleep recording:"),
+                    Check(ReadLogs(directory).Contains("Could not prepare sleep recording:"),
                         "locked sleep startup cleanup is reported without preventing the application window from opening");
                     Check(held.SleepIntervals(0, 10000).Single().IsOngoing,
                         "failed startup cleanup leaves the locked original sleep record unchanged");

@@ -5,6 +5,11 @@ namespace HeartRateMonitor
 {
     public sealed class DeviceChoice
     {
+        internal const string UnnamedSensor = "心拍センサー";
+        internal const string UnnamedWindowsSensor = "Windowsの心拍センサー";
+        // Other devices often carry their owner's name, so the log names only heart-rate sensors.
+        internal string LogName => Name == UnnamedSensor || Name == UnnamedWindowsSensor ? "(unnamed heart-rate sensor)" :
+            HasHeartRateService ? Name : "(device not confirmed as a heart-rate sensor)";
         public ulong Address { get; set; }
         public string Name { get; set; }
         public bool HasHeartRateService { get; set; }

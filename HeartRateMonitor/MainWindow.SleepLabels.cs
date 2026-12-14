@@ -212,10 +212,11 @@ namespace HeartRateMonitor
             try {
                 sleepLabelWrite = Task.Run(() => { using (var store = new Store(database)) return store.DeleteSleepInterval(id); });
                 deleted = await sleepLabelWrite;
+                appLog.Add(deleted ? LogLevel.Info : LogLevel.Warning, LogCategory.Sleep, deleted ? "Sleep label deleted." : "Sleep label was not deleted: it is recording or already removed.");
                 message = deleted ? T("ラベルを削除しました。心拍記録は残っています。", "Label deleted. Heart-rate readings were kept.") :
                     T("削除できませんでした。記録中、または既に削除されたラベルです。一覧を更新しました。", "Could not delete: the label is recording or already removed. The list has been refreshed.");
             } catch (Exception ex) {
-                connectionLog.Add("Sleep label deletion: " + ex);
+                appLog.Add(LogLevel.Error, LogCategory.Sleep, "Sleep label deletion: " + LogText.Message(ex), ex);
                 message = T("ラベルを削除できません: ", "Could not delete label: ") + ex.Message;
             } finally { sleepLabelDeleting = false; if (!closing) sleepPage.IsEnabled = true; }
             if (closing) return;

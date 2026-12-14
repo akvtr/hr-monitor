@@ -13,7 +13,7 @@ namespace HeartRateMonitor
             string destination = Path.GetFullPath(path);
             foreach (string suffix in new[] { "", "-wal", "-shm", "-journal" })
                 if (string.Equals(destination, databasePath + suffix, StringComparison.OrdinalIgnoreCase))
-                    throw new IOException(Words.T("データベースと同じ場所にはCSVを書き出せません。別のファイルを選択してください。", "Cannot export CSV over database files. Choose another file."));
+                    throw Words.Error(message => new IOException(message), "データベースと同じ場所にはCSVを書き出せません。別のファイルを選択してください。", "Cannot export CSV over database files. Choose another file.");
             long count = 0;
             AtomicFile.Write(destination, stream => count = WriteCsv(stream, from, to));
             return count;

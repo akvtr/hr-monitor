@@ -1,0 +1,38 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+
+namespace HeartRateMonitor
+{
+    public sealed partial class MainWindow
+    {
+        private static string DescribeSettings(Settings value) =>
+            $"Language={value.Language}, Theme={value.Theme}, AutoConnect={value.AutoConnect}, AutoReconnect={value.AutoReconnect}, CloseToTray={value.CloseToTray}, " +
+            $"OSC={value.OscEnabled} ({value.Host}:{value.Port}, {value.IntParameter}, {value.FloatParameter}), PercentRange={value.PercentMin}-{value.PercentMax}, " +
+            $"OscTimeout={value.OscZeroOnTimeout} ({value.OscTimeoutSeconds}s), OyasumiVR={value.OyasumiEnabled} (port {value.OyasumiQueryPort}), " +
+            $"SleepDayBoundary={value.SleepDayBoundaryHour}, RetentionDays={value.RetentionDays}, SavedSensor={value.LastDeviceVerified}";
+        private UIElement LogStorageControls()
+        {
+            var open = Button(T("ログフォルダーを開く", "Open log folder"), OpenLogFolderClicked, false, "OpenLogFolder", width: 188);
+            open.HorizontalAlignment = HorizontalAlignment.Left;
+            var help = Label(T("診断ログは14日間、合計約50MBまで保存します。Bluetoothアドレスとユーザー名は伏せますが、センサー名などは残ります。共有する前に内容を確認してください。",
+                "Diagnostic logs are kept for 14 days, up to about 50 MB in total. Bluetooth addresses and the user name are masked, but details such as the sensor name remain. Review them before sharing."), 12);
+            help.Margin = new Thickness(0, 4, 0, 10);
+            AutomationProperties.SetHelpText(open, help.Text);
+            return Stack(Label(T("診断ログ", "Diagnostic logs"), 12, "Text"), help, open);
+        }
+        private void OpenLogFolderClicked(object sender, RoutedEventArgs e)
+        {
+            try {
+                Directory.CreateDirectory(appLog.Folder);
+                using (Process.Start(new ProcessStartInfo(appLog.Folder) { UseShellExecute = true })) { }
+            } catch (Exception ex) {
+                appLog.Add(LogLevel.Warning, LogCategory.App, "Could not open the log folder.", ex);
+                settingsStatus.Text = T("ログフォルダーを開けません: ", "Could not open the log folder: ") + ex.Message;
+            }
+        }
+    }
+}

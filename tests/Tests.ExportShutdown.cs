@@ -39,7 +39,7 @@ internal static partial class Tests
                     Check(closed.Task.Result, "shutdown completes after CSV disk work settles; failure=" + fail);
                     using (var store = new Store(Path.Combine(directory, "heartrate.db")))
                         Check(store.Query(0, long.MaxValue).Count == 1, "shutdown drains accepted readings regardless of CSV success; failure=" + fail);
-                    if (fail) Check(File.ReadAllText(Path.Combine(directory, "connection.log")).Contains("ISOLATED CSV EXPORT FAILURE"),
+                    if (fail) Check(ReadLogs(directory).Contains("ISOLATED CSV EXPORT FAILURE"),
                         "shutdown reports a CSV failure instead of silently abandoning the export");
                 } finally { export.TrySetResult(0); window.EndSession(); window.Close(); processed.Dispose(); }
             }

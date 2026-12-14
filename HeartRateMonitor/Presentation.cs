@@ -7,6 +7,9 @@ namespace HeartRateMonitor
     {
         public static string Language = "ja";
         public static string T(string japanese, string english) => Language == "en" ? english : japanese;
+        // The message follows the display language for the UI; the log always uses the English text.
+        internal static TException Error<TException>(Func<string, TException> create, string japanese, string english) where TException : Exception =>
+            create(T(japanese, english)).WithLogText(english);
         // Dates follow the Gregorian yyyy/MM/dd inputs; OS calendars such as UmAlQura cannot format every accepted date.
         public static CultureInfo DateCulture => CultureInfo.GetCultureInfo(Language == "en" ? "en-US" : "ja-JP");
     }

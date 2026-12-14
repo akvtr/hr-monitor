@@ -14,19 +14,21 @@ namespace HeartRateMonitor
         public event Action<string> Status;
         public event Action<Reading> Received;
         public event Action<DeviceChoice> Connected;
-        public event Action<string> Diagnostic;
+        public event Action<LogEntry> Logged;
         public event Action<ConnectionUpdate> StateChanged;
         private CancellationTokenSource lifetime;
         private Task running = Task.CompletedTask;
         private readonly ReceptionTimer receptionTimer = new ReceptionTimer();
         private UnauthorizedAccessException accessFailure;
+        private int awaitingFirstNotification;
+        private readonly FailureStreak notificationFailures = new FailureStreak();
         public bool Active => !running.IsCompleted;
 
         public void Start(DeviceChoice choice, Func<bool> reconnect)
         {
             if (choice == null) throw new ArgumentNullException(nameof(choice));
             if (reconnect == null) throw new ArgumentNullException(nameof(reconnect));
-            if (Active) throw new InvalidOperationException("既に接続処理中です。");
+            if (Active) throw new InvalidOperationException("既に接続処理中です。").WithLogText("A connection is already in progress.");
             accessFailure = null;
             lifetime?.Dispose(); lifetime = new CancellationTokenSource();
             // Publish the operation before RunAsync can synchronously notify observers.
@@ -50,91 +52,99 @@ namespace HeartRateMonitor
         private async Task RunAsync(DeviceChoice choice, Func<bool> reconnect, CancellationToken token)
         {
             string sessionId = Guid.NewGuid().ToString("N");
-            string lastError = null;
+            // The UI shows lastError; the log uses the English text.
+            string lastError = null, lastLogError = null;
             var lastProblem = ConnectionProblem.None;
             try {
                 do {
                     BluetoothLEDevice device = null; GattDeviceService service = null; GattCharacteristic characteristic = null; GattSession session = null;
-                    string stage = "機器を開く";
+                    string stage = "機器を開く", logStage = "Opening the device";
+                    Action<string, string> enter = (next, logNext) => { stage = next; logStage = logNext; Log(LogLevel.Debug, logNext); };
                     Windows.Foundation.TypedEventHandler<GattCharacteristic, GattValueChangedEventArgs> handler = null;
                     try {
-                        Status?.Invoke("接続中 · " + choice.Name);
+                        Status?.Invoke("Connecting · " + choice.LogName);
                         StateChanged?.Invoke(new ConnectionUpdate { Phase = ConnectionPhase.Connecting });
+                        Log(LogLevel.Debug, $"Connection target: {choice.LogName}, address={choice.Address:X12} ({choice.AddressType?.ToString() ?? "unknown type"}), device ID={!string.IsNullOrEmpty(choice.DeviceId)}, service ID={!string.IsNullOrEmpty(choice.ServiceId)}");
                         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(token)) {
                             timeout.CancelAfter(TimeSpan.FromSeconds(25));
                             if (!string.IsNullOrEmpty(choice.ServiceId)) {
-                                stage = "登録済み心拍サービスを開く";
+                                enter("登録済み心拍サービスを開く", "Opening the registered heart-rate service");
                                 service = await GattDeviceService.FromIdAsync(choice.ServiceId, GattSharingMode.SharedReadAndWrite).AsTask(timeout.Token);
-                                if (service == null) throw new InvalidOperationException("登録済み心拍サービスを開けません。");
+                                if (service == null) throw new InvalidOperationException("登録済み心拍サービスを開けません。").WithLogText("Could not open the registered heart-rate service.");
                                 device = await BluetoothLEDevice.FromIdAsync(service.Session.DeviceId.Id).AsTask(timeout.Token);
                             } else if (!string.IsNullOrEmpty(choice.DeviceId)) device = await BluetoothLEDevice.FromIdAsync(choice.DeviceId).AsTask(timeout.Token);
                             else if (choice.AddressType.HasValue) device = await BluetoothLEDevice.FromBluetoothAddressAsync(choice.Address, choice.AddressType.Value).AsTask(timeout.Token);
                             else device = await BluetoothLEDevice.FromBluetoothAddressAsync(choice.Address).AsTask(timeout.Token);
-                            if (device == null) throw new InvalidOperationException("機器を開けません。電源とBluetoothの利用許可を確認してください。");
+                            if (device == null) throw new InvalidOperationException("機器を開けません。電源とBluetoothの利用許可を確認してください。").WithLogText("Could not open the device. Check its power and the Bluetooth permission.");
                             choice.Address = device.BluetoothAddress; choice.DeviceId = device.DeviceId;
                             if (!string.IsNullOrWhiteSpace(device.Name)) choice.Name = device.Name;
-                            stage = "接続セッションを確立";
+                            enter("接続セッションを確立", "Establishing the connection session");
                             session = await GattSession.FromDeviceIdAsync(device.BluetoothDeviceId).AsTask(timeout.Token);
                             if (session?.CanMaintainConnection == true) session.MaintainConnection = true;
-                            stage = "心拍サービスを取得";
+                            enter("心拍サービスを取得", "Getting the heart-rate service");
                             if (service == null) {
                                 var services = await device.GetGattServicesForUuidAsync(GattServiceUuids.HeartRate, BluetoothCacheMode.Uncached).AsTask(timeout.Token);
                                 string detail = "心拍サービスに接続できません: " + services.Status + ", 件数=" + services.Services.Count + ", ATT=" + services.ProtocolError;
-                                GattAccess.EnsureCommunication(services.Status, detail);
-                                if (services.Services.Count == 0) throw new InvalidOperationException(detail);
+                                string logDetail = "Could not connect to the heart-rate service: " + services.Status + ", count=" + services.Services.Count + ", ATT=" + services.ProtocolError;
+                                GattAccess.EnsureCommunication(services.Status, detail, logDetail);
+                                if (services.Services.Count == 0) throw new InvalidOperationException(detail).WithLogText(logDetail);
                                 service = services.Services[0];
                                 for (int i = 1; i < services.Services.Count; i++) {
                                     var unused = services.Services[i];
-                                    Release(() => unused.Dispose(), "未使用サービスの解放");
+                                    Release(() => unused.Dispose(), "Releasing an unused service");
                                 }
                             }
-                            stage = "心拍サービスのアクセス許可・共有オープン";
+                            enter("心拍サービスのアクセス許可・共有オープン", "Requesting access to the heart-rate service");
                             await GattAccess.EnsureAsync(
                                 () => service.RequestAccessAsync().AsTask(timeout.Token),
                                 () => service.OpenAsync(GattSharingMode.SharedReadAndWrite).AsTask(timeout.Token),
-                                message => Diagnostic?.Invoke(message), timeout.Token);
-                            stage = "心拍通知の特性を取得";
+                                message => Log(LogLevel.Debug, message), timeout.Token);
+                            enter("心拍通知の特性を取得", "Getting the heart-rate characteristic");
                             var characteristics = await service.GetCharacteristicsForUuidAsync(GattCharacteristicUuids.HeartRateMeasurement, BluetoothCacheMode.Uncached).AsTask(timeout.Token);
                             string characteristicDetail = "心拍通知を取得できません: " + characteristics.Status + ", ATT=" + characteristics.ProtocolError;
-                            GattAccess.EnsureCommunication(characteristics.Status, characteristicDetail);
-                            if (characteristics.Characteristics.Count == 0) throw new InvalidOperationException(characteristicDetail);
+                            string characteristicLogDetail = "Could not get the heart-rate characteristic: " + characteristics.Status + ", ATT=" + characteristics.ProtocolError;
+                            GattAccess.EnsureCommunication(characteristics.Status, characteristicDetail, characteristicLogDetail);
+                            if (characteristics.Characteristics.Count == 0) throw new InvalidOperationException(characteristicDetail).WithLogText(characteristicLogDetail);
                             characteristic = characteristics.Characteristics[0];
+                            // Some sensors do not advertise the service, so it is only confirmed here.
+                            choice.HasHeartRateService = true;
+                            Interlocked.Exchange(ref awaitingFirstNotification, 1);
                             handler = (s, e) => HandleNotification(e, choice, sessionId, token);
                             characteristic.ValueChanged += handler;
-                            stage = "心拍通知を有効化";
+                            enter("心拍通知を有効化", "Enabling heart-rate notifications");
                             var result = await characteristic.WriteClientCharacteristicConfigurationDescriptorAsync(GattClientCharacteristicConfigurationDescriptorValue.Notify).AsTask(timeout.Token);
-                            GattAccess.EnsureCommunication(result, "通知を有効にできません: " + result);
+                            GattAccess.EnsureCommunication(result, "通知を有効にできません: " + result, "Could not enable notifications: " + result);
                         }
                         receptionTimer.Reset();
-                        lastError = null;
+                        lastError = lastLogError = null;
                         lastProblem = ConnectionProblem.None;
-                        Status?.Invoke("接続済み · " + choice.Name + " · 心拍通知を待っています");
+                        Status?.Invoke("Connected · " + choice.LogName + " · Waiting for heart-rate notifications");
                         Connected?.Invoke(choice);
                         StateChanged?.Invoke(new ConnectionUpdate { Phase = ConnectionPhase.AwaitingData });
-                        stage = "心拍通知を受信";
+                        stage = "心拍通知を受信"; logStage = "Receiving heart-rate notifications";
                         while (!token.IsCancellationRequested) {
                             await Task.Delay(1000, token);
-                            if (device.ConnectionStatus == BluetoothConnectionStatus.Disconnected) throw new InvalidOperationException("Bluetooth接続が切れました。");
-                            if (receptionTimer.ElapsedSeconds > 20) throw new InvalidOperationException("20秒間通知がありません。装着と電源を確認してください。");
+                            if (device.ConnectionStatus == BluetoothConnectionStatus.Disconnected) throw new InvalidOperationException("Bluetooth接続が切れました。").WithLogText("The Bluetooth connection was lost.");
+                            if (receptionTimer.ElapsedSeconds > 20) throw new InvalidOperationException("20秒間通知がありません。装着と電源を確認してください。").WithLogText("No notifications for 20 seconds.");
                         }
                     } catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
-                    catch (UnauthorizedAccessException ex) { accessFailure = ex; lastError = stage + ": " + ex.Message; Status?.Invoke(lastError); Diagnostic?.Invoke(lastError); lastProblem = ReportFailure(ex); break; }
-                    catch (OperationCanceledException ex) { lastError = stage + "でタイムアウトしました。"; Status?.Invoke(lastError); Diagnostic?.Invoke(lastError); lastProblem = ReportFailure(ex); }
-                    catch (Exception ex) { lastError = stage + ": " + ex.Message; Status?.Invoke(lastError); Diagnostic?.Invoke(lastError + $" (0x{ex.HResult:X8})"); lastProblem = ReportFailure(ex); }
+                    catch (UnauthorizedAccessException ex) { accessFailure = ex; lastError = stage + ": " + ex.Message; lastLogError = logStage + ": " + LogText.Message(ex); Log(LogLevel.Error, lastLogError, ex); lastProblem = ReportFailure(ex); break; }
+                    catch (OperationCanceledException ex) { lastError = stage + "でタイムアウトしました。"; lastLogError = logStage + ": timed out"; Log(LogLevel.Warning, lastLogError, ex); lastProblem = ReportFailure(ex); }
+                    catch (Exception ex) { lastError = stage + ": " + ex.Message; lastLogError = logStage + ": " + LogText.Message(ex); Log(LogLevel.Warning, lastLogError, ex); lastProblem = ReportFailure(ex); }
                     finally {
-                        Release(() => { if (characteristic != null && handler != null) characteristic.ValueChanged -= handler; }, "通知ハンドラーの解除");
-                        Release(() => { if (session?.CanMaintainConnection == true) session.MaintainConnection = false; }, "接続保持の解除");
-                        Release(() => session?.Dispose(), "セッションの解放");
-                        Release(() => service?.Dispose(), "サービスの解放");
-                        Release(() => device?.Dispose(), "機器の解放");
+                        Release(() => { if (characteristic != null && handler != null) characteristic.ValueChanged -= handler; }, "Removing the notification handler");
+                        Release(() => { if (session?.CanMaintainConnection == true) session.MaintainConnection = false; }, "Releasing the maintained connection");
+                        Release(() => session?.Dispose(), "Releasing the session");
+                        Release(() => service?.Dispose(), "Releasing the service");
+                        Release(() => device?.Dispose(), "Releasing the device");
                     }
                     if (!reconnect() || token.IsCancellationRequested) break;
-                    Status?.Invoke(lastError + " · 5秒後に再接続します");
+                    Status?.Invoke(lastLogError + " · Reconnecting in 5 seconds");
                     StateChanged?.Invoke(new ConnectionUpdate { Phase = ConnectionPhase.Retrying, Problem = lastProblem, Detail = lastError });
                     await Task.Delay(5000, token);
                 } while (!token.IsCancellationRequested);
             } catch (OperationCanceledException) { }
-            finally { Status?.Invoke(token.IsCancellationRequested || lastError == null ? "停止中 · 接続ボタンで開始できます" : "停止中 · " + lastError); }
+            finally { Status?.Invoke(token.IsCancellationRequested || lastLogError == null ? "Stopped" : "Stopped · " + lastLogError); }
         }
         private void HandleNotification(GattValueChangedEventArgs value, DeviceChoice choice, string sessionId, CancellationToken token)
         {
@@ -144,17 +154,20 @@ namespace HeartRateMonitor
                 using (var reader = DataReader.FromBuffer(value.CharacteristicValue)) reader.ReadBytes(bytes);
                 var measurement = Measurement.Parse(bytes);
                 receptionTimer.Reset();
+                notificationFailures.Reset();
+                if (Interlocked.Exchange(ref awaitingFirstNotification, 0) == 1) Log(LogLevel.Info, "Receiving heart-rate notifications · " + choice.LogName);
                 Received?.Invoke(new Reading {
                     UnixMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Session = sessionId,
                     Device = choice.ToString(), Bpm = measurement.Bpm, Contact = measurement.Contact,
                     Rr = string.Join(";", measurement.RrMilliseconds.Select(v => v.ToString("0.###", CultureInfo.InvariantCulture))), Energy = measurement.Energy
                 });
-            } catch (Exception ex) { Status?.Invoke("通知エラー · " + ex.Message); }
+            } catch (Exception ex) { if (notificationFailures.Record(ex)) Log(LogLevel.Warning, "Could not read a notification: " + LogText.Message(ex), ex); }
         }
         private void Release(Action cleanup, string stage)
         {
-            try { cleanup(); } catch (Exception ex) { Diagnostic?.Invoke(stage + ": " + ex.Message); }
+            try { cleanup(); } catch (Exception ex) { Log(LogLevel.Warning, stage + ": " + LogText.Message(ex), ex); }
         }
+        private void Log(LogLevel level, string message, Exception exception = null) => Logged?.Invoke(new LogEntry(level, LogCategory.Connection, message, exception));
         private ConnectionProblem ReportFailure(Exception ex)
         {
             var problem = ConnectionUpdate.Classify(ex);

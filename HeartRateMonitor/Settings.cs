@@ -43,35 +43,35 @@ namespace HeartRateMonitor
 
         public static string Address(string name)
         {
-            if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException(Words.T("パラメーター名を入力してください。", "Enter a parameter name."));
+            if (string.IsNullOrWhiteSpace(name)) throw Words.Error(message => new ArgumentException(message), "パラメーター名を入力してください。", "Enter a parameter name.");
             string value = name.Trim();
             if (!value.StartsWith("/")) value = "/avatar/parameters/" + value;
             if (!value.StartsWith("/avatar/parameters/", StringComparison.Ordinal) || value.Length <= 19 ||
                 value.Any(c => c < 33 || c > 126 || "#*,?[]{}".Contains(c)) || value.Contains("//") || value.EndsWith("/"))
-                throw new ArgumentException(Words.T("OSCは /avatar/parameters/ 以下のASCII名を指定してください（空白・ワイルドカード不可）。", "Use an ASCII name under /avatar/parameters/ without spaces or wildcards."));
+                throw Words.Error(message => new ArgumentException(message), "OSCは /avatar/parameters/ 以下のASCII名を指定してください（空白・ワイルドカード不可）。", "Use an ASCII name under /avatar/parameters/ without spaces or wildcards.");
             return value;
         }
         public void Validate()
         {
             if (SleepDayBoundaryHour < 0 || SleepDayBoundaryHour > 23)
-                throw new ArgumentException(Words.T("睡眠の一日の区切りは0〜23時で指定してください。", "Sleep day boundary must be between 0 and 23 hours."));
+                throw Words.Error(message => new ArgumentException(message), "睡眠の一日の区切りは0〜23時で指定してください。", "Sleep day boundary must be between 0 and 23 hours.");
             if (OyasumiQueryPort < 0 || OyasumiQueryPort > 65535)
-                throw new ArgumentException(Words.T("OyasumiVRのOSCQueryポートは0〜65535で指定してください（0は自動検出）。", "OyasumiVR OSCQuery port must be 0–65535 (0 for automatic discovery)."));
-            if (LastAddress > 0xFFFFFFFFFFFFUL) throw new ArgumentException(Words.T("前回のBluetoothアドレスが不正です。", "The saved Bluetooth address must fit 48 bits."));
+                throw Words.Error(message => new ArgumentException(message), "OyasumiVRのOSCQueryポートは0〜65535で指定してください（0は自動検出）。", "OyasumiVR OSCQuery port must be 0–65535 (0 for automatic discovery).");
+            if (LastAddress > 0xFFFFFFFFFFFFUL) throw Words.Error(message => new ArgumentException(message), "前回のBluetoothアドレスが不正です。", "The saved Bluetooth address must fit 48 bits.");
             if (LastAddressType != -1 && !Enum.IsDefined(typeof(BluetoothAddressType), LastAddressType))
-                throw new ArgumentException(Words.T("前回のBluetoothアドレス種別が不正です。", "The saved Bluetooth address type is invalid."));
-            if (OscTimeoutSeconds < 1 || OscTimeoutSeconds > 3600) throw new ArgumentException(Words.T("OSCの無受信時間は1〜3600秒で指定してください。", "OSC receive timeout must be between 1 and 3600 seconds."));
-            if (OscTimeoutInt < 0 || OscTimeoutInt > 255) throw new ArgumentException(Words.T("無受信時のInt代替値は0〜255で指定してください。", "Timeout Int fallback must be between 0 and 255."));
+                throw Words.Error(message => new ArgumentException(message), "前回のBluetoothアドレス種別が不正です。", "The saved Bluetooth address type is invalid.");
+            if (OscTimeoutSeconds < 1 || OscTimeoutSeconds > 3600) throw Words.Error(message => new ArgumentException(message), "OSCの無受信時間は1〜3600秒で指定してください。", "OSC receive timeout must be between 1 and 3600 seconds.");
+            if (OscTimeoutInt < 0 || OscTimeoutInt > 255) throw Words.Error(message => new ArgumentException(message), "無受信時のInt代替値は0〜255で指定してください。", "Timeout Int fallback must be between 0 and 255.");
             if (float.IsNaN(OscTimeoutFloat) || float.IsInfinity(OscTimeoutFloat) || OscTimeoutFloat < 0 || OscTimeoutFloat > 1)
-                throw new ArgumentException(Words.T("無受信時のFloat代替値は0.0〜1.0で指定してください。", "Timeout Float fallback must be between 0.0 and 1.0."));
-            if (!RetentionDayOptions.Contains(RetentionDays)) throw new ArgumentException(Words.T("保存期間を選択してください。", "Choose a retention period."));
+                throw Words.Error(message => new ArgumentException(message), "無受信時のFloat代替値は0.0〜1.0で指定してください。", "Timeout Float fallback must be between 0.0 and 1.0.");
+            if (!RetentionDayOptions.Contains(RetentionDays)) throw Words.Error(message => new ArgumentException(message), "保存期間を選択してください。", "Choose a retention period.");
             if (Language != "ja" && Language != "en") throw new ArgumentException("Language must be ja or en.");
-            if (Theme != "System" && Theme != "Dark" && Theme != "Light") throw new ArgumentException(Words.T("テーマを選択してください。", "Choose a theme."));
+            if (Theme != "System" && Theme != "Dark" && Theme != "Light") throw Words.Error(message => new ArgumentException(message), "テーマを選択してください。", "Choose a theme.");
             IPAddress ip;
-            if (!IPAddress.TryParse(Host, out ip)) throw new ArgumentException(Words.T("送信先にはIPアドレスを入力してください（例: 127.0.0.1）。", "Enter a destination IP address, such as 127.0.0.1."));
-            if (Port < 1 || Port > 65535) throw new ArgumentException(Words.T("ポートは1〜65535です。", "Port must be between 1 and 65535."));
-            if (PercentMin < 0 || PercentMax > 65535 || PercentMax <= PercentMin) throw new ArgumentException(Words.T("変換範囲は 0 ≦ 最小 < 最大 ≦ 65535 にしてください。", "Use a conversion range of 0 <= minimum < maximum <= 65535."));
-            if (Address(IntParameter) == Address(FloatParameter)) throw new ArgumentException(Words.T("IntとFloatには別のパラメーター名を指定してください。", "Use distinct names for the Int and Float parameters."));
+            if (!IPAddress.TryParse(Host, out ip)) throw Words.Error(message => new ArgumentException(message), "送信先にはIPアドレスを入力してください（例: 127.0.0.1）。", "Enter a destination IP address, such as 127.0.0.1.");
+            if (Port < 1 || Port > 65535) throw Words.Error(message => new ArgumentException(message), "ポートは1〜65535です。", "Port must be between 1 and 65535.");
+            if (PercentMin < 0 || PercentMax > 65535 || PercentMax <= PercentMin) throw Words.Error(message => new ArgumentException(message), "変換範囲は 0 ≦ 最小 < 最大 ≦ 65535 にしてください。", "Use a conversion range of 0 <= minimum < maximum <= 65535.");
+            if (Address(IntParameter) == Address(FloatParameter)) throw Words.Error(message => new ArgumentException(message), "IntとFloatには別のパラメーター名を指定してください。", "Use distinct names for the Int and Float parameters.");
         }
         public float Percent(int bpm) => (float)Math.Max(0, Math.Min(1, ((double)bpm - PercentMin) / (PercentMax - PercentMin)));
         public Settings Copy() => (Settings)MemberwiseClone();
@@ -81,8 +81,14 @@ namespace HeartRateMonitor
             try { json = ReadJson(path); }
             catch (FileNotFoundException) { return new Settings(); }
             catch (DirectoryNotFoundException) { return new Settings(); }
-            var value = new JavaScriptSerializer().Deserialize<Settings>(json);
-            if (value == null) throw new FormatException(Words.T("設定ファイルが空です。", "The settings file is empty."));
+            Settings value;
+            try { value = new JavaScriptSerializer().Deserialize<Settings>(json); }
+            catch (Exception ex) {
+                // Parser messages quote the file, including the saved Bluetooth address in decimal.
+                for (var error = ex; error != null; error = error.InnerException) error.WithLogText("The settings file could not be parsed.");
+                throw;
+            }
+            if (value == null) throw Words.Error(message => new FormatException(message), "設定ファイルが空です。", "The settings file is empty.");
             value.Validate(); return value;
         }
         private static string ReadJson(string path)

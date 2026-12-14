@@ -120,7 +120,7 @@ namespace HeartRateMonitor
             var choose = Button(T("詳細", "Details"), (s, e) => connectionPopup.IsOpen = true, id: "ChooseSensor", width: 108);
             choose.ToolTip = T("機器選択・再接続・ログを開く", "Show sensor selection, reconnect and connection log");
             retryButton = Button(T("再接続", "Reconnect"), RetryClicked, id: "Reconnect", width: 108);
-            var log = Button(T("ログコピー", "Copy log"), (s, e) => { try { Clipboard.SetText(connectionLog.Snapshot()); errorText.Text = T("接続ログをコピーしました。", "Connection log copied."); } catch (Exception ex) { errorText.Text = ex.Message; } }, id: "CopyConnectionLog", width: 108);
+            var log = Button(T("ログコピー", "Copy log"), (s, e) => { try { Clipboard.SetText(appLog.Snapshot()); errorText.Text = T("接続ログをコピーしました。", "Connection log copied."); } catch (Exception ex) { appLog.Add(LogLevel.Warning, LogCategory.App, "Could not copy the log.", ex); errorText.Text = ex.Message; } }, id: "CopyConnectionLog", width: 108);
             scanButton = Button(T("再検索", "Scan"), ScanClicked, width: 96);
             connectButton = Button(T("選択した機器に接続", "Connect selected"), ConnectClicked, width: 188);
             foreach (var action in new[] { autoButton, stopButton, choose, retryButton, log, scanButton, connectButton }) { action.Height = 36; action.Style = (Style)FindResource("ConnectionAction"); }
