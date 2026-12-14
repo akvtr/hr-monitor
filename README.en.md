@@ -521,7 +521,7 @@ If settings cannot be loaded, the app shows a warning and starts with OSC disabl
 
 - When a file reaches 10 MB, logging continues in a numbered file such as `app-YYYY-MM-DD.1.log`.
 - Files older than 14 days, and the oldest files beyond about 50 MB in total, are deleted automatically. This is independent of the retention period for readings.
-- While files cannot be written, the latest 250 entries stay in memory and are saved once writing works again. They are lost if the app exits first.
+- While files cannot be written, the latest 250 entries stay in memory and are saved once writing works again. They are lost if the app exits first. **Open log folder** retries the save and shows an error in Settings if it fails.
 - The `connection.log` file from earlier versions is no longer used. It is not deleted automatically, so delete it yourself if you do not need it.
 
 ### Information in Logs

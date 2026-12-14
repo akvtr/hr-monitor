@@ -271,10 +271,19 @@ internal static partial class Tests
                 Check(log.Folder == Path.Combine(directory, "logs") && ReadLogs(directory).Contains("Heart Rate Monitor " + AppVersion.Product), "startup is logged with the app version in the data folder");
                 Check(ReadLogs(directory).Contains("[DEBUG] [Settings] "), "startup logs the active settings");
                 Check(File.ReadAllText(legacy) == "ISOLATED LEGACY LOG", "the log of earlier versions is neither changed nor deleted");
+                var status = (TextBlock)typeof(MainWindow).GetField("settingsStatus", members).GetValue(window);
+                // Call the reporting step directly because the button would open Explorer here.
+                var report = typeof(MainWindow).GetMethod("ReportLogStorage", members);
+                using (new FileStream(Directory.GetFiles(log.Folder, "app-*.log").Single(), FileMode.Open, FileAccess.Read, FileShare.None)) {
+                    AddInfo(log, "ISOLATED RETAINED ENTRY");
+                    report.Invoke(window, null);
+                    Check(log.WriteError != null && status.Text == Words.T("ログを保存できていません: ", "Logs are not being saved: ") + log.WriteError, "a log that cannot be written is reported in Settings");
+                }
+                report.Invoke(window, null);
+                Check(status.Text == "" && ReadLogs(directory).Contains("ISOLATED RETAINED ENTRY"), "requesting the log folder saves retained entries and clears the error after storage returns");
                 // A file in place of the folder exercises the failure path without opening Explorer.
                 Directory.Delete(log.Folder, true); File.WriteAllText(log.Folder, "");
                 typeof(MainWindow).GetMethod("OpenLogFolderClicked", members).Invoke(window, new object[] { null, null });
-                var status = (TextBlock)typeof(MainWindow).GetField("settingsStatus", members).GetValue(window);
                 Check(status.Text.StartsWith(Words.T("ログフォルダーを開けません: ", "Could not open the log folder: ")), "a log folder that cannot be opened is reported in Settings");
             } finally { window.EndSession(); window.Close(); }
         }, "Log folder control verification failed");
