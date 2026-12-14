@@ -646,5 +646,3 @@ Building and verifying never change the product version. The current product ver
 | `OscSender` | Building and sending OSC packets |
 | `AppLog`, `LogRedaction` | Storing, rotating, and deleting diagnostic logs, and masking personal information |
 | `MainWindow.*` | Display and interaction |
-
-`Beko.BluetoothHeartRateOSC` is a behavioural reference only. This implementation is independent and does not copy its source.

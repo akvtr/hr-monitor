@@ -646,5 +646,3 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test -Diagnosti
 | `OscSender` | OSCパケットの生成と送信 |
 | `AppLog`、`LogRedaction` | 診断ログの保存・切り替え・削除と、個人情報の伏せ字 |
 | `MainWindow.*` | 画面の表示と操作 |
-
-`Beko.BluetoothHeartRateOSC` は動作の参考にしたもので、ソースコードはコピーせず独立して実装しています。
