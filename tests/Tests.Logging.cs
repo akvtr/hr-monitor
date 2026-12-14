@@ -130,6 +130,11 @@ internal static partial class Tests
         Func<string, string> redact = text => LogRedaction.Apply(text, profile);
         Check(redact(@"'c:\users\jane doe\a.db' and C:\Users\Jane Doe") == @"'%USERPROFILE%\a.db' and %USERPROFILE%", "logs replace the current user folder regardless of case");
         Check(redact(@"'C:\Users\other name\a.db' D:\Users\someone") == @"'C:\Users\***\a.db' D:\Users\***", "logs mask other user folders");
+        Check(redact(@"C:\Users\Jane Doe.smith\a C:\Users\Jane Doe Jr\a") == @"C:\Users\***\a C:\Users\***\a", "logs mask the whole name of a user folder that starts with the current one");
+        Check(redact(@"'C:\Users\O'Brien\a' 'C:\Users\O'Brien' is denied") == @"'C:\Users\***\a' 'C:\Users\***' is denied", "logs mask user folder names containing an apostrophe");
+        Check(redact(@"C:\Users\Mary Ann") == @"C:\Users\***", "logs mask a user folder name with spaces at the end of a path");
+        Check(redact(@"C:\Users\Mary Ann, D:\Users\Bob 'C:\Users\Al' or 'C:\Users\Bo'") == @"C:\Users\***D:\Users\***C:\Users\***' or 'C:\Users\***'", "logs mask every user folder in a message");
+        Check(LogRedaction.Apply(@"D:\Profiles\jane\a, D:\Profiles\jane", @"D:\Profiles\jane") == @"%USERPROFILE%\a, %USERPROFILE%", "logs mask a profile outside the Users folder");
         Check(redact("HW706 · A1B2C3D4E5F6") == "HW706 · ********E5F6", "logs keep the sensor name and only the end of a compact Bluetooth address");
         Check(redact("BluetoothLE#BluetoothLE00:1a:7d:da:71:13-f0:a1:b2:c3:d4:e5") == "BluetoothLE#BluetoothLE**:**:**:**:71:13-**:**:**:**:d4:e5", "logs mask both addresses inside a Windows device ID");
         Check(redact("A1-B2-C3-D4-E5-F6") == "**-**-**-**-E5-F6", "logs mask hyphenated Bluetooth addresses");
