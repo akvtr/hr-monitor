@@ -70,7 +70,7 @@ jobs:
 
       - name: Upload rendering smoke results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: render-smoke
           path: |
@@ -80,14 +80,14 @@ jobs:
 
       - name: Upload build and test log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: build-test-log
           path: build-test.log
           if-no-files-found: ignore
 
       - name: Upload package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: HeartRateMonitor-win-x64
           path: artifacts/HeartRateMonitor-win-x64.zip
