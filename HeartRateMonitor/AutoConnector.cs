@@ -20,7 +20,7 @@ namespace HeartRateMonitor
         private readonly Func<TimeSpan, CancellationToken, Task> delay;
         private CancellationTokenSource lifetime;
         private Task running = Task.CompletedTask;
-        public event Action<string> Status;
+        public event Action<LogMessage> Status;
         public event Action<LogEntry> Logged;
         public event Action<List<DeviceChoice>> Discovered;
         public event Action<ConnectionUpdate> StateChanged;
@@ -72,7 +72,7 @@ namespace HeartRateMonitor
                 token.ThrowIfCancellationRequested();
                 var fallback = SelectCandidates(new List<DeviceChoice>(), settings(), connected);
                 if (fallback.Count == 0) throw;
-                Log(LogLevel.Warning, "Discovery failed: " + LogText.Message(ex) + " · Connecting directly to the verified sensor", ex);
+                Log(LogLevel.Warning, Words.Log("検索に失敗しました: ", "Discovery failed: ") + LogText.Message(ex) + Words.Log(" · 前回接続したセンサーへ直接接続します", " · Connecting directly to the verified sensor"), ex);
                 return fallback;
             }
             token.ThrowIfCancellationRequested();
@@ -98,23 +98,23 @@ namespace HeartRateMonitor
             try {
                 while (!token.IsCancellationRequested) {
                     try {
-                        Status?.Invoke(connected == null ? "Searching for heart-rate sensors" : "Searching again for " + connected.LogName);
+                        Status?.Invoke(connected == null ? Words.Log("心拍センサーを検索しています", "Searching for heart-rate sensors") : Words.Log("センサーを再検索しています: ", "Searching again for ") + connected.LogName);
                         StateChanged?.Invoke(new ConnectionUpdate { Phase = ConnectionPhase.Searching });
                         var choices = await DiscoverCandidatesAsync(settings, connected, token);
                         Discovered?.Invoke(choices);
                         StateChanged?.Invoke(new ConnectionUpdate { Phase = choices.Count == 0 ? ConnectionPhase.Searching : ConnectionPhase.Detected, Problem = choices.Count == 0 ? ConnectionProblem.NotFound : ConnectionProblem.None });
-                        if (choices.Count == 0) Status?.Invoke("No heart-rate sensor found · Searching again in 5 seconds");
+                        if (choices.Count == 0) Status?.Invoke(Words.Log("心拍センサーが見つかりません · 5秒後に再検索します", "No heart-rate sensor found · Searching again in 5 seconds"));
                         foreach (var choice in choices) {
                             token.ThrowIfCancellationRequested();
-                            Status?.Invoke("Connecting to candidate " + choice.LogName);
+                            Status?.Invoke(Words.Log("候補に接続しています: ", "Connecting to candidate ") + choice.LogName);
                             try { await transport.ConnectOnceAsync(choice, token); }
                             catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
                             catch (UnauthorizedAccessException) { throw; }
                             catch (Exception ex) { token.ThrowIfCancellationRequested(); Log(LogLevel.Warning, choice.LogName + ": " + LogText.Message(ex), ex); }
                             token.ThrowIfCancellationRequested();
                             if (connected != null) {
-                                if (!settings().AutoReconnect) { Status?.Invoke("Connection ended · Automatic reconnection is off"); return; }
-                                Status?.Invoke("Connection lost · Searching again in 5 seconds");
+                                if (!settings().AutoReconnect) { Status?.Invoke(Words.Log("接続が終了しました · 自動再接続は無効です", "Connection ended · Automatic reconnection is off")); return; }
+                                Status?.Invoke(Words.Log("接続が切れました · 5秒後に再検索します", "Connection lost · Searching again in 5 seconds"));
                                 StateChanged?.Invoke(new ConnectionUpdate { Phase = ConnectionPhase.Retrying });
                                 break;
                             }
@@ -122,13 +122,13 @@ namespace HeartRateMonitor
                     // Windows can finish an outstanding operation with a transport/permission
                     // error after cancellation. That result belongs to the stopped operation.
                     } catch (Exception) when (token.IsCancellationRequested) { break; }
-                    catch (UnauthorizedAccessException ex) { Log(LogLevel.Error, "Automatic connection stopped: " + LogText.Message(ex), ex); StateChanged?.Invoke(new ConnectionUpdate { Phase = ConnectionPhase.Error, Problem = ConnectionUpdate.Classify(ex), Detail = ex.Message }); return; }
-                    catch (Exception ex) { Log(LogLevel.Warning, "Automatic connection failed: " + LogText.Message(ex) + " · Retrying in 5 seconds", ex); StateChanged?.Invoke(new ConnectionUpdate { Phase = ConnectionPhase.Retrying, Problem = ConnectionUpdate.Classify(ex), Detail = ex.Message }); }
+                    catch (UnauthorizedAccessException ex) { Log(LogLevel.Error, Words.Log("自動接続を停止しました: ", "Automatic connection stopped: ") + LogText.Message(ex), ex); StateChanged?.Invoke(new ConnectionUpdate { Phase = ConnectionPhase.Error, Problem = ConnectionUpdate.Classify(ex), Detail = ex.Message }); return; }
+                    catch (Exception ex) { Log(LogLevel.Warning, Words.Log("自動接続に失敗しました: ", "Automatic connection failed: ") + LogText.Message(ex) + Words.Log(" · 5秒後に再試行します", " · Retrying in 5 seconds"), ex); StateChanged?.Invoke(new ConnectionUpdate { Phase = ConnectionPhase.Retrying, Problem = ConnectionUpdate.Classify(ex), Detail = ex.Message }); }
                     await delay(TimeSpan.FromSeconds(5), token);
                 }
             } catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             finally { transport.Connected -= remember; }
         }
-        private void Log(LogLevel level, string message, Exception exception) => Logged?.Invoke(new LogEntry(level, LogCategory.Connection, message, exception));
+        private void Log(LogLevel level, LogMessage message, Exception exception) => Logged?.Invoke(new LogEntry(level, LogCategory.Connection, message, exception));
     }
 }

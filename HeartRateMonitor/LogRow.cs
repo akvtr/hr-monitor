@@ -20,7 +20,7 @@ namespace HeartRateMonitor
 
         internal LogRecord Record { get; }
         public LogLevel Level => Record.Level;
-        public string Message => Record.Message;
+        public string Message => Record.Message.Text;
         public string Query { get; }
         public string LevelName { get; }
         public string CategoryName { get; }

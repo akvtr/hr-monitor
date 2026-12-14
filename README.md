@@ -524,7 +524,7 @@ utc_time,local_time,bpm,contact,rr_ms,energy_kj,device,session
 **形式**
 
 - 各行は「日時（西暦・UTCとの時差つき） [重要度] [種類] 内容」です。重要度は `DEBUG`、`INFO`、`WARNING`、`ERROR` のいずれかです。文字コードはBOM付きUTF-8です。
-- 内容は表示言語に関係なく英語です。Windowsや.NETが返すエラー文は、Windowsの言語のまま残ることがあります。例外の詳細は、字下げした行で続けます。
+- ログファイルの内容は表示言語に関係なく英語です。「ログ」画面での表示とコピーは表示言語に合わせます。言語を切り替えると、表示済みのログも切り替わります。Windowsや.NETが返すエラー文は、Windowsの言語のまま残ることがあります。例外の詳細は、字下げした行で続けます。
 - 同じ保存エラーやOSCエラーが続く間は最初の1件だけを記録し、復旧時に失敗した件数を残します。
 
 **保存と削除**
@@ -655,5 +655,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test -Diagnosti
 | `Store`（分割ファイルを含む） | データの永続化、履歴と睡眠区間の管理、CSV出力 |
 | `OscSender` | OSCパケットの生成と送信 |
 | `AppLog`、`LogRedaction` | 診断ログの保存・切り替え・削除と、個人情報の伏せ字 |
-| `LogRecord`、`LogFilter`、`LogRow` | 「ログ」画面に表示する診断ログのデータと絞り込み |
+| `LogMessage`、`LogRecord`、`LogFilter`、`LogRow` | 「ログ」画面に表示する診断ログのデータと絞り込み |
 | `MainWindow.*` | 画面の表示と操作 |

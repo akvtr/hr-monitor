@@ -224,7 +224,7 @@ namespace HeartRateMonitor
             logDetailHeader.Text = row == null ? T("ログを選択すると、例外などの詳細を表示します。", "Select an entry to see details such as exceptions.") :
                 row.LevelName + " · " + row.CategoryName + " · " + row.Record.Time.ToString("yyyy-MM-dd HH:mm:ss.fff zzz", CultureInfo.InvariantCulture);
             SearchHighlight.SetQuery(logDetail, logFilter.Query);
-            SearchHighlight.SetText(logDetail, row == null ? "" : row.Record.Detail.Length == 0 ? row.Message : row.Message + Environment.NewLine + row.Record.Detail);
+            SearchHighlight.SetText(logDetail, row == null ? "" : row.Record.Detail.Text.Length == 0 ? row.Message : row.Message + Environment.NewLine + row.Record.Detail.Text);
         }
         private void UpdateLogStatus()
         {
@@ -238,10 +238,10 @@ namespace HeartRateMonitor
         }
         private async Task CopyLogs(IEnumerable<LogRow> rows)
         {
-            string text = string.Join(Environment.NewLine, rows.Select(row => row.Record.FileText));
+            string text = string.Join(Environment.NewLine, rows.Select(row => row.Record.DisplayText));
             try { await ClipboardText.CopyAsync(text); logActionStatus.Text = T("コピーしました。", "Copied."); }
             catch (Exception ex) {
-                appLog.Add(LogLevel.Warning, LogCategory.App, "Could not copy logs.", ex);
+                appLog.Add(LogLevel.Warning, LogCategory.App, Words.Log("ログをコピーできません。", "Could not copy logs."), ex);
                 logActionStatus.Text = T("コピーできません。別のアプリがクリップボードを使用している可能性があります。", "Could not copy. Another app may be using the clipboard.");
             }
         }

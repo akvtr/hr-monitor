@@ -524,7 +524,7 @@ If settings cannot be loaded, the app shows a warning and starts with OSC disabl
 **Format**
 
 - Each line has the form "time (Gregorian, with UTC offset) [level] [category] message". The level is `DEBUG`, `INFO`, `WARNING`, or `ERROR`. Files are UTF-8 with a BOM.
-- Messages are in English regardless of the display language. Error text returned by Windows or .NET may remain in the Windows language. Exception details follow on indented lines.
+- Messages in the log files are in English regardless of the display language. The **Logs** screen shows and copies them in the display language, and existing entries switch with it. Error text returned by Windows or .NET may remain in the Windows language. Exception details follow on indented lines.
 - While the same storage or OSC error continues, only its first occurrence is logged. The number of failures is logged on recovery.
 
 **Storage and deletion**
@@ -655,5 +655,5 @@ Building and verifying never change the product version. The current product ver
 | `Store` (including its partial files) | Persistence, history and sleep intervals, and CSV export |
 | `OscSender` | Building and sending OSC packets |
 | `AppLog`, `LogRedaction` | Storing, rotating, and deleting diagnostic logs, and masking personal information |
-| `LogRecord`, `LogFilter`, `LogRow` | Data and filtering for the diagnostic logs shown on the **Logs** screen |
+| `LogMessage`, `LogRecord`, `LogFilter`, `LogRow` | Data and filtering for the diagnostic logs shown on the **Logs** screen |
 | `MainWindow.*` | Display and interaction |

@@ -9,7 +9,7 @@ namespace HeartRateMonitor
         internal string Query = "";
 
         internal bool Matches(LogRecord record) => record.Level >= MinimumLevel && (Category == null || record.Category == Category) &&
-            (Contains(record.Message) || Contains(record.Detail));
+            (Contains(record.Message.Text) || Contains(record.Detail.Text));
         private bool Contains(string text) => text.IndexOf(Query, StringComparison.OrdinalIgnoreCase) >= 0;
     }
 }

@@ -13,29 +13,34 @@ namespace HeartRateMonitor
         internal DateTimeOffset Time { get; }
         internal LogLevel Level { get; }
         internal LogCategory Category { get; }
-        internal string Message { get; }
-        internal string Detail { get; }
-        internal string FileText { get; }
+        internal LogMessage Message { get; }
+        internal LogMessage Detail { get; }
+        internal string FileText => Format(Message.English, Detail.English);
+        internal string DisplayText => Format(Message.Text, Detail.Text);
 
         internal LogRecord(long sequence, DateTimeOffset time, LogEntry entry)
         {
             Sequence = sequence; Time = time; Level = entry.Level; Category = entry.Category;
-            Message = ReplaceControlCharacters(LogRedaction.Apply(entry.Message));
-            string[] detail = DetailLines(entry.Exception);
-            Detail = string.Join(Environment.NewLine, detail);
-            // The invariant culture keeps Gregorian years under Thai, Arabic and Persian regional settings.
-            var text = new StringBuilder(time.ToString("yyyy-MM-dd HH:mm:ss.fff zzz", CultureInfo.InvariantCulture))
-                .Append(" [").Append(Level.ToString().ToUpperInvariant()).Append("] [").Append(Category).Append("] ").Append(Message);
-            foreach (string line in detail) text.Append(Environment.NewLine).Append(ContinuationIndent).Append(line);
-            FileText = text.ToString();
+            Message = new LogMessage(CleanMessage(entry.Text.Japanese), CleanMessage(entry.Text.English));
+            Detail = Details(entry.Exception);
         }
-        private static string[] DetailLines(Exception exception)
+        private string Format(string message, string detail)
         {
-            if (exception == null) return new string[0];
-            string detail = "HRESULT 0x" + exception.HResult.ToString("X8", CultureInfo.InvariantCulture) + "\n" + LogText.Details(exception);
-            return LogRedaction.Apply(detail).Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.RemoveEmptyEntries);
+            // The invariant culture keeps Gregorian years under Thai, Arabic and Persian regional settings.
+            var text = new StringBuilder(Time.ToString("yyyy-MM-dd HH:mm:ss.fff zzz", CultureInfo.InvariantCulture))
+                .Append(" [").Append(Level.ToString().ToUpperInvariant()).Append("] [").Append(Category).Append("] ").Append(message);
+            foreach (string line in Lines(detail)) text.Append(Environment.NewLine).Append(ContinuationIndent).Append(line);
+            return text.ToString();
         }
+        private static LogMessage Details(Exception exception)
+        {
+            if (exception == null) return "";
+            var detail = "HRESULT 0x" + exception.HResult.ToString("X8", CultureInfo.InvariantCulture) + "\n" + LogText.Details(exception);
+            return new LogMessage(CleanDetail(detail.Japanese), CleanDetail(detail.English));
+        }
+        private static string CleanDetail(string detail) => string.Join(Environment.NewLine, Lines(LogRedaction.Apply(detail)));
+        private static string[] Lines(string text) => text.Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.RemoveEmptyEntries);
         // Sensor names come from radio advertisements and may contain line breaks or NUL characters.
-        private static string ReplaceControlCharacters(string text) => new string(text.Select(value => char.IsControl(value) ? ' ' : value).ToArray());
+        private static string CleanMessage(string text) => new string(LogRedaction.Apply(text).Select(value => char.IsControl(value) ? ' ' : value).ToArray());
     }
 }

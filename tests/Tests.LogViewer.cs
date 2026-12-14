@@ -18,9 +18,9 @@ internal static partial class Tests
         log.Add(LogLevel.Error, LogCategory.Osc, "first A1B2C3D4E5F6", Thrown(new InvalidOperationException("DETAIL A1B2C3D4E5F6")));
         log.Add(LogLevel.Info, LogCategory.App, "second");
         var records = log.RecordsAfter(0);
-        Check(records.Count == 2 && records[0].Level == LogLevel.Error && records[0].Category == LogCategory.Osc && records[1].Message == "second", "log records keep the level, category and order");
-        Check(records[0].Message == "first ********E5F6" && records[0].Detail.Contains("DETAIL ********E5F6") && !records[0].FileText.Contains("A1B2C3D4E5F6"), "log records are redacted before they can be displayed or copied");
-        Check(ReadLogs(directory).TrimStart('﻿') == string.Concat(records.Select(record => record.FileText + Environment.NewLine)), "copied log text is identical to the log file");
+        Check(records.Count == 2 && records[0].Level == LogLevel.Error && records[0].Category == LogCategory.Osc && records[1].Message.English == "second", "log records keep the level, category and order");
+        Check(records[0].Message.Japanese == "first ********E5F6" && records[0].Detail.Japanese.Contains("DETAIL ********E5F6") && !records[0].FileText.Contains("A1B2C3D4E5F6"), "log records are redacted before they can be displayed or copied");
+        Check(ReadLogs(directory).TrimStart('﻿') == string.Concat(records.Select(record => record.FileText + Environment.NewLine)), "log records produce exactly the text of the log file");
         Check(log.RecordsAfter(records[0].Sequence).Single() == records[1] && log.RecordsAfter(records[1].Sequence).Count == 0, "log records can be read incrementally");
 
         // A file in place of the folder keeps this bound independent of disk speed.
@@ -29,7 +29,25 @@ internal static partial class Tests
         log = new AppLog(blocked);
         for (int i = 0; i <= AppLog.MaximumRecentRecords; i++) AddInfo(log, "entry-" + i);
         records = log.RecordsAfter(0);
-        Check(records.Count == AppLog.MaximumRecentRecords && records[0].Message == "entry-1" && log.WriteError != null, "only the newest log records stay in memory, even while files cannot be written");
+        Check(records.Count == AppLog.MaximumRecentRecords && records[0].Message.English == "entry-1" && log.WriteError != null, "only the newest log records stay in memory, even while files cannot be written");
+    }
+
+    private static void TestLogRecordLanguage(string folder)
+    {
+        string language = Words.Language;
+        try {
+            string directory = Path.Combine(folder, "log-record-language");
+            var log = new AppLog(directory);
+            Words.Language = "ja";
+            var failure = Words.Error(message => new InvalidOperationException(message), "原因", "CAUSE");
+            log.Add(LogLevel.Error, LogCategory.App, Words.Log("失敗: ", "Failed: ") + LogText.Message(failure), Thrown(failure));
+            var record = log.RecordsAfter(0).Single();
+            var filter = new LogFilter { Query = "失敗: 原因" };
+            Check(record.Message.Text == "失敗: 原因" && record.Detail.Text.Contains("InvalidOperationException: 原因") && record.DisplayText.Contains("[ERROR] [App] 失敗: 原因") && filter.Matches(record), "logs are shown, searched and copied in Japanese");
+            Words.Language = "en";
+            Check(record.Message.Text == "Failed: CAUSE" && record.Detail.Text.Contains("InvalidOperationException: CAUSE") && record.DisplayText == record.FileText && !filter.Matches(record), "an existing log entry follows a change to English");
+            Check(ReadLogs(directory).TrimStart('\uFEFF') == record.FileText + Environment.NewLine, "the log file stays English regardless of the display language");
+        } finally { Words.Language = language; }
     }
 
     private static void TestLogFilter()
@@ -85,6 +103,7 @@ internal static partial class Tests
                 Check(SearchHighlight.GetText((TextBlock)field("logDetail")).Contains("ISOLATED VIEWER DETAIL"), "selecting a log entry shows its exception");
                 Check(ReadLogs(directory) == before, "viewing, filtering and selecting never change the log files");
 
+                Check(rows()[0].LevelName == "エラー" && SearchHighlight.GetText((TextBlock)field("logDetail")).Length > 0, "the log page starts in Japanese");
                 Words.Language = "en"; call("BuildUi");
                 Check(((ListBox)field("logList")).SelectedItem == rows().Single() && rows()[0].LevelName == "Error" && ((TextBox)field("logSearch")).Text == "viewer detail",
                     "changing the language keeps the log filters and selection");

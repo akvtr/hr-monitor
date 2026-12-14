@@ -18,10 +18,10 @@ namespace HeartRateMonitor
         public async Task<List<DeviceChoice>> ScanAsync(CancellationToken token)
         {
             var adapter = await BluetoothAdapter.GetDefaultAsync().AsTask(token);
-            if (adapter == null || !adapter.IsLowEnergySupported) throw new InvalidOperationException("Bluetooth LE対応アダプターが見つかりません。").WithLogText("No Bluetooth LE adapter was found.");
+            if (adapter == null || !adapter.IsLowEnergySupported) throw new InvalidOperationException("Bluetooth LE対応アダプターが見つかりません。").WithEnglishLogText("No Bluetooth LE adapter was found.");
             var found = new Dictionary<ulong, DeviceChoice>();
-            Log(LogLevel.Debug, "Scan started: BLE advertisements and devices registered in Windows");
-            string stoppedError = null, stoppedLogError = null;
+            Log(LogLevel.Debug, Words.Log("検索を開始しました: BLEアドバタイズとWindows登録済み機器", "Scan started: BLE advertisements and devices registered in Windows"));
+            string stoppedError = null; BluetoothError stoppedCode = BluetoothError.Success;
             var watcher = new BluetoothLEAdvertisementWatcher { ScanningMode = BluetoothLEScanningMode.Active };
             watcher.Received += (s, e) => {
                 string name = e.Advertisement.LocalName;
@@ -38,7 +38,7 @@ namespace HeartRateMonitor
                     };
                 }
             };
-            watcher.Stopped += (s, e) => { if (e.Error == BluetoothError.Success) return; stoppedLogError = "Bluetooth scan stopped: " + e.Error; stoppedError = "Bluetooth検索: " + e.Error + "。WindowsのBluetooth設定を確認してください。"; };
+            watcher.Stopped += (s, e) => { if (e.Error == BluetoothError.Success) return; stoppedCode = e.Error; stoppedError = "Bluetooth検索: " + e.Error + "。WindowsのBluetooth設定を確認してください。"; };
             async Task ListenAsync()
             {
                 try { watcher.Start(); await Task.Delay(8000, token); }
@@ -48,7 +48,7 @@ namespace HeartRateMonitor
             var registeredTask = RegisteredDevicesAsync(token);
             await Task.WhenAll(ListenAsync(), registeredTask);
             var registered = await registeredTask;
-            if (stoppedError != null) Log(LogLevel.Warning, stoppedLogError);
+            if (stoppedError != null) Log(LogLevel.Warning, Words.Log("Bluetooth検索が停止しました: ", "Bluetooth scan stopped: ") + stoppedCode.ToString());
             List<DeviceChoice> results;
             lock (found) {
                 foreach (var entry in registered.Where(d => d.Address != 0)) {
@@ -63,15 +63,16 @@ namespace HeartRateMonitor
                 results = found.Values.Concat(registered.Where(d => d.Address == 0)).OrderByDescending(d => d.HasHeartRateService).ThenBy(d => d.Name).ToList();
             }
             Log(LogLevel.Debug, DescribeResults(results));
-            if (stoppedError != null && results.Count == 0) throw new InvalidOperationException(stoppedError).WithLogText(stoppedLogError);
+            if (stoppedError != null && results.Count == 0) throw new InvalidOperationException(stoppedError).WithEnglishLogText("Bluetooth scan stopped: " + stoppedCode);
             return results;
         }
         // Other nearby devices often carry their owner's name, so only heart-rate sensors are named in the log.
-        internal static string DescribeResults(List<DeviceChoice> results)
+        internal static LogMessage DescribeResults(List<DeviceChoice> results)
         {
             var sensors = results.Where(d => d.HasHeartRateService).ToList();
-            return "Scan results: " + results.Count + " devices, " + sensors.Count + " heart-rate sensors" + string.Concat(sensors.Select(d =>
-                "; " + d.LogName + " [registered=" + (!string.IsNullOrEmpty(d.DeviceId) || !string.IsNullOrEmpty(d.ServiceId)) + "]"));
+            var summary = Words.Log($"検索結果: 機器{results.Count}台、心拍センサー{sensors.Count}台", $"Scan results: {results.Count} devices, {sensors.Count} heart-rate sensors");
+            return sensors.Aggregate(summary, (text, d) => text + "; " + d.LogName + Words.Log(" [登録済み=", " [registered=") +
+                (!string.IsNullOrEmpty(d.DeviceId) || !string.IsNullOrEmpty(d.ServiceId)).ToString() + "]");
         }
         private async Task<List<DeviceChoice>> RegisteredDevicesAsync(CancellationToken token)
         {
@@ -81,8 +82,8 @@ namespace HeartRateMonitor
                 try {
                     var services = await DeviceInformation.FindAllAsync(GattDeviceService.GetDeviceSelectorFromUuid(GattServiceUuids.HeartRate), new[] { ServiceContainerIdProperty }).AsTask(timeout.Token);
                     foreach (var service in services) results.Add(new DeviceChoice { Name = string.IsNullOrWhiteSpace(service.Name) ? DeviceChoice.UnnamedWindowsSensor : service.Name, ServiceId = service.Id, HasHeartRateService = true, ContainerId = ReadContainerId(service, ServiceContainerIdProperty) });
-                    Log(LogLevel.Debug, "Heart-rate services registered in Windows: " + services.Count);
-                } catch (Exception ex) { if (token.IsCancellationRequested) return results; Log(LogLevel.Warning, "Could not list heart-rate services: " + LogText.Message(ex), ex); }
+                    Log(LogLevel.Debug, Words.Log("Windowsに登録された心拍サービス: ", "Heart-rate services registered in Windows: ") + services.Count.ToString());
+                } catch (Exception ex) { if (token.IsCancellationRequested) return results; Log(LogLevel.Warning, Words.Log("心拍サービスの一覧を取得できません: ", "Could not list heart-rate services: ") + LogText.Message(ex), ex); }
                 try {
                     var devices = await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true), new[] { "System.Devices.Aep.DeviceAddress", EndpointContainerIdProperty }, DeviceInformationKind.AssociationEndpoint).AsTask(timeout.Token);
                     foreach (var device in devices) {
@@ -90,8 +91,8 @@ namespace HeartRateMonitor
                         if (device.Properties.TryGetValue("System.Devices.Aep.DeviceAddress", out raw)) ulong.TryParse((raw?.ToString() ?? "").Replace(":", "").Replace("-", ""), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out address);
                         results.Add(new DeviceChoice { Name = device.Name, DeviceId = device.Id, Address = address, ContainerId = ReadContainerId(device, EndpointContainerIdProperty) });
                     }
-                    Log(LogLevel.Debug, "BLE devices paired in Windows: " + devices.Count);
-                } catch (Exception ex) { if (token.IsCancellationRequested) return results; Log(LogLevel.Warning, "Could not list paired devices: " + LogText.Message(ex), ex); }
+                    Log(LogLevel.Debug, Words.Log("WindowsとペアリングしたBLE機器: ", "BLE devices paired in Windows: ") + devices.Count.ToString());
+                } catch (Exception ex) { if (token.IsCancellationRequested) return results; Log(LogLevel.Warning, Words.Log("ペアリング済み機器の一覧を取得できません: ", "Could not list paired devices: ") + LogText.Message(ex), ex); }
             }
             return MergeRegisteredServices(results);
         }

@@ -45,7 +45,7 @@ namespace HeartRateMonitor
             this.clock = clock ?? (() => DateTimeOffset.Now);
             this.maximumFileBytes = maximumFileBytes; this.maximumTotalBytes = maximumTotalBytes;
         }
-        internal void Add(LogLevel level, LogCategory category, string message, Exception exception = null) => Add(new LogEntry(level, category, message, exception));
+        internal void Add(LogLevel level, LogCategory category, LogMessage message, Exception exception = null) => Add(new LogEntry(level, category, message, exception));
         internal void Add(LogEntry entry)
         {
             lock (gate) {
@@ -121,7 +121,7 @@ namespace HeartRateMonitor
                 if (file.Day >= oldestKept && available >= 0) continue;
                 try { file.Info.Delete(); }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
-                    Remember(now, new LogEntry(LogLevel.Warning, LogCategory.App, "Could not delete an old log: " + file.Info.Name, ex));
+                    Remember(now, new LogEntry(LogLevel.Warning, LogCategory.App, Words.Log("古いログを削除できません: ", "Could not delete an old log: ") + file.Info.Name, ex));
                 }
             }
         }

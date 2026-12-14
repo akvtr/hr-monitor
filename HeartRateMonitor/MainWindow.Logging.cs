@@ -9,11 +9,15 @@ namespace HeartRateMonitor
 {
     public sealed partial class MainWindow
     {
-        private static string DescribeSettings(Settings value) =>
+        private static LogMessage DescribeSettings(Settings value) => Words.Log(
+            $"表示言語={value.Language}, テーマ={value.Theme}, 自動接続={value.AutoConnect}, 自動再接続={value.AutoReconnect}, トレイに格納={value.CloseToTray}, " +
+            $"OSC={value.OscEnabled} ({value.Host}:{value.Port}, {value.IntParameter}, {value.FloatParameter}), 換算範囲={value.PercentMin}-{value.PercentMax}, " +
+            $"無受信時の代替値={value.OscZeroOnTimeout} ({value.OscTimeoutSeconds}秒), OyasumiVR={value.OyasumiEnabled} (ポート {value.OyasumiQueryPort}), " +
+            $"睡眠の一日の開始={value.SleepDayBoundaryHour}時, 保存日数={value.RetentionDays}, 保存済みセンサー={value.LastDeviceVerified}",
             $"Language={value.Language}, Theme={value.Theme}, AutoConnect={value.AutoConnect}, AutoReconnect={value.AutoReconnect}, CloseToTray={value.CloseToTray}, " +
             $"OSC={value.OscEnabled} ({value.Host}:{value.Port}, {value.IntParameter}, {value.FloatParameter}), PercentRange={value.PercentMin}-{value.PercentMax}, " +
             $"OscTimeout={value.OscZeroOnTimeout} ({value.OscTimeoutSeconds}s), OyasumiVR={value.OyasumiEnabled} (port {value.OyasumiQueryPort}), " +
-            $"SleepDayBoundary={value.SleepDayBoundaryHour}, RetentionDays={value.RetentionDays}, SavedSensor={value.LastDeviceVerified}";
+            $"SleepDayBoundary={value.SleepDayBoundaryHour}, RetentionDays={value.RetentionDays}, SavedSensor={value.LastDeviceVerified}");
         private UIElement LogStorageControls()
         {
             var open = Button(T("ログフォルダーを開く", "Open log folder"), OpenLogFolderClicked, false, "OpenLogFolder", width: 188);
@@ -27,7 +31,7 @@ namespace HeartRateMonitor
         private void ReportLogStorage()
         {
             // Adding an entry retries the retained ones, so the reported state is current.
-            appLog.Add(LogLevel.Info, LogCategory.App, "Log folder requested.");
+            appLog.Add(LogLevel.Info, LogCategory.App, Words.Log("ログフォルダーを開く操作を受け付けました。", "Log folder requested."));
             string error = appLog.WriteError;
             settingsStatus.Text = error == null ? "" : T("ログを保存できていません: ", "Logs are not being saved: ") + error;
         }
@@ -38,7 +42,7 @@ namespace HeartRateMonitor
                 Directory.CreateDirectory(appLog.Folder);
                 using (Process.Start(new ProcessStartInfo(appLog.Folder) { UseShellExecute = true })) { }
             } catch (Exception ex) {
-                appLog.Add(LogLevel.Warning, LogCategory.App, "Could not open the log folder.", ex);
+                appLog.Add(LogLevel.Warning, LogCategory.App, Words.Log("ログフォルダーを開けません。", "Could not open the log folder."), ex);
                 settingsStatus.Text = T("ログフォルダーを開けません: ", "Could not open the log folder: ") + ex.Message;
             }
         }

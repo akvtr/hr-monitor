@@ -7,9 +7,10 @@ namespace HeartRateMonitor
     {
         public static string Language = "ja";
         public static string T(string japanese, string english) => Language == "en" ? english : japanese;
-        // The message follows the display language for the UI; the log always uses the English text.
+        internal static LogMessage Log(string japanese, string english) => new LogMessage(japanese, english);
+        // The message keeps the display language of its creation for the UI; the log needs both languages.
         internal static TException Error<TException>(Func<string, TException> create, string japanese, string english) where TException : Exception =>
-            create(T(japanese, english)).WithLogText(english);
+            create(T(japanese, english)).WithLogText(japanese, english);
         // Dates follow the Gregorian yyyy/MM/dd inputs; OS calendars such as UmAlQura cannot format every accepted date.
         public static CultureInfo DateCulture => CultureInfo.GetCultureInfo(Language == "en" ? "en-US" : "ja-JP");
     }
@@ -31,18 +32,33 @@ namespace HeartRateMonitor
             if (text.Contains("20秒")) return ConnectionProblem.NoData;
             return ConnectionProblem.Other;
         }
-        public static string Name(ConnectionPhase phase)
+        public static string Name(ConnectionPhase phase) => LogName(phase).Text;
+        internal static LogMessage LogName(ConnectionPhase phase)
         {
             switch (phase) {
-                case ConnectionPhase.Searching: return Words.T("検索中", "Searching");
-                case ConnectionPhase.Detected: return Words.T("センサー検出", "Sensor found");
-                case ConnectionPhase.Connecting: return Words.T("接続中", "Connecting");
-                case ConnectionPhase.AwaitingData: return Words.T("接続済み・受信待ち", "Connected · awaiting data");
-                case ConnectionPhase.Receiving: return Words.T("心拍受信中", "Receiving heart rate");
-                case ConnectionPhase.NoSignal: return Words.T("心拍信号なし", "No heart-rate signal");
-                case ConnectionPhase.Retrying: return Words.T("再接続待ち", "Waiting to reconnect");
-                case ConnectionPhase.Error: return Words.T("接続を確認してください", "Connection needs attention");
-                default: return Words.T("停止中", "Stopped");
+                case ConnectionPhase.Searching: return Words.Log("検索中", "Searching");
+                case ConnectionPhase.Detected: return Words.Log("センサー検出", "Sensor found");
+                case ConnectionPhase.Connecting: return Words.Log("接続中", "Connecting");
+                case ConnectionPhase.AwaitingData: return Words.Log("接続済み・受信待ち", "Connected · awaiting data");
+                case ConnectionPhase.Receiving: return Words.Log("心拍受信中", "Receiving heart rate");
+                case ConnectionPhase.NoSignal: return Words.Log("心拍信号なし", "No heart-rate signal");
+                case ConnectionPhase.Retrying: return Words.Log("再接続待ち", "Waiting to reconnect");
+                case ConnectionPhase.Error: return Words.Log("接続を確認してください", "Connection needs attention");
+                default: return Words.Log("停止中", "Stopped");
+            }
+        }
+        internal static LogMessage LogName(ConnectionProblem problem)
+        {
+            switch (problem) {
+                case ConnectionProblem.None: return Words.Log("問題なし", "None");
+                case ConnectionProblem.NotFound: return Words.Log("センサーが見つからない", "NotFound");
+                case ConnectionProblem.Adapter: return Words.Log("Bluetoothアダプターの問題", "Adapter");
+                case ConnectionProblem.Permission: return Words.Log("利用許可の問題", "Permission");
+                case ConnectionProblem.Busy: return Words.Log("別のアプリが使用中", "Busy");
+                case ConnectionProblem.Unreachable: return Words.Log("センサーに通信できない", "Unreachable");
+                case ConnectionProblem.Timeout: return Words.Log("時間切れ", "Timeout");
+                case ConnectionProblem.NoData: return Words.Log("心拍通知なし", "NoData");
+                default: return Words.Log("その他", "Other");
             }
         }
         public static string Advice(ConnectionProblem problem)
