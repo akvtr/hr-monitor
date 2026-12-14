@@ -14,6 +14,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  whitespace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check whitespace errors
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # Without a previous commit (manual runs, new branches) the whole tree is checked against the empty tree.
+          empty_tree=$(git hash-object -t tree /dev/null)
+          if [ "$EVENT_NAME" = pull_request ]; then
+            range="origin/$BASE_REF...HEAD"
+          elif [ "$EVENT_NAME" = push ] && [ -n "$BEFORE" ] && ! echo "$BEFORE" | grep -qE '^0+$'; then
+            range="$BEFORE HEAD"
+          else
+            range="$empty_tree HEAD"
+          fi
+          git diff --check $range
+
   build-and-test:
     # The hosted image provides the .NET SDK (Roslyn) and Windows SDK union metadata that build.ps1 resolves.
     runs-on: windows-2025
@@ -27,6 +52,31 @@ jobs:
           # Keep the full output: the first failed check ends the run, so the log is the only failure record.
           powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test 2>&1 | Tee-Object -FilePath build-test.log
           exit $LASTEXITCODE
+
+      - name: Run rendering smoke test
+        shell: powershell
+        run: |
+          $dataPath = Join-Path $env:RUNNER_TEMP 'render-smoke'
+          # Bound the wait so a hung window fails this step instead of holding the job until its timeout.
+          $timeoutMilliseconds = 300000
+          $process = Start-Process -FilePath .\artifacts\HeartRateMonitor.exe -ArgumentList @('--data-dir', "`"$dataPath`"", '--smoke-test') -PassThru
+          # Caching the handle keeps ExitCode available after the process ends.
+          $null = $process.Handle
+          if (!$process.WaitForExit($timeoutMilliseconds)) { $process.Kill(); throw 'Rendering smoke test timed out.' }
+          $errorPath = Join-Path $dataPath 'error.txt'
+          if (Test-Path $errorPath) { Get-Content $errorPath }
+          if ($process.ExitCode -ne 0 -or (Test-Path $errorPath)) { throw "Rendering smoke test failed with exit code $($process.ExitCode)." }
+          Get-Content (Join-Path $dataPath 'smoke-checks.txt')
+
+      - name: Upload rendering smoke results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-smoke
+          path: |
+            ${{ runner.temp }}/render-smoke/*.png
+            ${{ runner.temp }}/render-smoke/*.txt
+          if-no-files-found: ignore
 
       - name: Upload build and test log
         if: always()
