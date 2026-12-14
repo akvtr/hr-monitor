@@ -304,6 +304,34 @@ Switch between **Rhythm** and **Records** in the upper card.
 - Use **Details** on the connection bar to run **Scan**, manually select sensors, or reconnect.
 - “Connected · awaiting data” means the connection is established but no heart-rate notification has arrived yet. Distinguish it from “Receiving heart rate”. Copy logs from Details before restarting.
 
+### Heart-Rate Notifications Stop and Reconnection Fails Until the PC Restarts
+
+With some Bluetooth adapters, heart-rate notifications have been observed to stop several seconds to tens of seconds after VRChat / SteamVR starts, with reconnection then failing until the PC is restarted ([Issue #27](https://github.com/akvtr/hr-monitor/issues/27)).
+
+**Symptoms**
+
+- `connection.log` records `20秒間通知がありません` (no notifications for 20 seconds), followed by repeated `心拍サービスを取得でタイムアウトしました` (timed out while getting the heart-rate service) or `Unreachable` entries.
+- The sensor's advertisements (scan results) remain visible, but establishing a connection fails. Moving the sensor closer or removing its Windows pairing does not help.
+- Another device, such as a phone, can connect to the same sensor (the sensor itself is working).
+
+**Cause (Confirmed Combination)**
+
+- When SteamVR starts, a tool that manages base station power (confirmed with OyasumiVR's Base Stations feature) connects to Base Station 2.0 units (devices whose BLE names start with `LHB-`) through the same PC's Bluetooth adapter. Immediately afterwards, BLE processing on the adapter side stalled, and the heart-rate sensor connected through the same adapter was also disconnected.
+- Confirmed environment: BARROT Bluetooth 6.0 Adapter (driver 11.8.41.844), Windows 11, and COOSPO HW706. Whether the same happens with other adapters is unconfirmed.
+
+**What to Do**
+
+1. Disable automatic power management in the base station power management tool (in OyasumiVR, turn off automatic power management for Base Stations). Turn the base stations on manually.
+2. If the adapter has already stalled, restart the PC. Disabling and re-enabling the adapter in Device Manager may not recover it and may prompt for a restart.
+3. To keep using automatic power management, try a Bluetooth adapter with a different chip. Whether replacing the adapter resolves the issue is untested.
+4. To isolate the cause, check the failed step in `connection.log`, then use the following PowerShell command to find processes that started just before the disconnection. Replace `<shortly before the disconnection>` with a date and time such as `2026-01-31 20:13:00`.
+
+   ```powershell
+   Get-Process | Where-Object { $_.StartTime -gt (Get-Date '<shortly before the disconnection>') } | Sort-Object StartTime
+   ```
+
+`connection.log` is in the data folder (`%LOCALAPPDATA%\HeartRateMonitor\` by default, or the folder specified with `--data-dir`); open it directly if **Copy log** fails. It is overwritten the next time the app starts, so copy it elsewhere before restarting the PC or the app. See [Diagnostic Logging and Backup Procedures](#diagnostic-logging-and-backup-procedures) for log details.
+
 ### OSC Not Showing in VRChat
 
 - Check saved destination IP/port, parameter names/types, VRChat OSC settings, and VRChat's OSC debug display.
