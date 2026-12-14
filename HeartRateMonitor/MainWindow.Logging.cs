@@ -10,11 +10,11 @@ namespace HeartRateMonitor
     public sealed partial class MainWindow
     {
         private static LogMessage DescribeSettings(Settings value) => Words.Log(
-            $"表示言語={value.Language}, テーマ={value.Theme}, 自動接続={value.AutoConnect}, 自動再接続={value.AutoReconnect}, トレイに格納={value.CloseToTray}, " +
+            $"表示言語={value.Language}, テーマ={value.Theme}, 自動接続={value.AutoConnect}, 自動再接続={value.AutoReconnect}, トレイに格納={value.CloseToTray}, 更新の自動確認={value.AutoUpdateCheck}, " +
             $"OSC={value.OscEnabled} ({value.Host}:{value.Port}, {value.IntParameter}, {value.FloatParameter}), 換算範囲={value.PercentMin}-{value.PercentMax}, " +
             $"無受信時の代替値={value.OscZeroOnTimeout} ({value.OscTimeoutSeconds}秒), OyasumiVR={value.OyasumiEnabled} (ポート {value.OyasumiQueryPort}), " +
             $"睡眠の一日の開始={value.SleepDayBoundaryHour}時, 保存日数={value.RetentionDays}, 保存済みセンサー={value.LastDeviceVerified}",
-            $"Language={value.Language}, Theme={value.Theme}, AutoConnect={value.AutoConnect}, AutoReconnect={value.AutoReconnect}, CloseToTray={value.CloseToTray}, " +
+            $"Language={value.Language}, Theme={value.Theme}, AutoConnect={value.AutoConnect}, AutoReconnect={value.AutoReconnect}, CloseToTray={value.CloseToTray}, AutoUpdateCheck={value.AutoUpdateCheck}, " +
             $"OSC={value.OscEnabled} ({value.Host}:{value.Port}, {value.IntParameter}, {value.FloatParameter}), PercentRange={value.PercentMin}-{value.PercentMax}, " +
             $"OscTimeout={value.OscZeroOnTimeout} ({value.OscTimeoutSeconds}s), OyasumiVR={value.OyasumiEnabled} (port {value.OyasumiQueryPort}), " +
             $"SleepDayBoundary={value.SleepDayBoundaryHour}, RetentionDays={value.RetentionDays}, SavedSensor={value.LastDeviceVerified}");

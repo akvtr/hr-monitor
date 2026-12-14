@@ -39,7 +39,7 @@ https://raw.githubusercontent.com/akvtr/hr-monitor/refs/heads/main/README.en.md
 
 **In depth**
 
-- [Detailed Specifications](#detailed-specifications) (connection, charts, CSV, OSC, sleep, settings recovery, and logs)
+- [Detailed Specifications](#detailed-specifications) (connection, charts, CSV, OSC, sleep, settings recovery, updates, and logs)
 - [Disclaimer](#disclaimer)
 - [Data Handling](#data-handling)
 - [Licence](#licence)
@@ -84,6 +84,15 @@ The close button does not exit the app. It keeps recording and sending OSC from 
 
 - **Restore the window**: Double-click the tray icon, or right-click it and choose **Open window**. Running the EXE again also restores it.
 - **Exit completely**: Right-click the tray icon and choose **Exit**.
+
+### Updating to a New Version
+
+The app checks for a new version at startup and every 24 hours. When it finds one, it tells you with a tray notification and a button at the top of the window. It never installs an update on its own.
+
+1. Open **Version X.Y.Z available** at the top of the window, or **Settings → Updates**. To check straight away, press **Check now**.
+2. Read what has changed, then press **Update & restart**.
+
+Your settings and recordings are kept. Recording and OSC output pause until the restart finishes. You can turn off automatic checks in **Settings → Updates**.
 
 ---
 
@@ -199,6 +208,7 @@ Choose a category on the left, make your changes, and press **Save & apply**. Un
 | Destination & parameters | Destination IP address, port, and Int and Float parameter names |
 | Values & timeout behavior | Float conversion range, and the action, delay, and fallback values on timeout |
 | Transmission & test | Transmission status, last sent values, and test transmission |
+| Updates | Automatic checks for new versions, manual checks, and installing an update |
 
 The sun/moon icon at the top of the window also switches between light and dark, and saves the change immediately. To match Windows again, choose **Follow Windows** as the theme in Settings.
 
@@ -295,6 +305,22 @@ The app has started with OSC disabled for safety. Correct the settings and press
 ### Recordings Cannot Be Saved
 
 Check the free disk space and access permissions for the data folder.
+
+### An Update Fails
+
+If an update fails, you can keep using the current version. Check the reason shown in **Settings → Updates**.
+
+| Message | What to do |
+| --- | --- |
+| Could not connect to GitHub, or it did not respond in time | Check the network connection and press **Check now** again |
+| The GitHub API rate limit was reached | Try again after the time shown |
+| The app folder is not writable | Move the EXE to a writable folder, or update manually |
+| The previous version could not be deleted | Exit any other running copy of Heart Rate Monitor and try again |
+| The downloaded file could not be verified | Try again; if it keeps failing, update manually |
+
+**Update manually**: Exit the app from the tray, extract the ZIP from [Releases](https://github.com/akvtr/hr-monitor/releases), and replace the EXE.
+
+**Return to the previous version**: If the app does not start after an update, for example, exit it, delete `HeartRateMonitor.exe` in the app folder, and rename `HeartRateMonitor.exe.old` to `HeartRateMonitor.exe`.
 
 ### Checking the Diagnostic Logs
 
@@ -510,6 +536,17 @@ If settings cannot be loaded, the app shows a warning and starts with OSC disabl
 3. Copy a valid `settings.json.bak` to `settings.json`. Leave the backup in place rather than moving or renaming it.
 4. Start the app.
 
+### Updates
+
+- The GitHub Releases API is asked for the newest final release. Prereleases are not offered.
+- A failed automatic check is only logged. A failure is shown on screen only after **Check now**. Automatic checks do not run while settings cannot be loaded.
+- The downloaded ZIP is used only if it matches the size and SHA-256 published by GitHub and the EXE inside has the same version as the release. A release without this information is offered for manual update only.
+- This detects damaged or substituted files. The EXE is not code-signed, however, so a compromise of the publisher's GitHub account itself would not be detected.
+- The running EXE is renamed with `.old` added, and the new EXE takes its place. The previous version is put back if the replacement fails or the new EXE cannot be started. Problems after it has started are not rolled back automatically.
+- The `.old` file is kept as the previous version until the next update.
+- Only the EXE is replaced. The packaged READMEs are not updated.
+- The app restarts with the same data folder after received readings are saved and any CSV export in progress has finished.
+
 ### Diagnostic Logs
 
 **What is logged**
@@ -520,6 +557,7 @@ If settings cannot be loaded, the app shows a warning and starts with OSC disabl
 - The start of OSC transmission, fallback values sent, and OSC errors
 - OyasumiVR integration status
 - History, CSV export, and settings errors
+- The results of checking for and installing updates
 
 **Format**
 
@@ -558,9 +596,10 @@ If settings cannot be loaded, the app shows a warning and starts with OSC disabl
 
 ## Data Handling
 
-- **Local Storage Only**: Heart rate readings, sleep labels, settings, and diagnostic logs are stored only in the data folder on this PC (normally `%LOCALAPPDATA%\HeartRateMonitor\`). The application does not send data to the author or any third-party server, collect usage telemetry, check for updates, or make other external connections.
+- **Local Storage Only**: Heart rate readings, sleep labels, settings, and diagnostic logs are stored only in the data folder on this PC (normally `%LOCALAPPDATA%\HeartRateMonitor\`). The application does not send this data to the author or any third-party server, and does not collect usage telemetry.
 - **Stored Information**: Readings such as timestamps and heart rate, sleep labels, application settings, the name, Bluetooth address, and device ID of the previously connected sensor, and diagnostic logs about connection, recording, and transmission. The database and settings files are not encrypted, so anyone with access to the PC can read them.
 - **Data Sent Outside the Application**: When OSC output is enabled, heart rate values are sent over UDP to the configured destination (by default `127.0.0.1:9000` on the same PC). If you change the destination to another PC or network address, heart rate values travel over the network unencrypted. The OyasumiVR integration only reads the sleep mode state from OyasumiVR on the same PC (`127.0.0.1`) and does not send heart rate values.
+- **Connections to GitHub**: The application connects to GitHub to check for and download new versions. It does not send heart rates, sleep records, settings, or other data, but GitHub necessarily receives your IP address and the application version. Automatic checks are on by default and can be turned off in **Settings → Updates**. While they are off, the application connects only when you press **Check now** or **Update & restart**.
 - **Your Responsibility**: You are responsible for storing, sharing, and deleting exported CSV files, folder backups, and diagnostic logs. Heart rate and sleep records are personal health-related information; review them before giving them to anyone else.
 
 ## Licence
@@ -654,6 +693,7 @@ Building and verifying never change the product version. The current product ver
 | `RecordingEngine` | Accepting received data and coordinating recording and transmission |
 | `Store` (including its partial files) | Persistence, history and sleep intervals, and CSV export |
 | `OscSender` | Building and sending OSC packets |
+| `UpdateService`, `UpdateRelease`, `UpdateDownload` | Checking for, downloading, and verifying new versions, and replacing the EXE |
 | `AppLog`, `LogRedaction` | Storing, rotating, and deleting diagnostic logs, and masking personal information |
 | `LogMessage`, `LogRecord`, `LogFilter`, `LogRow` | Data and filtering for the diagnostic logs shown on the **Logs** screen |
 | `MainWindow.*` | Display and interaction |

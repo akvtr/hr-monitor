@@ -18,14 +18,14 @@ namespace HeartRateMonitor
                 T("一般", "General"), T("心拍センサー", "Heart-rate sensor"),
                 T("データ保存", "Data storage"), T("OyasumiVR連携", "OyasumiVR integration"),
                 T("送信先とパラメーター", "Destination & parameters"), T("送信値と無受信時の動作", "Values & timeout behavior"),
-                T("送信状況とテスト", "Transmission & test")
+                T("送信状況とテスト", "Transmission & test"), T("アップデート", "Updates")
             };
             var items = new StackPanel();
             settingsLinks = new RadioButton[titles.Length];
             for (int i = 0; i < titles.Length; i++) {
                 int index = i;
-                if (i == 4) {
-                    var group = Eyebrow(T("OSC送信", "OSC transmission")); group.Margin = new Thickness(12, 22, 0, 8); items.Children.Add(group);
+                if (i == 4 || i == UpdateSettingsCategory) {
+                    var group = Eyebrow(i == 4 ? T("OSC送信", "OSC transmission") : T("アプリ", "App")); group.Margin = new Thickness(12, 22, 0, 8); items.Children.Add(group);
                 }
                 var link = new RadioButton {
                     Content = new TextBlock { Text = i == 5 ? T("送信値と\n無受信時の動作", titles[i]) : titles[i], TextWrapping = TextWrapping.Wrap },

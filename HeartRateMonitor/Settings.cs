@@ -26,6 +26,7 @@ namespace HeartRateMonitor
         public string Theme { get; set; } = "System";
         public string Language { get; set; } = "ja";
         public bool CloseToTray { get; set; } = true;
+        public bool AutoUpdateCheck { get; set; } = true;
         public bool OyasumiEnabled { get; set; } = true;
         // Zero automatically finds local listeners owned by OyasumiVR.
         public int OyasumiQueryPort { get; set; } = 0;

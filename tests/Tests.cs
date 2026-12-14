@@ -130,6 +130,11 @@ internal static partial class Tests
             TestStartupRetention(folder);
             TestIdleRetention(folder);
             TestQueueDrain(folder);
+            TestUpdateRelease();
+            TestUpdateDownload();
+            TestUpdateInstallation(folder);
+            TestUpdatePage(folder);
+            TestRestartArguments(folder);
             Console.WriteLine($"All {count} checks passed. Test artifacts: {folder}"); return 0;
         } catch (Exception ex) { Console.Error.WriteLine(ex); Console.Error.WriteLine("Artifacts: " + folder); return 1; }
     }

@@ -75,8 +75,13 @@ namespace HeartRateMonitor
                                 !autoReconnect.IsDescendantOf(settingsSections[1]) || !retentionChoice.IsDescendantOf(settingsSections[2]) ||
                                 !oyasumiEnabled.IsDescendantOf(settingsSections[3]) || !oyasumiPort.IsDescendantOf(settingsSections[3]) ||
                                 !host.IsDescendantOf(settingsSections[4]) || !percentMin.IsDescendantOf(settingsSections[5]) ||
-                                !oscTimeoutMode.IsDescendantOf(settingsSections[5]) || !testButton.IsDescendantOf(settingsSections[6]))
-                                throw new InvalidOperationException("Settings must group general behavior, sensors, storage, OyasumiVR and OSC controls by purpose.");
+                                !oscTimeoutMode.IsDescendantOf(settingsSections[5]) || !testButton.IsDescendantOf(settingsSections[6]) ||
+                                !autoUpdateCheck.IsDescendantOf(settingsSections[UpdateSettingsCategory]))
+                                throw new InvalidOperationException("Settings must group general behavior, sensors, storage, OyasumiVR, OSC and update controls by purpose.");
+                            // Long isolated notes and a long message exercise the tallest update layout without network access.
+                            availableUpdate = new UpdateRelease("99.0.0", "ISOLATED SMOKE TEST\r\n" + string.Join("\r\n", Enumerable.Repeat("- Added a sample release note.", 40)), 1, new string('0', 64));
+                            SetUpdateStatus(Words.Log("更新できませんでした: ダウンロードしたファイルを検証できませんでした。 現在のバージョンを引き続き使えます。手動で更新するにはリリースページを開いてください。",
+                                "Could not update: The downloaded file could not be verified. You can keep using the current version. To update manually, open the release page."), "Danger");
                             string previousHost = host.Text; host.Text = "127.0.0.3";
                             var navigationPosition = settingsLinks[0].TranslatePoint(new Point(), this);
                             for (int category = 0; category < settingsLinks.Length; category++) {
@@ -95,8 +100,9 @@ namespace HeartRateMonitor
                                     throw new InvalidOperationException($"Settings category {category} must fit without scrolling: bottom {sectionBottom}, footer {footerTop}, desired width {section.DesiredSize.Width}, actual {section.ActualWidth}.");
                                 capture($"smoke-{language}-{mode.ToLowerInvariant()}-settings-category-{category}");
                             }
+                            availableUpdate = null; SetUpdateStatus("");
                             host.Text = previousHost;
-                            File.AppendAllText(checksPath, $"PASS {language}/{mode}: all seven settings categories replace content, fit without scrolling, keep navigation fixed and preserve unsaved edits.{Environment.NewLine}");
+                            File.AppendAllText(checksPath, $"PASS {language}/{mode}: all eight settings categories replace content, fit without scrolling, keep navigation fixed and preserve unsaved edits.{Environment.NewLine}");
                             var selected = (TabItem)tabs.Items[3]; selected.ApplyTemplate();
                             var selectedShell = (Border)selected.Template.FindName("Shell", selected);
                             var selectedLine = (Border)selected.Template.FindName("SelectedLine", selected);
