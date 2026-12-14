@@ -1,3 +1,4 @@
+using System;
 using Windows.Devices.Bluetooth;
 
 namespace HeartRateMonitor
@@ -10,6 +11,8 @@ namespace HeartRateMonitor
         public string DeviceId { get; set; }
         public string ServiceId { get; set; }
         public BluetoothAddressType? AddressType { get; set; }
+        // Windows device container shared by a paired sensor's endpoint and its service interfaces.
+        internal Guid? ContainerId { get; set; }
         internal bool Matches(DeviceChoice other)
         {
             return other != null && ((Address != 0 && Address == other.Address) ||
