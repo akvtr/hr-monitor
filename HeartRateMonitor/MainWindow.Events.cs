@@ -21,7 +21,7 @@ namespace HeartRateMonitor
                 // Keep the original settings and recovery backup until an explicit save succeeds.
                 if (!settingsLoadFailed) {
                     try { settings.Save(settingsPath); }
-                    catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Settings, "Could not save the connected sensor.", ex); errorText.Text = ex.Message; }
+                    catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Settings, Words.Log("接続したセンサーを保存できません。", "Could not save the connected sensor."), ex); errorText.Text = ex.Message; }
                 }
             });
             bluetooth.Received += engine.Accept;
@@ -31,10 +31,10 @@ namespace HeartRateMonitor
         {
             engine.Logged += appLog.Add;
             engine.Error += message => Ui(() => errorText.Text = T("記録エラー: ", "Recording error: ") + message);
-            if (engine.StartupDeletedReadings > 0) appLog.Add(LogLevel.Info, LogCategory.Recording, $"Expired readings deleted at startup: {engine.StartupDeletedReadings}");
+            if (engine.StartupDeletedReadings > 0) appLog.Add(LogLevel.Info, LogCategory.Recording, Words.Log($"起動時に期限切れの測定値を削除しました: {engine.StartupDeletedReadings}件", $"Expired readings deleted at startup: {engine.StartupDeletedReadings}"));
             if (engine.StartupRetentionError != null) {
                 string retentionError = T("古い記録の削除に失敗しました: ", "Could not delete expired recordings: ") + engine.StartupRetentionError;
-                appLog.Add(LogLevel.Error, LogCategory.Recording, "Could not delete expired recordings: " + LogText.Message(engine.StartupRetentionFailure), engine.StartupRetentionFailure);
+                appLog.Add(LogLevel.Error, LogCategory.Recording, Words.Log("期限切れの記録を削除できません: ", "Could not delete expired recordings: ") + LogText.Message(engine.StartupRetentionFailure), engine.StartupRetentionFailure);
                 errorText.Text = retentionError;
             }
             engine.RetentionChanged += () => Ui(() => { sleepManagementDirty = true; if (tabs.SelectedIndex == 1) _ = RefreshHistory(false); });

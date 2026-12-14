@@ -29,7 +29,7 @@ namespace HeartRateMonitor
                 foreach (var language in new[] { "ja", "en" }) foreach (var mode in new[] { "Dark", "Light", "System" }) {
                     settings.Language = language; settings.Theme = mode; settings.Save(settingsPath);
                     Words.Language = language; BuildUi(); ApplyTheme();
-                    for (int i = 0; i < 4; i++) {
+                    for (int i = 0; i < 5; i++) {
                         tabs.SelectedIndex = i;
                         if (i == 1) await RefreshHistory(true);
                         if (i == 2) {
@@ -69,8 +69,8 @@ namespace HeartRateMonitor
                             throw new InvalidOperationException("Closing connection details must preserve page size.");
                         File.AppendAllText(checksPath, $"PASS {language}/{mode}/tab-{i}: details popup preserves window and page dimensions, active theme surface.{Environment.NewLine}");
                         if (i == 3) {
-                            if (tabs.Items.Count != 4 || tabs.SelectedIndex != 3)
-                                throw new InvalidOperationException("Settings must follow Live, History and Sleep.");
+                            if (tabs.Items.Count != 5 || tabs.SelectedIndex != 3)
+                                throw new InvalidOperationException("Settings must follow Live, History and Sleep, before Logs.");
                             if (!closeToTray.IsDescendantOf(settingsSections[0]) || !autoConnect.IsDescendantOf(settingsSections[1]) ||
                                 !autoReconnect.IsDescendantOf(settingsSections[1]) || !retentionChoice.IsDescendantOf(settingsSections[2]) ||
                                 !oyasumiEnabled.IsDescendantOf(settingsSections[3]) || !oyasumiPort.IsDescendantOf(settingsSections[3]) ||
@@ -147,6 +147,10 @@ namespace HeartRateMonitor
                                 throw new InvalidOperationException("Saving settings lost the selected tab or category.");
                             File.AppendAllText(checksPath, $"PASS {language}/{mode}: category retained across tabs and save, OSC timeout and custom fallback values persist, invalid interval and fallback values rejected, fields enabled only in fallback mode.{Environment.NewLine}");
                             NavigateSettings(0);
+                        }
+                        if (i == 4) {
+                            await VerifyLogViewer($"smoke-{language}-{mode.ToLowerInvariant()}-logs");
+                            File.AppendAllText(checksPath, $"PASS {language}/{mode}: logs follow the end, stay still while read, combine filters, show details and pause while hidden.{Environment.NewLine}");
                         }
                         if (i == 1) {
                             await RefreshActivity(true); UpdateLayout();

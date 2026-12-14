@@ -12,12 +12,12 @@ namespace HeartRateMonitor
     // interrupt recording, so unwritten entries stay in memory and are retried with the next one.
     internal sealed class AppLog
     {
+        internal const int MaximumRecentRecords = 2000;
         private const int MaximumUnwrittenEntries = 250;
         private const int RetentionDays = 14;
         private const long DefaultMaximumFileBytes = 10L * 1024 * 1024;
         private const long DefaultMaximumTotalBytes = 50L * 1024 * 1024;
         private const string DayFormat = "yyyy-MM-dd";
-        private const string ContinuationIndent = "    ";
         private static readonly Regex FileNamePattern = new Regex(@"^app-([0-9]{4}-[0-9]{2}-[0-9]{2})(?:\.([0-9]{1,6}))?\.log$", RegexOptions.CultureInvariant);
         private static readonly Encoding FileEncoding = new UTF8Encoding(true);
 
@@ -28,12 +28,14 @@ namespace HeartRateMonitor
             internal int Part;
         }
 
-        private readonly object gate = new object();
+        private readonly object gate = new object(), recentGate = new object();
+        private readonly Queue<LogRecord> recent = new Queue<LogRecord>();
         private readonly Queue<string> unwritten = new Queue<string>();
         private readonly Func<DateTimeOffset> clock;
         private readonly long maximumFileBytes, maximumTotalBytes;
         private DateTime? currentDay;
         private int currentPart;
+        private long lastSequence;
         internal string Folder { get; }
         internal string WriteError { get; private set; }
 
@@ -43,12 +45,12 @@ namespace HeartRateMonitor
             this.clock = clock ?? (() => DateTimeOffset.Now);
             this.maximumFileBytes = maximumFileBytes; this.maximumTotalBytes = maximumTotalBytes;
         }
-        internal void Add(LogLevel level, LogCategory category, string message, Exception exception = null) => Add(new LogEntry(level, category, message, exception));
+        internal void Add(LogLevel level, LogCategory category, LogMessage message, Exception exception = null) => Add(new LogEntry(level, category, message, exception));
         internal void Add(LogEntry entry)
         {
             lock (gate) {
                 var now = clock();
-                Remember(Format(now, entry));
+                Remember(now, entry);
                 try {
                     SelectFile(now);
                     byte[] content = EncodeUnwritten();
@@ -65,25 +67,20 @@ namespace HeartRateMonitor
                 catch (Exception ex) { WriteError = LogRedaction.Apply(ex.Message); }
             }
         }
-        private static string Format(DateTimeOffset time, LogEntry entry)
+        // Oldest first. Reading never waits for file access, which happens under the other lock.
+        internal List<LogRecord> RecordsAfter(long sequence)
         {
-            // The invariant culture keeps Gregorian years under Thai, Arabic and Persian regional settings.
-            var text = new StringBuilder(time.ToString("yyyy-MM-dd HH:mm:ss.fff zzz", CultureInfo.InvariantCulture))
-                .Append(" [").Append(entry.Level.ToString().ToUpperInvariant()).Append("] [").Append(entry.Category).Append("] ")
-                .Append(ReplaceControlCharacters(LogRedaction.Apply(entry.Message)));
-            if (entry.Exception != null) {
-                string detail = "HRESULT 0x" + entry.Exception.HResult.ToString("X8", CultureInfo.InvariantCulture) + "\n" + LogText.Details(entry.Exception);
-                foreach (string line in LogRedaction.Apply(detail).Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.RemoveEmptyEntries))
-                    text.Append(Environment.NewLine).Append(ContinuationIndent).Append(line);
-            }
-            return text.ToString();
+            lock (recentGate) return recent.Where(record => record.Sequence > sequence).ToList();
         }
-        // Sensor names come from radio advertisements and may contain line breaks or NUL characters.
-        private static string ReplaceControlCharacters(string text) => new string(text.Select(value => char.IsControl(value) ? ' ' : value).ToArray());
-        private void Remember(string text)
+        private void Remember(DateTimeOffset time, LogEntry entry)
         {
-            unwritten.Enqueue(text);
+            var record = new LogRecord(++lastSequence, time, entry);
+            unwritten.Enqueue(record.FileText);
             while (unwritten.Count > MaximumUnwrittenEntries) unwritten.Dequeue();
+            lock (recentGate) {
+                recent.Enqueue(record);
+                while (recent.Count > MaximumRecentRecords) recent.Dequeue();
+            }
         }
         private byte[] EncodeUnwritten() => FileEncoding.GetBytes(string.Concat(unwritten.Select(text => text + Environment.NewLine)));
         private string FilePath(DateTime day, int part) => Path.Combine(Folder,
@@ -124,7 +121,7 @@ namespace HeartRateMonitor
                 if (file.Day >= oldestKept && available >= 0) continue;
                 try { file.Info.Delete(); }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
-                    Remember(Format(now, new LogEntry(LogLevel.Warning, LogCategory.App, "Could not delete an old log: " + file.Info.Name, ex)));
+                    Remember(now, new LogEntry(LogLevel.Warning, LogCategory.App, Words.Log("古いログを削除できません: ", "Could not delete an old log: ") + file.Info.Name, ex));
                 }
             }
         }

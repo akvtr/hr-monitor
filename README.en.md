@@ -298,7 +298,17 @@ Check the free disk space and access permissions for the data folder.
 
 ### Checking the Diagnostic Logs
 
-Open them with **Settings → Data storage → Open log folder**. Logs survive restarts of the PC and the app, and are deleted after 14 days.
+Open **Logs** on the left to see the diagnostic logs since startup. The list follows new entries automatically, and warnings and errors are highlighted with a background color.
+
+| To do this | Do this |
+| --- | --- |
+| Narrow down the logs | Combine **Search**, **Severity**, and **Category** (the search includes exception details and highlights matches) |
+| See details such as exceptions | Select an entry (`Esc` clears the selection) |
+| Read older entries | Scroll up. The list stays in place when new entries arrive while you are reading or have an entry selected |
+| Return to the newest entries | Press **Latest entries** or scroll to the bottom |
+| Copy logs | **Copy shown** or **Copy this entry** |
+
+For logs from earlier runs, use **Settings → Data storage → Open log folder**. Logs survive restarts of the PC and the app, and are deleted after 14 days.
 
 Logs retain details such as the sensor name and the times you used the app. See [Information in Logs](#information-in-logs) before sharing them.
 
@@ -514,14 +524,15 @@ If settings cannot be loaded, the app shows a warning and starts with OSC disabl
 **Format**
 
 - Each line has the form "time (Gregorian, with UTC offset) [level] [category] message". The level is `DEBUG`, `INFO`, `WARNING`, or `ERROR`. Files are UTF-8 with a BOM.
-- Messages are in English regardless of the display language. Error text returned by Windows or .NET may remain in the Windows language. Exception details follow on indented lines.
+- Messages in the log files are in English regardless of the display language. The **Logs** screen shows and copies them in the display language, and existing entries switch with it. Error text returned by Windows or .NET may remain in the Windows language. Exception details follow on indented lines.
 - While the same storage or OSC error continues, only its first occurrence is logged. The number of failures is logged on recovery.
 
 **Storage and deletion**
 
 - When a file reaches 10 MB, logging continues in a numbered file such as `app-YYYY-MM-DD.1.log`.
 - Files older than 14 days, and the oldest files beyond about 50 MB in total, are deleted automatically. This is independent of the retention period for readings.
-- While files cannot be written, the latest 250 entries stay in memory and are saved once writing works again. They are lost if the app exits first. **Open log folder** retries the save and shows an error in Settings if it fails.
+- While files cannot be written, the latest 250 entries stay in memory and are saved once writing works again. They are lost if the app exits first. **Open log folder** retries the save and shows an error in Settings if it fails. The **Logs** screen also shows an error while files cannot be written.
+- The **Logs** screen shows the latest 2000 entries since startup. Viewing, searching, and filtering never change the log files.
 - The `connection.log` file from earlier versions is no longer used. It is not deleted automatically, so delete it yourself if you do not need it.
 
 ### Information in Logs
@@ -644,4 +655,5 @@ Building and verifying never change the product version. The current product ver
 | `Store` (including its partial files) | Persistence, history and sleep intervals, and CSV export |
 | `OscSender` | Building and sending OSC packets |
 | `AppLog`, `LogRedaction` | Storing, rotating, and deleting diagnostic logs, and masking personal information |
+| `LogMessage`, `LogRecord`, `LogFilter`, `LogRow` | Data and filtering for the diagnostic logs shown on the **Logs** screen |
 | `MainWindow.*` | Display and interaction |

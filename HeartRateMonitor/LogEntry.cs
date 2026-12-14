@@ -9,11 +9,12 @@ namespace HeartRateMonitor
     {
         public LogLevel Level { get; }
         public LogCategory Category { get; }
-        public string Message { get; }
+        public LogMessage Text { get; }
+        public string Message => Text.English;
         public Exception Exception { get; }
-        public LogEntry(LogLevel level, LogCategory category, string message, Exception exception = null)
+        public LogEntry(LogLevel level, LogCategory category, LogMessage message, Exception exception = null)
         {
-            Level = level; Category = category; Message = message ?? ""; Exception = exception;
+            Level = level; Category = category; Text = message ?? ""; Exception = exception;
         }
     }
 }

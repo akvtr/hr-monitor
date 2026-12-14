@@ -46,12 +46,12 @@ namespace HeartRateMonitor
             this.appLog = appLog;
             folder = dataFolder; database = Path.Combine(folder, "heartrate.db"); settingsPath = Path.Combine(folder, "settings.json");
             history = new HistoryRepository(database);
-            appLog.Add(LogLevel.Info, LogCategory.App, "Heart Rate Monitor " + AppVersion.Product + " / startup · " + Environment.OSVersion);
+            appLog.Add(LogLevel.Info, LogCategory.App, "Heart Rate Monitor " + AppVersion.Product + Words.Log(" / 起動 · ", " / startup · ") + Environment.OSVersion.ToString());
             string warning = null; Exception settingsFailure = null;
             try { settings = Settings.Load(settingsPath); }
             catch (Exception ex) { settings = new Settings { OscEnabled = false }; settingsLoadFailed = true; settingsFailure = ex; warning = "Settings could not be loaded. OSC disabled. " + ex.Message; }
             Words.Language = settings.Language;
-            if (warning != null) appLog.Add(LogLevel.Error, LogCategory.Settings, "Settings could not be loaded. OSC disabled. " + LogText.Message(settingsFailure), settingsFailure);
+            if (warning != null) appLog.Add(LogLevel.Error, LogCategory.Settings, Words.Log("設定を読み込めないため、OSC送信を無効にしました。", "Settings could not be loaded. OSC disabled. ") + LogText.Message(settingsFailure), settingsFailure);
             appLog.Add(LogLevel.Debug, LogCategory.Settings, DescribeSettings(settings));
             automatic = new AutoConnector(bluetooth);
             Title = "Heart Rate Monitor " + AppVersion.Product + " · BLE / VRChat";
@@ -68,14 +68,14 @@ namespace HeartRateMonitor
             try { using (var store = new Store(database)) store.CloseStaleSleepIntervals(); }
             catch (Exception ex) {
                 string message = T("睡眠記録の再開準備に失敗しました: ", "Could not prepare sleep recording: ") + ex.Message;
-                appLog.Add(LogLevel.Error, LogCategory.Sleep, "Could not prepare sleep recording: " + LogText.Message(ex), ex); errorText.Text = message;
+                appLog.Add(LogLevel.Error, LogCategory.Sleep, Words.Log("睡眠記録の再開準備に失敗しました: ", "Could not prepare sleep recording: ") + LogText.Message(ex), ex); errorText.Text = message;
             }
             sleepMonitor = new OyasumiSleepMonitor(database, settings);
             sleepMonitor.DataChanged += () => Ui(() => { sleepHistoryDirty = true; sleepManagementDirty = true; });
             sleepMonitor.StatusChanged += status => {
                 var level = status.State == OyasumiSleepState.Error ? LogLevel.Error : status.State == OyasumiSleepState.Unavailable ? LogLevel.Warning : LogLevel.Info;
-                string detail = status.Failure == null ? status.Detail : LogText.Message(status.Failure);
-                appLog.Add(level, LogCategory.Sleep, "OyasumiVR: " + status.State + (detail.Length == 0 ? "" : " / " + detail), status.Failure);
+                LogMessage detail = status.Failure == null ? status.Detail : LogText.Message(status.Failure);
+                appLog.Add(level, LogCategory.Sleep, "OyasumiVR: " + OyasumiSleepState.LogName(status.State) + (detail.English.Length == 0 ? "" : " / " + detail), status.Failure);
                 Ui(UpdateSleepStatus);
             };
             BindConnectionEvents();
@@ -83,6 +83,7 @@ namespace HeartRateMonitor
             // Readings refresh the page themselves; the timer only keeps it moving between them.
             timer.Tick += (s, e) => { if (readingRefresh.ElapsedSeconds >= ReadingRefreshCoverSeconds) Tick(); };
             timer.Start();
+            logTimer.Tick += (s, e) => RefreshLogs();
             Closing += OnClosing;
             SourceInitialized += (s, e) => ApplyTheme();
             SystemEvents.UserPreferenceChanged += SystemThemeChanged;
@@ -105,21 +106,21 @@ namespace HeartRateMonitor
         public void ExitApplication() { exitRequested = true; Close(); }
         private void BeginShutdown()
         {
-            closing = true; closingToken.Cancel(); scanCancellation?.Cancel(); timer.Stop(); historyDebounce.Stop();
+            closing = true; closingToken.Cancel(); scanCancellation?.Cancel(); timer.Stop(); logTimer.Stop(); historyDebounce.Stop();
             _ = sleepMonitor.StopAsync();
             SystemEvents.UserPreferenceChanged -= SystemThemeChanged;
         }
         public void EndSession()
         {
             BeginShutdown();
-            appLog.Add(LogLevel.Info, LogCategory.App, "Session shutdown started.");
+            appLog.Add(LogLevel.Info, LogCategory.App, Words.Log("Windowsの終了に伴う終了処理を開始しました。", "Session shutdown started."));
             bluetooth.Received -= engine.Accept;
             // Discovery continuations may need the UI dispatcher. Do not synchronously
             // wait for them during Windows session shutdown; only wait for independent disk work.
             _ = automatic.StopAsync(); _ = bluetooth.StopAsync();
             try { Task.Run(() => Task.WhenAll(engine.StopAsync(), sleepMonitor.StopAsync(), historyExport, sleepLabelWrite)).GetAwaiter().GetResult(); }
-            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.App, "Session shutdown: " + LogText.Message(ex), ex); }
-            appLog.Add(LogLevel.Info, LogCategory.App, "Session shutdown completed.");
+            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.App, Words.Log("Windowsの終了に伴う終了処理に失敗しました: ", "Session shutdown: ") + LogText.Message(ex), ex); }
+            appLog.Add(LogLevel.Info, LogCategory.App, Words.Log("Windowsの終了に伴う終了処理が完了しました。", "Session shutdown completed."));
             tray?.Dispose(); canClose = true;
         }
         private void ApplyTheme() { ApplyThemeTransition(false); }
@@ -131,7 +132,7 @@ namespace HeartRateMonitor
             if (stopping || closing) return;
             if (value.Problem == ConnectionProblem.None && (value.Phase == ConnectionPhase.Searching || value.Phase == ConnectionPhase.Detected || value.Phase == ConnectionPhase.Connecting || value.Phase == ConnectionPhase.Retrying))
                 value = new ConnectionUpdate { Phase = value.Phase, Problem = state.Problem, Detail = state.Detail };
-            if (value.Phase != state.Phase || value.Problem != state.Problem) appLog.Add(LogLevel.Debug, LogCategory.Connection, "State: " + value.Phase + " / " + value.Problem);
+            if (value.Phase != state.Phase || value.Problem != state.Problem) appLog.Add(LogLevel.Debug, LogCategory.Connection, Words.Log("状態: " + ConnectionUpdate.LogName(value.Phase).Japanese, "State: " + value.Phase) + " / " + ConnectionUpdate.LogName(value.Problem));
             state = value; RenderConnection();
         }
         private void RenderConnection()
@@ -173,7 +174,7 @@ namespace HeartRateMonitor
                 SetState(new ConnectionUpdate { Phase = found.Count == 0 ? ConnectionPhase.Error : ConnectionPhase.Detected, Problem = found.Count == 0 ? ConnectionProblem.NotFound : ConnectionProblem.None });
                 if (found.Count == 0) advice.Text = T("電源と他のアプリの接続を確認し、再検索してください。", "Check sensor power and other app connections, then scan again.");
             } catch (OperationCanceledException) { }
-            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Connection, "Manual scan failed.", ex); SetState(new ConnectionUpdate { Phase = ConnectionPhase.Error, Problem = ConnectionUpdate.Classify(ex), Detail = ex.Message }); }
+            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Connection, Words.Log("手動検索に失敗しました。", "Manual scan failed."), ex); SetState(new ConnectionUpdate { Phase = ConnectionPhase.Error, Problem = ConnectionUpdate.Classify(ex), Detail = ex.Message }); }
             finally { scanning = false; Tick(); }
         }
         private void ConnectClicked(object sender, RoutedEventArgs e)
@@ -186,13 +187,13 @@ namespace HeartRateMonitor
         {
             if (stopping || closing) return;
             stopping = true; Tick();
-            appLog.Add(LogLevel.Info, LogCategory.Connection, "Connection stop requested.");
+            appLog.Add(LogLevel.Info, LogCategory.Connection, Words.Log("接続の停止を要求しました。", "Connection stop requested."));
             try {
                 scanCancellation?.Cancel();
                 await Task.WhenAll(automatic.StopAsync(), bluetooth.StopAsync(), manualSearch);
                 latest = null;
             }
-            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Connection, "Could not stop the connection cleanly.", ex); errorText.Text = ex.Message; }
+            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Connection, Words.Log("接続を正常に停止できませんでした。", "Could not stop the connection cleanly."), ex); errorText.Text = ex.Message; }
             finally { stopping = false; state = new ConnectionUpdate(); RenderConnection(); Tick(); }
         }
         private void Received(Reading row, string saved, string osc)
@@ -260,14 +261,14 @@ namespace HeartRateMonitor
             if (!exitRequested && !smokeTest && settings.CloseToTray && tray != null) { Hide(); tray.ExplainHidden(); return; }
             if (closing) return;
             BeginShutdown(); IsEnabled = false;
-            appLog.Add(LogLevel.Info, LogCategory.App, "Shutdown started.");
+            appLog.Add(LogLevel.Info, LogCategory.App, Words.Log("終了処理を開始しました。", "Shutdown started."));
             try { await Task.WhenAll(automatic.StopAsync(), bluetooth.StopAsync(), manualSearch); }
-            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Connection, "Connection shutdown: " + LogText.Message(ex), ex); }
+            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Connection, Words.Log("接続の終了処理に失敗しました: ", "Connection shutdown: ") + LogText.Message(ex), ex); }
             try { await Task.WhenAll(historyExport, sleepLabelWrite); }
-            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.App, "Data operation shutdown: " + LogText.Message(ex), ex); }
+            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.App, Words.Log("データ処理の終了に失敗しました: ", "Data operation shutdown: ") + LogText.Message(ex), ex); }
             // Drain accepted readings even when a connection or discovery task failed to stop.
             try { await Task.WhenAll(engine.StopAsync(), sleepMonitor.StopAsync()); }
-            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Recording, "Recording shutdown: " + LogText.Message(ex), ex); }
+            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Recording, Words.Log("記録の終了処理に失敗しました: ", "Recording shutdown: ") + LogText.Message(ex), ex); }
             tray?.Dispose(); canClose = true;
             // Stop tasks can complete synchronously inside the original Closing event.
             // Let its cancellation finish before requesting the final close.

@@ -47,7 +47,10 @@ namespace HeartRateMonitor
                 { "Success", new[] { "#176D49", "#8BCC9B" } },
                 { "Warning", new[] { "#825000", "#F0C36C" } },
                 { "Danger", new[] { "#B04439", "#FF9588" } },
-                { "DangerSoft", new[] { "#FCE9E7", "#452522" } }
+                { "DangerSoft", new[] { "#FCE9E7", "#452522" } },
+                { "WarningSoft", new[] { "#FFF4DC", "#3A3020" } },
+                { "SearchMatch", new[] { "#FFD966", "#E5B93C" } },
+                { "SearchMatchInk", new[] { "#142C31", "#161616" } }
             };
             if (highContrast) {
                 var system = new Dictionary<string, Brush> {
@@ -57,7 +60,9 @@ namespace HeartRateMonitor
                     { "Hover", SystemColors.ControlBrush }, { "Focus", SystemColors.HighlightBrush }, { "Accent", SystemColors.HighlightBrush },
                     { "AccentSoft", SystemColors.ControlBrush }, { "AccentInk", SystemColors.HighlightTextBrush },
                     { "Success", SystemColors.WindowTextBrush }, { "Warning", SystemColors.WindowTextBrush },
-                    { "Danger", SystemColors.WindowTextBrush }, { "DangerSoft", SystemColors.ControlBrush }
+                    { "Danger", SystemColors.WindowTextBrush }, { "DangerSoft", SystemColors.ControlBrush },
+                    { "WarningSoft", SystemColors.ControlBrush },
+                    { "SearchMatch", SystemColors.HighlightBrush }, { "SearchMatchInk", SystemColors.HighlightTextBrush }
                 };
                 foreach (var pair in system) window.Resources[pair.Key] = pair.Value;
             } else foreach (var pair in colors) {

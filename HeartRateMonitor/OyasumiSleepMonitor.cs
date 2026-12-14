@@ -8,6 +8,17 @@ namespace HeartRateMonitor
     internal static class OyasumiSleepState
     {
         internal const string Disabled = "Disabled", Waiting = "Waiting", Unavailable = "Unavailable", Sleeping = "Sleeping", Awake = "Awake", Error = "Error";
+        internal static LogMessage LogName(string state)
+        {
+            switch (state) {
+                case Disabled: return Words.Log("連携無効", state);
+                case Waiting: return Words.Log("検出待ち", state);
+                case Unavailable: return Words.Log("状態を取得できません", state);
+                case Sleeping: return Words.Log("睡眠モード有効", state);
+                case Awake: return Words.Log("睡眠モード無効", state);
+                default: return Words.Log("エラー", state);
+            }
+        }
     }
     internal sealed class OyasumiSleepStatus
     {
