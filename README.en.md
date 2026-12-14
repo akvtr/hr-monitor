@@ -76,7 +76,7 @@ If it does not connect, see [Troubleshooting](#troubleshooting).
 
 **Stop** on the connection bar halts discovery, connection, and automatic reconnection. **Connect** resumes them.
 
-Open **Details** to choose a sensor yourself, scan again, reconnect, or copy the log.
+Open **Details** to choose a sensor yourself, scan again, or reconnect.
 
 ### Closing and Exiting
 
@@ -521,7 +521,6 @@ If settings cannot be loaded, the app shows a warning and starts with OSC disabl
 
 - When a file reaches 10 MB, logging continues in a numbered file such as `app-YYYY-MM-DD.1.log`.
 - Files older than 14 days, and the oldest files beyond about 50 MB in total, are deleted automatically. This is independent of the retention period for readings.
-- **Copy log** in **Details** copies the latest 250 entries since the app was launched.
 - While files cannot be written, the latest 250 entries stay in memory and are saved once writing works again. They are lost if the app exits first.
 - The `connection.log` file from earlier versions is no longer used. It is not deleted automatically, so delete it yourself if you do not need it.
 
@@ -551,7 +550,7 @@ If settings cannot be loaded, the app shows a warning and starts with OSC disabl
 - **Local Storage Only**: Heart rate readings, sleep labels, settings, and diagnostic logs are stored only in the data folder on this PC (normally `%LOCALAPPDATA%\HeartRateMonitor\`). The application does not send data to the author or any third-party server, collect usage telemetry, check for updates, or make other external connections.
 - **Stored Information**: Readings such as timestamps and heart rate, sleep labels, application settings, the name, Bluetooth address, and device ID of the previously connected sensor, and diagnostic logs about connection, recording, and transmission. The database and settings files are not encrypted, so anyone with access to the PC can read them.
 - **Data Sent Outside the Application**: When OSC output is enabled, heart rate values are sent over UDP to the configured destination (by default `127.0.0.1:9000` on the same PC). If you change the destination to another PC or network address, heart rate values travel over the network unencrypted. The OyasumiVR integration only reads the sleep mode state from OyasumiVR on the same PC (`127.0.0.1`) and does not send heart rate values.
-- **Your Responsibility**: You are responsible for storing, sharing, and deleting exported CSV files, folder backups, and copied diagnostic logs. Heart rate and sleep records are personal health-related information; review them before giving them to anyone else.
+- **Your Responsibility**: You are responsible for storing, sharing, and deleting exported CSV files, folder backups, and diagnostic logs. Heart rate and sleep records are personal health-related information; review them before giving them to anyone else.
 
 ## Licence
 

@@ -51,7 +51,7 @@ internal static partial class Tests
 
         using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None)) {
             AddInfo(log, "while locked");
-            Check(log.WriteError != null && log.Snapshot().Contains("while locked"), "a failed log write keeps its entry in memory and reports the error");
+            Check(log.WriteError != null, "a failed log write reports the error");
         }
         AddInfo(log, "recovered");
         lines = File.ReadAllLines(path);
@@ -61,13 +61,12 @@ internal static partial class Tests
         File.WriteAllText(blocked, "");
         var bounded = new AppLog(blocked, clock);
         for (int i = 0; i < 251; i++) AddInfo(bounded, "entry-" + i.ToString("D3"));
-        string snapshot = bounded.Snapshot();
-        Check(!snapshot.Contains("entry-000") && snapshot.Contains("entry-001") && snapshot.Contains("entry-250"), "the in-memory log keeps exactly the newest 250 entries while storage is unavailable");
-        Check(snapshot.Contains("Could not save log file:"), "the copied log reports the storage error in English");
+        Check(bounded.WriteError != null, "unavailable log storage is reported");
         File.Delete(blocked);
         AddInfo(bounded, "storage restored");
-        Check(bounded.WriteError == null && File.ReadAllLines(Path.Combine(bounded.Folder, "app-2026-12-14.log")).Length == 250 && !bounded.Snapshot().Contains("Could not save log file:"),
-            "logging resumes with the retained entries and clears the error after storage returns");
+        lines = File.ReadAllLines(Path.Combine(bounded.Folder, "app-2026-12-14.log"));
+        Check(bounded.WriteError == null && lines.Length == 250 && lines[0].EndsWith("entry-002") && lines[248].EndsWith("entry-250") && lines[249].EndsWith("storage restored"),
+            "logging resumes with exactly the newest 250 entries and clears the error after storage returns");
     }
 
     private static void TestAppLogFiles(string folder)
@@ -106,7 +105,8 @@ internal static partial class Tests
         using (new FileStream(expired, FileMode.Open, FileAccess.Read, FileShare.Read)) {
             log = new AppLog(directory, () => time, fileLimit, totalLimit);
             AddInfo(log, "cleanup blocked");
-            Check(log.WriteError == null && log.Snapshot().Contains("cleanup blocked") && log.Snapshot().Contains("app-2026-01-01.log"), "an old log that cannot be deleted is reported without stopping new entries");
+            string written = ReadLogs(directory);
+            Check(log.WriteError == null && written.Contains("cleanup blocked") && written.Contains("app-2026-01-01.log"), "an old log that cannot be deleted is reported without stopping new entries");
         }
     }
 
@@ -146,9 +146,9 @@ internal static partial class Tests
         var log = new AppLog(directory);
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         log.Add(LogLevel.Error, LogCategory.App, "message A1B2C3D4E5F6", new IOException(Path.Combine(home, "secret.db") + " A1B2C3D4E5F6"));
-        foreach (string output in new[] { ReadLogs(directory), log.Snapshot() })
-            Check(!output.Contains("A1B2C3D4E5F6") && output.IndexOf(home, StringComparison.OrdinalIgnoreCase) < 0 && output.Contains(@"%USERPROFILE%\secret.db"),
-                "messages and exception details are redacted in both the file and the copied log");
+        string output = ReadLogs(directory);
+        Check(!output.Contains("A1B2C3D4E5F6") && output.IndexOf(home, StringComparison.OrdinalIgnoreCase) < 0 && output.Contains(@"%USERPROFILE%\secret.db"),
+            "messages and exception details are redacted in the log");
 
         const string savedAddress = "264567890123456";
         string settingsPath = Path.Combine(directory, "settings.json");
@@ -158,7 +158,8 @@ internal static partial class Tests
             try { Settings.Load(settingsPath); } catch (Exception ex) { failure = ex; }
             Check(failure != null && failure.ToString().Contains(savedAddress), "a damaged settings file reports the quoted content to the caller");
             log.Add(LogLevel.Error, LogCategory.Settings, LogText.Message(failure), failure);
-            Check(!ReadLogs(directory).Contains(savedAddress) && !log.Snapshot().Contains(savedAddress) && log.Snapshot().Contains("The settings file could not be parsed."),
+            output = ReadLogs(directory);
+            Check(!output.Contains(savedAddress) && output.Contains("The settings file could not be parsed."),
                 "a damaged settings file never exposes the saved Bluetooth address in the log");
         }
     }

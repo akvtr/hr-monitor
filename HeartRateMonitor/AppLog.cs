@@ -12,7 +12,7 @@ namespace HeartRateMonitor
     // interrupt recording, so unwritten entries stay in memory and are retried with the next one.
     internal sealed class AppLog
     {
-        private const int MaximumRecentEntries = 250;
+        private const int MaximumUnwrittenEntries = 250;
         private const int RetentionDays = 14;
         private const long DefaultMaximumFileBytes = 10L * 1024 * 1024;
         private const long DefaultMaximumTotalBytes = 50L * 1024 * 1024;
@@ -29,7 +29,6 @@ namespace HeartRateMonitor
         }
 
         private readonly object gate = new object();
-        private readonly Queue<string> recent = new Queue<string>();
         private readonly Queue<string> unwritten = new Queue<string>();
         private readonly Func<DateTimeOffset> clock;
         private readonly long maximumFileBytes, maximumTotalBytes;
@@ -66,11 +65,6 @@ namespace HeartRateMonitor
                 catch (Exception ex) { WriteError = LogRedaction.Apply(ex.Message); }
             }
         }
-        internal string Snapshot()
-        {
-            lock (gate) return string.Join(Environment.NewLine, recent) + (WriteError == null ? "" :
-                Environment.NewLine + "Could not save log file: " + WriteError);
-        }
         private static string Format(DateTimeOffset time, LogEntry entry)
         {
             // The invariant culture keeps Gregorian years under Thai, Arabic and Persian regional settings.
@@ -88,10 +82,8 @@ namespace HeartRateMonitor
         private static string ReplaceControlCharacters(string text) => new string(text.Select(value => char.IsControl(value) ? ' ' : value).ToArray());
         private void Remember(string text)
         {
-            foreach (var entries in new[] { recent, unwritten }) {
-                entries.Enqueue(text);
-                while (entries.Count > MaximumRecentEntries) entries.Dequeue();
-            }
+            unwritten.Enqueue(text);
+            while (unwritten.Count > MaximumUnwrittenEntries) unwritten.Dequeue();
         }
         private byte[] EncodeUnwritten() => FileEncoding.GetBytes(string.Concat(unwritten.Select(text => text + Environment.NewLine)));
         private string FilePath(DateTime day, int part) => Path.Combine(Folder,
