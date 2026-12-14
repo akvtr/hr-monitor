@@ -34,10 +34,11 @@ internal static partial class Tests
                         // Drain disk work without pumping the queued UI notification.
                         window.EndSession();
                         Check(!string.IsNullOrEmpty(failure), "shutdown observes the actual SQLite write failure; log locked=" + lockLog);
-                        Check(log.Snapshot().Contains(failure), "recording failure reaches diagnostics before the UI callback runs; log locked=" + lockLog);
                         if (lockLog) Check(log.WriteError != null, "unavailable diagnostic storage remains observable without interrupting writer shutdown");
-                        else Check(File.ReadAllText(logPath).Contains(failure), "recording failure is persisted even when shutdown discards the queued UI callback");
                     }
+                    // The next entry writes what was retained while the file was locked.
+                    if (lockLog) AddInfo(log, "storage restored");
+                    Check(File.ReadAllText(logPath).Contains(failure), "recording failure is persisted even when shutdown discards the queued UI callback; log locked=" + lockLog);
                 } finally { window.EndSession(); window.Close(); }
             }
         }, "Recording error diagnostics verification failed");

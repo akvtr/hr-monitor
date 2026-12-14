@@ -118,12 +118,11 @@ namespace HeartRateMonitor
             autoButton = Button(T("接続", "Connect"), (s, e) => StartAutomatic(), false, "AutoConnect", width: 108);
             stopButton = Button(T("停止", "Stop"), StopClicked, false, "StopConnection", width: 108);
             var choose = Button(T("詳細", "Details"), (s, e) => connectionPopup.IsOpen = true, id: "ChooseSensor", width: 108);
-            choose.ToolTip = T("機器選択・再接続・ログを開く", "Show sensor selection, reconnect and connection log");
+            choose.ToolTip = T("機器選択・再接続を開く", "Show sensor selection and reconnect");
             retryButton = Button(T("再接続", "Reconnect"), RetryClicked, id: "Reconnect", width: 108);
-            var log = Button(T("ログコピー", "Copy log"), (s, e) => { try { Clipboard.SetText(appLog.Snapshot()); errorText.Text = T("接続ログをコピーしました。", "Connection log copied."); } catch (Exception ex) { appLog.Add(LogLevel.Warning, LogCategory.App, "Could not copy the log.", ex); errorText.Text = ex.Message; } }, id: "CopyConnectionLog", width: 108);
             scanButton = Button(T("再検索", "Scan"), ScanClicked, width: 96);
             connectButton = Button(T("選択した機器に接続", "Connect selected"), ConnectClicked, width: 188);
-            foreach (var action in new[] { autoButton, stopButton, choose, retryButton, log, scanButton, connectButton }) { action.Height = 36; action.Style = (Style)FindResource("ConnectionAction"); }
+            foreach (var action in new[] { autoButton, stopButton, choose, retryButton, scanButton, connectButton }) { action.Height = 36; action.Style = (Style)FindResource("ConnectionAction"); }
             AddActionIcon(autoButton, "M4,1 L12,7 4,13 Z");
             AddActionIcon(stopButton, "M2,2 L12,2 12,12 2,12 Z");
             AddActionIcon(choose, "M1,3 L13,3 M1,7 L13,7 M1,11 L13,11");
@@ -156,11 +155,7 @@ namespace HeartRateMonitor
             devices.Margin = new Thickness(0, 5, 0, 12);
             var manualControls = Horizontal(scanButton, connectButton);
             manualControls.Margin = new Thickness(0, 0, 0, 12);
-            var secondaryActions = new Grid();
-            Grid.SetIsSharedSizeScope(secondaryActions, true);
-            for (int i = 0; i < 2; i++) secondaryActions.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, SharedSizeGroup = "ConnectionAction" + i });
-            secondaryActions.Children.Add(retryButton); Grid.SetColumn(log, 1); secondaryActions.Children.Add(log);
-            var detailCard = Card(Stack(detailHeader, Field(T("心拍センサー", "Heart-rate sensor"), devices), manualControls, secondaryActions), new Thickness(20));
+            var detailCard = Card(Stack(detailHeader, Field(T("心拍センサー", "Heart-rate sensor"), devices), manualControls, Horizontal(retryButton)), new Thickness(20));
             detailCard.Width = 480;
             KeyboardNavigation.SetTabNavigation(detailCard, KeyboardNavigationMode.Cycle);
             connectionPopup = new Popup { Child = detailCard, PlacementTarget = choose, Placement = PlacementMode.Bottom,

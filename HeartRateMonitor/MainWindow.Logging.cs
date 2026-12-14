@@ -24,8 +24,16 @@ namespace HeartRateMonitor
             AutomationProperties.SetHelpText(open, help.Text);
             return Stack(Label(T("診断ログ", "Diagnostic logs"), 12, "Text"), help, open);
         }
+        private void ReportLogStorage()
+        {
+            // Adding an entry retries the retained ones, so the reported state is current.
+            appLog.Add(LogLevel.Info, LogCategory.App, "Log folder requested.");
+            string error = appLog.WriteError;
+            settingsStatus.Text = error == null ? "" : T("ログを保存できていません: ", "Logs are not being saved: ") + error;
+        }
         private void OpenLogFolderClicked(object sender, RoutedEventArgs e)
         {
+            ReportLogStorage();
             try {
                 Directory.CreateDirectory(appLog.Folder);
                 using (Process.Start(new ProcessStartInfo(appLog.Folder) { UseShellExecute = true })) { }
