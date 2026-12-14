@@ -144,6 +144,18 @@ internal static partial class Tests
         foreach (string output in new[] { ReadLogs(directory), log.Snapshot() })
             Check(!output.Contains("A1B2C3D4E5F6") && output.IndexOf(home, StringComparison.OrdinalIgnoreCase) < 0 && output.Contains(@"%USERPROFILE%\secret.db"),
                 "messages and exception details are redacted in both the file and the copied log");
+
+        const string savedAddress = "264567890123456";
+        string settingsPath = Path.Combine(directory, "settings.json");
+        foreach (string json in new[] { "{\"LastAddress\":" + savedAddress + ",\"LastName\":\"Sensor\"", "{\"LastAddress\":\"" + savedAddress + "x\"}" }) {
+            File.WriteAllText(settingsPath, json);
+            Exception failure = null;
+            try { Settings.Load(settingsPath); } catch (Exception ex) { failure = ex; }
+            Check(failure != null && failure.ToString().Contains(savedAddress), "a damaged settings file reports the quoted content to the caller");
+            log.Add(LogLevel.Error, LogCategory.Settings, LogText.Message(failure), failure);
+            Check(!ReadLogs(directory).Contains(savedAddress) && !log.Snapshot().Contains(savedAddress) && log.Snapshot().Contains("The settings file could not be parsed."),
+                "a damaged settings file never exposes the saved Bluetooth address in the log");
+        }
     }
 
     private static void TestRecordingLogEntries(string folder)

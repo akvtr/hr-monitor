@@ -81,7 +81,13 @@ namespace HeartRateMonitor
             try { json = ReadJson(path); }
             catch (FileNotFoundException) { return new Settings(); }
             catch (DirectoryNotFoundException) { return new Settings(); }
-            var value = new JavaScriptSerializer().Deserialize<Settings>(json);
+            Settings value;
+            try { value = new JavaScriptSerializer().Deserialize<Settings>(json); }
+            catch (Exception ex) {
+                // Parser messages quote the file, including the saved Bluetooth address in decimal.
+                for (var error = ex; error != null; error = error.InnerException) error.WithLogText("The settings file could not be parsed.");
+                throw;
+            }
             if (value == null) throw Words.Error(message => new FormatException(message), "設定ファイルが空です。", "The settings file is empty.");
             value.Validate(); return value;
         }
