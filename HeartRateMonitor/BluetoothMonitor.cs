@@ -106,6 +106,8 @@ namespace HeartRateMonitor
                             GattAccess.EnsureCommunication(characteristics.Status, characteristicDetail, characteristicLogDetail);
                             if (characteristics.Characteristics.Count == 0) throw new InvalidOperationException(characteristicDetail).WithLogText(characteristicLogDetail);
                             characteristic = characteristics.Characteristics[0];
+                            // Some sensors do not advertise the service, so it is only confirmed here.
+                            choice.HasHeartRateService = true;
                             Interlocked.Exchange(ref awaitingFirstNotification, 1);
                             handler = (s, e) => HandleNotification(e, choice, sessionId, token);
                             characteristic.ValueChanged += handler;

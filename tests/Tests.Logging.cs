@@ -222,9 +222,11 @@ internal static partial class Tests
         var denied = new UnauthorizedAccessException("ISOLATED DENIAL");
         monitor.Logged += entries.Enqueue;
         // Abort before any WinRT call, keeping this test hardware-free.
-        monitor.Status += message => { if (entries.IsEmpty) throw denied; };
-        monitor.Start(new DeviceChoice { Address = 1, Name = "ISOLATED LOG TEST" }, () => false);
+        var statuses = new ConcurrentQueue<string>();
+        monitor.Status += message => { statuses.Enqueue(message); if (entries.IsEmpty) throw denied; };
+        monitor.Start(new DeviceChoice { Address = 1, Name = "Jane's laptop" }, () => false);
         monitor.StopAsync().GetAwaiter().GetResult();
+        Check(statuses.First().StartsWith("Connecting") && statuses.All(message => !message.Contains("Jane")), "connecting to a device not confirmed as a heart-rate sensor does not log its name");
         Check(entries.Count == 1 && entries.Single().Level == LogLevel.Error && entries.Single().Exception == denied, "a denied connection is logged exactly once as an error with its exception");
     }
 
@@ -249,7 +251,7 @@ internal static partial class Tests
             Check(text.Contains("Port must be between 1 and 65535.") && text.Contains("Access to the heart-rate service was not allowed: DeniedByUser") && text.Contains("   at HeartRateMonitor."),
                 "nested exceptions keep their English text and stack frames in the log");
             Check(Thread.CurrentThread.CurrentUICulture.Name == "ja-JP", "writing a log entry restores the thread UI culture");
-            Check(new DeviceChoice { Name = DeviceChoice.UnnamedSensor }.LogName == "(unnamed heart-rate sensor)" && new DeviceChoice { Name = "心拍計" }.LogName == "心拍計",
+            Check(new DeviceChoice { Name = DeviceChoice.UnnamedSensor }.LogName == "(unnamed heart-rate sensor)" && new DeviceChoice { Name = "心拍計", HasHeartRateService = true }.LogName == "心拍計",
                 "only the app's own placeholder names are translated in logs");
         } finally { Words.Language = language; Thread.CurrentThread.CurrentUICulture = uiCulture; }
     }
