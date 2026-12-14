@@ -126,21 +126,21 @@ namespace HeartRateMonitor
         {
             try {
                 var next = settings.Copy(); int value;
-                next.Host = host.Text.Trim(); if (!int.TryParse(port.Text, out value)) throw new ArgumentException(T("ポートは整数で入力してください。", "Port must be an integer.")); next.Port = value;
+                next.Host = host.Text.Trim(); if (!int.TryParse(port.Text, out value)) throw Words.Error(message => new ArgumentException(message), "ポートは整数で入力してください。", "Port must be an integer."); next.Port = value;
                 next.IntParameter = intName.Text.Trim(); next.FloatParameter = floatName.Text.Trim();
-                if (!int.TryParse(percentMin.Text, out value)) throw new ArgumentException(T("最小心拍数は整数で入力してください。", "Minimum heart rate must be an integer.")); next.PercentMin = value;
-                if (!int.TryParse(percentMax.Text, out value)) throw new ArgumentException(T("最大心拍数は整数で入力してください。", "Maximum heart rate must be an integer.")); next.PercentMax = value;
+                if (!int.TryParse(percentMin.Text, out value)) throw Words.Error(message => new ArgumentException(message), "最小心拍数は整数で入力してください。", "Minimum heart rate must be an integer."); next.PercentMin = value;
+                if (!int.TryParse(percentMax.Text, out value)) throw Words.Error(message => new ArgumentException(message), "最大心拍数は整数で入力してください。", "Maximum heart rate must be an integer."); next.PercentMax = value;
                 next.OscEnabled = oscEnabled.IsChecked == true; next.AutoConnect = autoConnect.IsChecked == true; next.AutoReconnect = autoReconnect.IsChecked == true; next.CloseToTray = closeToTray.IsChecked == true;
                 next.OscZeroOnTimeout = oscTimeoutMode.SelectedIndex == 1;
-                if (!int.TryParse(oscTimeoutSeconds.Text, out value)) throw new ArgumentException(T("無受信時間は整数で入力してください。", "Receive timeout must be an integer.")); next.OscTimeoutSeconds = value;
-                if (!int.TryParse(oscTimeoutInt.Text, out value)) throw new ArgumentException(T("Int代替値は整数で入力してください。", "Int fallback must be an integer.")); next.OscTimeoutInt = value;
+                if (!int.TryParse(oscTimeoutSeconds.Text, out value)) throw Words.Error(message => new ArgumentException(message), "無受信時間は整数で入力してください。", "Receive timeout must be an integer."); next.OscTimeoutSeconds = value;
+                if (!int.TryParse(oscTimeoutInt.Text, out value)) throw Words.Error(message => new ArgumentException(message), "Int代替値は整数で入力してください。", "Int fallback must be an integer."); next.OscTimeoutInt = value;
                 float fallback;
-                if (!float.TryParse(oscTimeoutFloat.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out fallback)) throw new ArgumentException(T("Float代替値は数値で入力してください。", "Float fallback must be a number.")); next.OscTimeoutFloat = fallback;
+                if (!float.TryParse(oscTimeoutFloat.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out fallback)) throw Words.Error(message => new ArgumentException(message), "Float代替値は数値で入力してください。", "Float fallback must be a number."); next.OscTimeoutFloat = fallback;
                 next.Theme = new[] { "System", "Dark", "Light" }[themeChoice.SelectedIndex]; next.Language = languageChoice.SelectedIndex == 1 ? "en" : "ja";
-                if (retentionChoice.SelectedIndex < 0) throw new ArgumentException(T("保存期間を選択してください。", "Choose a retention period."));
+                if (retentionChoice.SelectedIndex < 0) throw Words.Error(message => new ArgumentException(message), "保存期間を選択してください。", "Choose a retention period.");
                 next.RetentionDays = Settings.RetentionDayOptions[retentionChoice.SelectedIndex];
                 next.OyasumiEnabled = oyasumiEnabled.IsChecked == true;
-                if (!int.TryParse(oyasumiPort.Text, out value)) throw new ArgumentException(T("OSCQueryポートは整数で入力してください。", "OSCQuery port must be an integer."));
+                if (!int.TryParse(oyasumiPort.Text, out value)) throw Words.Error(message => new ArgumentException(message), "OSCQueryポートは整数で入力してください。", "OSCQuery port must be an integer.");
                 next.OyasumiQueryPort = value;
                 next.SleepDayBoundaryHour = sleepBoundaryChoice.SelectedIndex;
                 next.Validate(); next.Save(settingsPath, keepBackup: !settingsLoadFailed);

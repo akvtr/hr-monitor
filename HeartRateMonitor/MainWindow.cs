@@ -51,7 +51,7 @@ namespace HeartRateMonitor
             try { settings = Settings.Load(settingsPath); }
             catch (Exception ex) { settings = new Settings { OscEnabled = false }; settingsLoadFailed = true; settingsFailure = ex; warning = "Settings could not be loaded. OSC disabled. " + ex.Message; }
             Words.Language = settings.Language;
-            if (warning != null) appLog.Add(LogLevel.Error, LogCategory.Settings, warning, settingsFailure);
+            if (warning != null) appLog.Add(LogLevel.Error, LogCategory.Settings, "Settings could not be loaded. OSC disabled. " + LogText.Message(settingsFailure), settingsFailure);
             appLog.Add(LogLevel.Debug, LogCategory.Settings, DescribeSettings(settings));
             automatic = new AutoConnector(bluetooth);
             Title = "Heart Rate Monitor " + AppVersion.Product + " · BLE / VRChat";
@@ -68,13 +68,14 @@ namespace HeartRateMonitor
             try { using (var store = new Store(database)) store.CloseStaleSleepIntervals(); }
             catch (Exception ex) {
                 string message = T("睡眠記録の再開準備に失敗しました: ", "Could not prepare sleep recording: ") + ex.Message;
-                appLog.Add(LogLevel.Error, LogCategory.Sleep, message, ex); errorText.Text = message;
+                appLog.Add(LogLevel.Error, LogCategory.Sleep, "Could not prepare sleep recording: " + LogText.Message(ex), ex); errorText.Text = message;
             }
             sleepMonitor = new OyasumiSleepMonitor(database, settings);
             sleepMonitor.DataChanged += () => Ui(() => { sleepHistoryDirty = true; sleepManagementDirty = true; });
             sleepMonitor.StatusChanged += status => {
                 var level = status.State == OyasumiSleepState.Error ? LogLevel.Error : status.State == OyasumiSleepState.Unavailable ? LogLevel.Warning : LogLevel.Info;
-                appLog.Add(level, LogCategory.Sleep, "OyasumiVR: " + status.State + (status.Detail.Length == 0 ? "" : " / " + status.Detail), status.Failure);
+                string detail = status.Failure == null ? status.Detail : LogText.Message(status.Failure);
+                appLog.Add(level, LogCategory.Sleep, "OyasumiVR: " + status.State + (detail.Length == 0 ? "" : " / " + detail), status.Failure);
                 Ui(UpdateSleepStatus);
             };
             BindConnectionEvents();
@@ -117,7 +118,7 @@ namespace HeartRateMonitor
             // wait for them during Windows session shutdown; only wait for independent disk work.
             _ = automatic.StopAsync(); _ = bluetooth.StopAsync();
             try { Task.Run(() => Task.WhenAll(engine.StopAsync(), sleepMonitor.StopAsync(), historyExport, sleepLabelWrite)).GetAwaiter().GetResult(); }
-            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.App, "Session shutdown: " + ex.Message, ex); }
+            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.App, "Session shutdown: " + LogText.Message(ex), ex); }
             appLog.Add(LogLevel.Info, LogCategory.App, "Session shutdown completed.");
             tray?.Dispose(); canClose = true;
         }
@@ -261,12 +262,12 @@ namespace HeartRateMonitor
             BeginShutdown(); IsEnabled = false;
             appLog.Add(LogLevel.Info, LogCategory.App, "Shutdown started.");
             try { await Task.WhenAll(automatic.StopAsync(), bluetooth.StopAsync(), manualSearch); }
-            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Connection, "Connection shutdown: " + ex.Message, ex); }
+            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Connection, "Connection shutdown: " + LogText.Message(ex), ex); }
             try { await Task.WhenAll(historyExport, sleepLabelWrite); }
-            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.App, "Data operation shutdown: " + ex.Message, ex); }
+            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.App, "Data operation shutdown: " + LogText.Message(ex), ex); }
             // Drain accepted readings even when a connection or discovery task failed to stop.
             try { await Task.WhenAll(engine.StopAsync(), sleepMonitor.StopAsync()); }
-            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Recording, "Recording shutdown: " + ex.Message, ex); }
+            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Recording, "Recording shutdown: " + LogText.Message(ex), ex); }
             tray?.Dispose(); canClose = true;
             // Stop tasks can complete synchronously inside the original Closing event.
             // Let its cancellation finish before requesting the final close.

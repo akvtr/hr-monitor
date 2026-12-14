@@ -51,7 +51,7 @@ namespace HeartRateMonitor
                 } catch (Exception failure) {
                     try { RollbackActiveTransaction(); }
                     catch (Exception rollbackError) {
-                        throw new AggregateException(Words.T("データベース処理とロールバックに失敗しました。", "The database operation and its rollback both failed."), failure, rollbackError);
+                        throw Words.Error(message => new AggregateException(message, failure, rollbackError), "データベース処理とロールバックに失敗しました。", "The database operation and its rollback both failed.");
                     }
                     throw;
                 }

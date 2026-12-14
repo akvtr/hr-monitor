@@ -60,18 +60,14 @@ internal static partial class Tests
         string blocked = Path.Combine(folder, "blocked-log");
         File.WriteAllText(blocked, "");
         var bounded = new AppLog(blocked, clock);
-        string language = Words.Language;
-        try {
-            for (int i = 0; i < 251; i++) AddInfo(bounded, "entry-" + i.ToString("D3"));
-            Words.Language = "en";
-            string snapshot = bounded.Snapshot();
-            Check(!snapshot.Contains("entry-000") && snapshot.Contains("entry-001") && snapshot.Contains("entry-250"), "the in-memory log keeps exactly the newest 250 entries while storage is unavailable");
-            Check(snapshot.Contains("Could not save log file:"), "English log snapshot localises the storage error label");
-            File.Delete(blocked);
-            AddInfo(bounded, "storage restored");
-            Check(bounded.WriteError == null && File.ReadAllLines(Path.Combine(bounded.Folder, "app-2026-12-14.log")).Length == 250 && !bounded.Snapshot().Contains("Could not save log file:"),
-                "logging resumes with the retained entries and clears the error after storage returns");
-        } finally { Words.Language = language; }
+        for (int i = 0; i < 251; i++) AddInfo(bounded, "entry-" + i.ToString("D3"));
+        string snapshot = bounded.Snapshot();
+        Check(!snapshot.Contains("entry-000") && snapshot.Contains("entry-001") && snapshot.Contains("entry-250"), "the in-memory log keeps exactly the newest 250 entries while storage is unavailable");
+        Check(snapshot.Contains("Could not save log file:"), "the copied log reports the storage error in English");
+        File.Delete(blocked);
+        AddInfo(bounded, "storage restored");
+        Check(bounded.WriteError == null && File.ReadAllLines(Path.Combine(bounded.Folder, "app-2026-12-14.log")).Length == 250 && !bounded.Snapshot().Contains("Could not save log file:"),
+            "logging resumes with the retained entries and clears the error after storage returns");
     }
 
     private static void TestAppLogFiles(string folder)
@@ -202,7 +198,7 @@ internal static partial class Tests
         string results = BluetoothMonitor.DescribeResults(new List<DeviceChoice> {
             new DeviceChoice { Address = 1, Name = "HW706", HasHeartRateService = true }, new DeviceChoice { Address = 2, Name = "Jane's laptop" }
         });
-        Check(results.Contains("2台") && results.Contains("HW706") && !results.Contains("Jane"), "discovery results name heart-rate sensors and only count other nearby devices");
+        Check(results.Contains("2 devices, 1 heart-rate sensors") && results.Contains("HW706") && !results.Contains("Jane"), "discovery results name heart-rate sensors and only count other nearby devices");
 
         var monitor = new BluetoothMonitor();
         entries = new ConcurrentQueue<LogEntry>();
@@ -213,6 +209,32 @@ internal static partial class Tests
         monitor.Start(new DeviceChoice { Address = 1, Name = "ISOLATED LOG TEST" }, () => false);
         monitor.StopAsync().GetAwaiter().GetResult();
         Check(entries.Count == 1 && entries.Single().Level == LogLevel.Error && entries.Single().Exception == denied, "a denied connection is logged exactly once as an error with its exception");
+    }
+
+    private static void TestLogLanguage(string folder)
+    {
+        string language = Words.Language;
+        var uiCulture = Thread.CurrentThread.CurrentUICulture;
+        Func<string, bool> english = text => text.All(value => value < 0x3000);
+        try {
+            Words.Language = "ja";
+            Thread.CurrentThread.CurrentUICulture = CultureInfo.GetCultureInfo("ja-JP");
+            string directory = Path.Combine(folder, "log-language");
+            var log = new AppLog(directory);
+            Exception invalid = null, denied = null;
+            try { new Settings { Port = 0 }.Validate(); } catch (Exception ex) { invalid = ex; }
+            try { GattAccess.EnsureAsync(() => Task.FromResult(Windows.Devices.Enumeration.DeviceAccessStatus.DeniedByUser), () => null, null, CancellationToken.None).GetAwaiter().GetResult(); } catch (Exception ex) { denied = ex; }
+            Check(!english(invalid.Message) && !english(denied.Message), "Japanese UI messages stay Japanese");
+            Check(ConnectionUpdate.Classify(denied) == ConnectionProblem.Permission, "attaching log text keeps the connection problem category");
+            log.Add(LogLevel.Error, LogCategory.App, LogText.Message(invalid), new AggregateException("OUTER", Thrown(new InvalidOperationException("WRAPPER", invalid)), denied));
+            string text = ReadLogs(directory);
+            Check(english(text), "logs are English under a Japanese display language and Windows language");
+            Check(text.Contains("Port must be between 1 and 65535.") && text.Contains("Access to the heart-rate service was not allowed: DeniedByUser") && text.Contains("   at HeartRateMonitor."),
+                "nested exceptions keep their English text and stack frames in the log");
+            Check(Thread.CurrentThread.CurrentUICulture.Name == "ja-JP", "writing a log entry restores the thread UI culture");
+            Check(new DeviceChoice { Name = DeviceChoice.UnnamedSensor }.LogName == "(unnamed heart-rate sensor)" && new DeviceChoice { Name = "心拍計" }.LogName == "心拍計",
+                "only the app's own placeholder names are translated in logs");
+        } finally { Words.Language = language; Thread.CurrentThread.CurrentUICulture = uiCulture; }
     }
 
     private static void TestLogFolderControl(string folder)

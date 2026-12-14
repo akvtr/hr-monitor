@@ -84,6 +84,7 @@ internal static partial class Tests
             TestAppLogFiles(folder);
             TestAppLogCultureInvariance(folder);
             TestLogRedaction(folder);
+            TestLogLanguage(folder);
             TestRecordingLogEntries(folder);
             TestConnectionLogEntries();
             TestLogFolderControl(folder);

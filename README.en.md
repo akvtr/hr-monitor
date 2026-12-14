@@ -245,7 +245,7 @@ Set retention under **Settings → Data storage**:
 
 ### Diagnostic Logging and Backup Procedures
 
-- **Log Contents**: The app always logs startup and exit; sensor discovery, connection, disconnection, and reconnection; the start of recording and storage errors; the start of OSC transmission, fallback values, and OSC errors; OyasumiVR integration; and history, CSV export, and settings errors. Each line has the form “time (Gregorian, with UTC offset) [level] [category] message”, where the level is `DEBUG`, `INFO`, `WARNING`, or `ERROR`. Exception details follow on indented lines. While the same storage or OSC error persists, only its first occurrence is logged, and recovery records the number of failures.
+- **Log Contents**: The app always logs startup and exit; sensor discovery, connection, disconnection, and reconnection; the start of recording and storage errors; the start of OSC transmission, fallback values, and OSC errors; OyasumiVR integration; and history, CSV export, and settings errors. Each line has the form “time (Gregorian, with UTC offset) [level] [category] message”, where the level is `DEBUG`, `INFO`, `WARNING`, or `ERROR`. Messages are in English regardless of the display language, although error text returned by Windows or .NET may remain in the Windows language. Exception details follow on indented lines. While the same storage or OSC error persists, only its first occurrence is logged, and recovery records the number of failures.
 - **Log Retention**: Logs are appended across launches. Files older than 14 days, and the oldest files beyond about 50 MB in total, are deleted automatically. This is independent of the retention period for readings.
 - **Retrieving Logs**: **Open log folder** under **Settings → Data storage** opens the saved files. **Copy log** in Details copies the latest 250 entries since this launch. While files cannot be written, the latest 250 entries stay in memory and are written once storage recovers (they are lost if the app exits first).
 - **Personal Information in Logs**: Received heart rates are never logged. Bluetooth addresses are masked except for their last four digits, and Windows user folder names are masked entirely. Heart-rate sensor names, the OSC destination and parameter names, the times the app was used, and the times OyasumiVR sleep mode changed remain, so review logs before sharing them.
@@ -314,7 +314,7 @@ With some Bluetooth adapters, heart-rate notifications have been observed to sto
 
 **Symptoms**
 
-- The diagnostic log records `20秒間通知がありません` (no notifications for 20 seconds), followed by repeated `心拍サービスを取得でタイムアウトしました` (timed out while getting the heart-rate service) or `Unreachable` entries.
+- The diagnostic log records `No notifications for 20 seconds`, followed by repeated `Getting the heart-rate service: timed out` or `Unreachable` entries.
 - The sensor's advertisements (scan results) remain visible, but establishing a connection fails. Moving the sensor closer or removing its Windows pairing does not help.
 - Another device, such as a phone, can connect to the same sensor (the sensor itself is working).
 

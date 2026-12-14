@@ -69,7 +69,7 @@ namespace HeartRateMonitor
         internal string Snapshot()
         {
             lock (gate) return string.Join(Environment.NewLine, recent) + (WriteError == null ? "" :
-                Environment.NewLine + Words.T("ログファイル保存失敗: ", "Could not save log file: ") + WriteError);
+                Environment.NewLine + "Could not save log file: " + WriteError);
         }
         private static string Format(DateTimeOffset time, LogEntry entry)
         {
@@ -78,7 +78,7 @@ namespace HeartRateMonitor
                 .Append(" [").Append(entry.Level.ToString().ToUpperInvariant()).Append("] [").Append(entry.Category).Append("] ")
                 .Append(ReplaceControlCharacters(LogRedaction.Apply(entry.Message)));
             if (entry.Exception != null) {
-                string detail = "HRESULT 0x" + entry.Exception.HResult.ToString("X8", CultureInfo.InvariantCulture) + "\n" + entry.Exception;
+                string detail = "HRESULT 0x" + entry.Exception.HResult.ToString("X8", CultureInfo.InvariantCulture) + "\n" + LogText.Details(entry.Exception);
                 foreach (string line in LogRedaction.Apply(detail).Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.RemoveEmptyEntries))
                     text.Append(Environment.NewLine).Append(ContinuationIndent).Append(line);
             }
@@ -132,7 +132,7 @@ namespace HeartRateMonitor
                 if (file.Day >= oldestKept && available >= 0) continue;
                 try { file.Info.Delete(); }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
-                    Remember(Format(now, new LogEntry(LogLevel.Warning, LogCategory.App, Words.T("古いログを削除できません: ", "Could not delete an old log: ") + file.Info.Name, ex)));
+                    Remember(Format(now, new LogEntry(LogLevel.Warning, LogCategory.App, "Could not delete an old log: " + file.Info.Name, ex)));
                 }
             }
         }

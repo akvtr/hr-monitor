@@ -56,7 +56,7 @@ internal static partial class Tests
                 var test = engine.TestAsync(70);
                 window.EndSession();
                 Throws<InvalidOperationException>(() => test.GetAwaiter().GetResult(), "disabled OSC test retains its send failure during shutdown");
-                Check(!string.IsNullOrEmpty(failure) && ReadLogs(directory).Contains(failure),
+                Check(!string.IsNullOrEmpty(failure) && ReadLogs(directory).Contains("Enable OSC in Settings and save first."),
                     "OSC failure is persisted even when shutdown discards its UI notification");
                 using (var store = new Store(Path.Combine(directory, "heartrate.db")))
                     Check(store.Query(0, long.MaxValue).Count == 0, "OSC error diagnostics never create a stored reading");

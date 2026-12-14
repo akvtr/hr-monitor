@@ -135,7 +135,7 @@ BluetoothMonitor.Received -> RecordingEngine.Accept -> bounded queue -> worker: 
 
 ### UI conventions
 
-- Text is inline at the call site as `Words.T("日本語", "English")`; there are no resource files. Changing language rebuilds the UI with `BuildUi()`, so view state that must survive cannot live only in controls. Some connection status strings written to the log are Japanese only.
+- Text is inline at the call site as `Words.T("日本語", "English")`; there are no resource files. Changing language rebuilds the UI with `BuildUi()`, so view state that must survive cannot live only in controls. Log text is always English: pass plain English to the log, use `LogText.Message(ex)` instead of `ex.Message`, and create exceptions with localized messages through `Words.Error` or `WithLogText`.
 - Reference colors with `SetResourceReference` and keys from `Theme.xaml`. `HeartChart` and `SleepRhythmChart` draw in `OnRender`, so they must be invalidated on theme change; add any new custom-drawn chart to `MainWindow.ApplyThemeTransition`.
 
 ### Shutdown

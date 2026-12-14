@@ -31,10 +31,10 @@ namespace HeartRateMonitor
         {
             engine.Logged += appLog.Add;
             engine.Error += message => Ui(() => errorText.Text = T("記録エラー: ", "Recording error: ") + message);
-            if (engine.StartupDeletedReadings > 0) appLog.Add(LogLevel.Info, LogCategory.Recording, T($"起動時に保存期間を過ぎた記録を削除しました: {engine.StartupDeletedReadings}件", $"Expired readings deleted at startup: {engine.StartupDeletedReadings}"));
+            if (engine.StartupDeletedReadings > 0) appLog.Add(LogLevel.Info, LogCategory.Recording, $"Expired readings deleted at startup: {engine.StartupDeletedReadings}");
             if (engine.StartupRetentionError != null) {
                 string retentionError = T("古い記録の削除に失敗しました: ", "Could not delete expired recordings: ") + engine.StartupRetentionError;
-                appLog.Add(LogLevel.Error, LogCategory.Recording, retentionError, engine.StartupRetentionFailure);
+                appLog.Add(LogLevel.Error, LogCategory.Recording, "Could not delete expired recordings: " + LogText.Message(engine.StartupRetentionFailure), engine.StartupRetentionFailure);
                 errorText.Text = retentionError;
             }
             engine.RetentionChanged += () => Ui(() => { sleepManagementDirty = true; if (tabs.SelectedIndex == 1) _ = RefreshHistory(false); });
