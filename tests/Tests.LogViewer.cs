@@ -108,6 +108,11 @@ internal static partial class Tests
                 Check(((ListBox)field("logList")).SelectedItem == rows().Single() && rows()[0].LevelName == "Error" && ((TextBox)field("logSearch")).Text == "viewer detail",
                     "changing the language keeps the log filters and selection");
 
+                for (int i = 0; i <= AppLog.MaximumRecentRecords; i++) log.Add(LogLevel.Error, LogCategory.App, "viewer detail");
+                call("RefreshLogs");
+                Check(rows().Count == AppLog.MaximumRecentRecords && ((ListBox)field("logList")).SelectedItem == null && !((Button)field("logCopySelected")).IsEnabled,
+                    "the log page keeps its entry limit and clears a selected entry that expired");
+
                 var error = (TextBlock)field("logWriteError");
                 Check(error.Visibility == Visibility.Collapsed, "working log storage shows no error");
                 using (new FileStream(Directory.GetFiles(log.Folder, "app-*.log").Single(), FileMode.Open, FileAccess.Read, FileShare.None)) {

@@ -13,6 +13,7 @@ namespace HeartRateMonitor
             const int fillerCount = 60;
             Action<bool, string> require = (condition, message) => { if (!condition) throw new InvalidOperationException("Log viewer: " + message); };
             Func<Task> settle = async () => { await Task.Delay(400); UpdateLayout(); };
+            Func<LogRow> topRow = () => logRows[(int)logScroll.VerticalOffset];
             Func<bool> atEnd = () => logScroll != null && logScroll.VerticalOffset >= logScroll.ScrollableHeight - 0.5;
 
             var levels = new[] { LogLevel.Info, LogLevel.Debug, LogLevel.Info, LogLevel.Warning, LogLevel.Error };
@@ -25,19 +26,23 @@ namespace HeartRateMonitor
             require(logLatest.Visibility == Visibility.Hidden, "the latest-entries action must be hidden at the end.");
             sleepSmokeCapture(name);
 
-            logScroll.ScrollToVerticalOffset(5); await settle();
+            logScroll.ScrollToVerticalOffset(logRows.Count / 2); await settle();
             require(!logFollowing && logLatest.Visibility == Visibility.Visible, "scrolling back must stop following.");
-            double position = logScroll.VerticalOffset; int count = logRows.Count;
+            var top = topRow();
             appLog.Add(LogLevel.Info, LogCategory.App, "ISOLATED WHILE SCROLLED BACK"); await settle();
-            require(logRows.Count == count + 1 && logScroll.VerticalOffset == position, "new entries must not move the list while older ones are read.");
+            require(logRows.Last().Message == "ISOLATED WHILE SCROLLED BACK" && ReferenceEquals(topRow(), top), "new entries must not move the list while older ones are read.");
+            const int excess = 10;
+            for (int i = AppLog.MaximumRecentRecords - logRows.Count + excess; i > 0; i--) appLog.Add(LogLevel.Info, LogCategory.App, "ISOLATED OVERFLOW");
+            await settle();
+            require(logRows.Count == AppLog.MaximumRecentRecords && ReferenceEquals(topRow(), top) && !logFollowing, "the entry limit must hold while older entries are read, without moving them.");
             logScroll.ScrollToEnd(); await settle();
             require(logFollowing, "scrolling to the end must resume following.");
 
             var row = logRows.Last(item => item.Level == LogLevel.Error);
             logList.SelectedItem = row; await settle();
-            position = logScroll.VerticalOffset;
+            top = topRow();
             appLog.Add(LogLevel.Info, LogCategory.App, "ISOLATED WHILE SELECTED"); await settle();
-            require(ReferenceEquals(logList.SelectedItem, row) && logScroll.VerticalOffset == position, "new entries must not move a selected entry.");
+            require(ReferenceEquals(logList.SelectedItem, row) && ReferenceEquals(topRow(), top), "new entries must not move a selected entry.");
             require(SearchHighlight.GetText(logDetail).Contains("ISOLATED DETAIL") && logCopySelected.IsEnabled, "selecting an entry must show its exception.");
 
             logSearch.Text = "brown FOX"; logLevelChoice.SelectedIndex = Array.IndexOf(logLevelOptions, LogLevel.Warning); await settle();

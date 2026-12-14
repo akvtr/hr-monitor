@@ -177,11 +177,17 @@ namespace HeartRateMonitor
             var records = appLog.RecordsAfter(logLastSequence);
             if (records.Count > 0) {
                 logLastSequence = records[records.Count - 1].Sequence;
+                double offset = logScroll?.VerticalOffset ?? 0;
+                int removed = 0;
                 UpdateLogList(() => {
                     foreach (var record in records.Where(logFilter.Matches)) logRows.Add(new LogRow(record, logFilter.Query));
-                    // Removing rows would shift the entries being read, so wait until the list follows the end again.
-                    while (logFollowing && logRows.Count > AppLog.MaximumRecentRecords) logRows.RemoveAt(0);
+                    for (; logRows.Count > AppLog.MaximumRecentRecords; removed++) logRows.RemoveAt(0);
                 });
+                if (removed > 0 && !logFollowing) {
+                    // The list scrolls by rows, so this keeps the entries being read in place.
+                    if (logScroll != null) UpdateLogList(() => logScroll.ScrollToVerticalOffset(Math.Max(0, offset - removed)));
+                    if (logSelectedSequence != null && logList.SelectedItem == null) SelectLog(null);
+                }
             }
             UpdateLogStatus();
         }
