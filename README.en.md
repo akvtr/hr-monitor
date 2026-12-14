@@ -1,8 +1,20 @@
 # Heart Rate Monitor 0.23.2
 
-A Windows desktop application that receives heart-rate notifications from standard BLE Heart Rate Service sensors, stores timestamped readings in a local SQLite database, and visualizes real-time and historical trends using interactive charts. It supports VRChat OSC output, CSV export, automated sleep mode logging and analysis via OyasumiVR integration, Japanese and English user interfaces, Light/Dark/System themes, and task tray residency. No external account or cloud service is required.
+A Windows app that receives your heart rate from a Bluetooth sensor, records it, charts it, and sends it to VRChat over OSC. No account or cloud service is needed, and all recordings stay on your PC.
 
 [日本語](README.md)
+
+## Features
+
+- **Recording and charts**: See your current heart rate and how it has changed over time.
+- **VRChat output**: Send your heart rate to avatar parameters over OSC.
+- **Sleep recording and analysis**: Work with OyasumiVR's sleep mode to summarise sleep duration and average sleeping heart rate.
+- **CSV export**: Export recordings for a chosen period or interval.
+- **Tray residency and automatic connection**: Stay in the system tray and connect or reconnect to your sensor automatically.
+- **Display options**: Use Japanese or English, with a light, dark, or Windows-matched theme.
+
+> [!IMPORTANT]
+> This app is not a medical device. Do not use its values for medical decisions (see the [Disclaimer](#disclaimer)).
 
 ## Ask an AI Instead
 
@@ -10,352 +22,523 @@ Before reading the whole thing, please submit a prompt to an AI agent such as Cl
 
 ```
 Please read the following README and summarise its contents.
-https://raw.githubusercontent.com/akvtr/hr-monitor/refs/heads/main/README.md
+https://raw.githubusercontent.com/akvtr/hr-monitor/refs/heads/main/README.en.md
 ```
 
----
+## Contents
 
-## Table of Contents
+**Using the app**
 
-- [Requirements and Quick Start](#requirements-and-quick-start)
-  - [System Requirements](#system-requirements)
-  - [First Run and Basic Steps](#first-run-and-basic-steps)
-  - [Connection and Reconnection Rules](#connection-and-reconnection-rules)
-- [Charts, History, and CSV Export](#charts-history-and-csv-export)
-  - [Live View](#live-view)
-  - [Browsing History](#browsing-history)
-  - [Date/Time Navigation and Monthly Calendar](#datetime-navigation-and-monthly-calendar)
-  - [Analysis Interval Selection](#analysis-interval-selection)
-  - [CSV Export Specifications](#csv-export-specifications)
-- [Settings and OSC Transmission](#settings-and-osc-transmission)
-  - [Settings Organization](#settings-organization)
-  - [VRChat OSC Output Configuration](#vrchat-osc-output-configuration)
-  - [One-Shot Transmission Test](#one-shot-transmission-test)
-  - [Disconnection and Silence Timeout (Fallbacks)](#disconnection-and-silence-timeout-fallbacks)
-- [Data Storage and Retention](#data-storage-and-retention)
-  - [File Layout](#file-layout)
-  - [Startup Safeguards and Settings Recovery](#startup-safeguards-and-settings-recovery)
-  - [Data Retention Policy (Automatic Cleanup) and Warnings](#data-retention-policy-automatic-cleanup-and-warnings)
-  - [Diagnostic Logging and Backup Procedures](#diagnostic-logging-and-backup-procedures)
-- [OyasumiVR Sleep Mode Integration and Analysis](#oyasumivr-sleep-mode-integration-and-analysis)
-  - [Integration Overview and Setup](#integration-overview-and-setup)
-  - [Sleep Mode Detection and Disconnection Handling](#sleep-mode-detection-and-disconnection-handling)
-  - [Sleep Dashboard and Analysis Statistics](#sleep-dashboard-and-analysis-statistics)
-  - [Sleep Rhythm and Records List (Deleting Labels)](#sleep-rhythm-and-records-list-deleting-labels)
-- [Troubleshooting and Limitations](#troubleshooting-and-limitations)
-- [Disclaimer and Data Handling](#disclaimer-and-data-handling)
-  - [Disclaimer](#disclaimer)
-  - [Data Handling](#data-handling)
-  - [License](#license)
-- [Development, Build, and Verification](#development-build-and-verification)
-  - [Tech Stack and Build Prerequisites](#tech-stack-and-build-prerequisites)
-  - [Build Commands and Artifacts](#build-commands-and-artifacts)
-  - [Automated Tests and UI Smoke Testing](#automated-tests-and-ui-smoke-testing)
-  - [Architecture and Reference Implementation](#architecture-and-reference-implementation)
+- [Getting Started](#getting-started)
+- [Using the Screens](#using-the-screens)
+- [Sending Your Heart Rate to VRChat](#sending-your-heart-rate-to-vrchat)
+- [Recording Sleep with OyasumiVR](#recording-sleep-with-oyasumivr)
+- [Settings Overview](#settings-overview)
+- [Storing and Deleting Data](#storing-and-deleting-data)
+- [Troubleshooting](#troubleshooting)
+
+**In depth**
+
+- [Detailed Specifications](#detailed-specifications) (connection, charts, CSV, OSC, sleep, settings recovery, and logs)
+- [Disclaimer](#disclaimer)
+- [Data Handling](#data-handling)
+- [Licence](#licence)
+- [For Developers](#for-developers)
 
 ---
 
-## Requirements and Quick Start
+## Getting Started
 
-### System Requirements
+### Requirements
 
-- **Operating System**: 64-bit Windows 10 or Windows 11
-- **Runtime**: .NET Framework 4.8
-- **Bluetooth**: Bluetooth adapter with Bluetooth LE (Low Energy) support
-- **Heart-Rate Sensor**: Sensors supporting standard Bluetooth LE Heart Rate Service (UUID `0x180D`) and Heart Rate Measurement notifications (UUID `0x2A37`), such as the COOSPO HW706. Device compatibility should be verified with the actual physical hardware.
+| Item | Requirement |
+| --- | --- |
+| OS | 64-bit Windows 10 or Windows 11 |
+| Runtime | .NET Framework 4.8 |
+| Bluetooth | An adapter that supports Bluetooth LE (Low Energy) |
+| Heart-rate sensor | A device that supports the standard BLE Heart Rate Service |
 
-### First Run and Basic Steps
+The app is intended for sensors such as the COOSPO HW706. It is not limited to any manufacturer or model, but compatibility needs to be checked with the actual device.
 
-Extract the ZIP package and run `HeartRateMonitor.exe`. When built from source code, the executable is at `artifacts/HeartRateMonitor.exe`. The EXE runs on its own from any folder.
+### From Launch to Recording
 
-1. **Prepare Sensor**: Turn on Windows Bluetooth, wear the sensor, and switch it on.
-2. **Automatic Connection**: Discovery starts automatically on launch. The previously verified successful device is tried first (attempting direct connection even if absent from discovery advertisements), followed by devices advertising or registered in Windows with the standard heart-rate service. No manufacturer or model is favored; a name alone does not qualify an unverified device.
-3. **View Readings & Record**: View incoming readings and the chart on **Live**. Samples are automatically saved to SQLite. Use **History** to explore past recordings and export displayed ranges to CSV.
-4. **Pause and Resume**: **Stop** cancels discovery, connection, and automatic reconnection until **Connect** resumes them. **Details** contains manual selection, Scan, Reconnect, and Copy log.
-5. **Tray Residency and Clean Exit**: Closing hides to the tray by default, keeping recording and OSC active. Double-click the tray icon, choose **Open window**, or run the EXE again to restore it. Choose **Exit** from the tray to drain the recording queue and quit.
+1. Download the ZIP package from [Releases](https://github.com/akvtr/hr-monitor/releases) and extract it to any folder.
+2. Turn on Bluetooth in Windows, put on the sensor, and switch it on.
+3. Run `HeartRateMonitor.exe`. It searches for the sensor and connects automatically.
+4. When your heart rate appears on **Live**, you are ready. Received values are recorded automatically.
 
-> **Language Switch**: The initial UI is Japanese. Choose **設定 → 一般 → 表示言語 → English → 保存して適用** (Save & apply) to switch.
+If it does not connect, see [Troubleshooting](#troubleshooting).
 
-### Connection and Reconnection Rules
+> [!TIP]
+> The app starts in Japanese. To switch to English, choose **設定 → 一般 → 表示言語 → English**, then press **保存して適用** (Save & apply).
 
-- **Direct Fallback for Verified Devices**: If automatic discovery fails, the app attempts a direct connection using saved verified device information. After disconnection, it keeps targeting the same sensor.
-- **Safe Stop on User Pause or Permission Denial**: Discovery permission denial or cancellation through **Stop** halts without attempting direct connection fallback; an unverified saved address never qualifies.
-- **Silence and Disconnection Thresholds**: The Live number clears to “—” after 5 seconds without a fresh sample. Twenty seconds without notifications ends the connection; automatic reconnection retries when enabled. Discovery listens for advertisements for about 8 seconds, with 5 seconds between retry cycles. Permission denial stops automatic retries.
+### Stopping and Resuming the Connection
 
----
+**Stop** on the connection bar halts discovery, connection, and automatic reconnection. **Connect** resumes them.
 
-## Charts, History, and CSV Export
+Open **Details** to choose a sensor yourself, scan again, reconnect, or copy the log.
 
-### Live View
+### Closing and Exiting
 
-- **Graph-Centric Presentation**: Charts have no received-reading tables. Hover to inspect nearby samples or aggregated buckets.
-- **Time Span Selection**: Presets (10, 30, 60 minutes) and a slider select 1 minute to 1 hour (slider minimum is 1 minute).
-- **Real-Time Updates**: Keeps the newest time at the right edge. Use `Ctrl`+wheel to zoom.
-- **Summary Statistics**: Summaries and the dashed mean line use valid samples in the displayed period, excluding 0 bpm and explicit lack of contact.
-- **In-Memory Retention**: Live uses readings retained in memory during the current session (up to 1 hour); it does not reload past database records.
+The close button does not exit the app. It keeps recording and sending OSC from the system tray (you can change this in Settings).
 
-### Browsing History
-
-- **Time Span Range**: Presets and a slider select 1 minute to all retained data (**All**). History starts at 10 minutes.
-- **Two-Line Time Axis**: The History time axis shows the time and date (`yyyy/MM/dd`) on two lines.
-- **Aggregated Whiskers**: When readings are aggregated for a wider view, the chart shows a mean trace with thin minimum-to-maximum whiskers behind it. Hover to inspect nearby samples or buckets.
-- **Mouse Wheel Panning**: Scroll up on the main History chart to move earlier, or down to move later, by 10% of the visible time span per wheel notch (the overview chart has been removed, and page scrolling does not occur). Use `Ctrl`+wheel to zoom around the cursor.
-- **Window Navigation**: Previous/Next move by one window width; **Latest recordings** refreshes and moves to the newest data.
-
-### Date/Time Navigation and Monthly Calendar
-
-- **Layout**: At the top of History, the monthly calendar and date/time form share the available width. The jump button spans both input fields below them.
-- **Monthly Calendar**: Offers previous month, next month, and **This month** navigation. Recorded days have a highlight and a **•**; hover for valid sample counts. Select any day, including empty days, to view that local calendar day, from midnight to the following midnight. Days with daylight-saving transitions need not last 24 hours. Tab into the calendar and use arrows and Enter. Counts cover only the displayed month's valid heart-rate samples.
-- **Find by Date / Time**: Accepts a date (`yyyy/MM/dd` or `yyyy-MM-dd`) and start time (`HH:mm` or `HH:mm:ss`). Choose **Go to date / time** or press Enter to display a range starting there with the current time span, including dates more than a year ago. Times use the PC's local time zone. Nonexistent daylight-saving times show an error; repeated times select the earlier occurrence.
-
-### Analysis Interval Selection
-
-- Drag horizontally in a main chart to analyze duration, mean, minimum, maximum, and count.
-- Statistics use original valid samples (excluding 0 bpm and lack of contact) in the half-open range `[from, to)` (including the start and excluding the end).
-- Click, `Esc`, right-click, or changing the visible range clears the selection.
-
-### CSV Export Specifications
-
-History provides two CSV export actions, both using the same original readings and column schema in timestamp order:
-
-1. **Export range to CSV**: Exports the finalized displayed range.
-2. **Export interval to CSV**: Exports the analysis interval selected by dragging on the chart (enabled only while an interval is selected; captured when the save dialog opens).
-
-- **Format and Specifications**:
-  - **Encoding**: UTF-8 with BOM.
-  - **Included Data**: Both actions export original measurements in the half-open range `[from, to)`, including 0 bpm and no-contact samples.
-  - **Columns**:
-    ```csv
-    utc_time,local_time,bpm,contact,rr_ms,energy_kj,device,session
-    ```
-  - `utc_time`: ISO 8601 UTC timestamp (e.g. `2026-10-31T05:30:00.0000000+00:00`).
-  - `local_time`: Current local time zone formatted as invariant Gregorian `yyyy-MM-dd HH:mm:ss.fff`, independently of OS calendar and display settings.
-  - `bpm`: Heart rate (integer).
-  - `contact`: `1`, `0`, or empty when unknown.
-  - `rr_ms`: RR intervals in milliseconds.
-  - `energy_kj`: Energy in kJ.
-  - `device`: Device identifier string.
-  - `session`: Session identifier.
-- **Protection**: Exporting over database files (`heartrate.db`, `-wal`, `-shm`, `-journal`, etc.) is rejected. Atomic file writing prevents partial overwriting of the destination file (cleanup of temporary files can itself fail, so it is not guaranteed that no temporary file remains anywhere). There is no CSV import.
+- **Restore the window**: Double-click the tray icon, or right-click it and choose **Open window**. Running the EXE again also restores it.
+- **Exit completely**: Right-click the tray icon and choose **Exit**.
 
 ---
 
-## Settings and OSC Transmission
+## Using the Screens
 
-### Settings Organization
+### Live
 
-Choose a category on the left of Settings to replace the form on the right. Each category fits without scrolling. Switching categories or visiting Live and History preserves unsaved inputs; saving keeps the currently selected category.
+Shows your current heart rate and a chart of recent values.
 
-1. **General**: Theme (Light / Dark / System), Display Language (日本語 / English), and Keep running in the tray when closed checkbox. *The toolbar sun/moon button switches Light/Dark and saves immediately; select System in Settings to follow Windows again.*
-2. **Heart-rate sensor**: Automatic connection on startup and reconnection on disconnect.
-3. **Data storage**: Data retention period (Unlimited, 1, 7, 30, 90, 365 days), the data location, and **Open log folder**.
-4. **OyasumiVR integration**: Enable integration, OSCQuery port, and Sleep day boundary hour (0–23).
-5. **Destination & parameters**: Destination IP address, UDP port, Int parameter name, and Float parameter name.
-6. **Values & timeout behavior**: Float bounds (minimum/maximum bpm), disconnection/timeout mode, timeout interval, and fallbacks (Int and Float).
-7. **Transmission & test**: Transmission status, last sent values, and one-shot test transmission.
+- Set the time span with the **10 min**, **30 min**, and **1 hour** buttons or the slider (1 minute to 1 hour).
+- The minimum, average, and maximum for the displayed period are also shown. A dashed line on the chart marks the average.
+- Only values received since the app was launched appear here. Use **History** for earlier recordings.
 
-### VRChat OSC Output Configuration
+### History
 
-OSC is enabled by default, targeting UDP `127.0.0.1:9000`. Configure matching avatar parameters and enable OSC in VRChat.
+Shows past recordings as a chart. The time span starts at 10 minutes and ranges from 1 minute to **All**.
 
-- **Destination & Port**: The destination accepts an IP address (IPv4 or IPv6), not a hostname. Port must be 1–65535.
-- **Int32 Parameter**:
-  - Default: `/avatar/parameters/VRCOSC/Heartrate/Value`
-  - Value: Current heart rate, clamped to 0–255 bpm.
-- **Float32 Parameter**:
-  - Default: `/avatar/parameters/HRPercent`
-  - Value: Linear conversion mapped to 0.0–1.0.
-  - Formula: `clamp((bpm - minimum) / (maximum - minimum), 0.0, 1.0)`
-  - Default bounds: 0 to 200 bpm (bounds must satisfy `0 <= minimum < maximum <= 65535`).
-- **Naming Rules**:
-  - Names without a leading slash receive `/avatar/parameters/`; full addresses must also be under that prefix.
-  - Use distinct ASCII names without spaces, consecutive slashes `//`, or wildcards `#*,?[]{}`.
+| To do this | Do this |
+| --- | --- |
+| View a particular day | Choose a date in the monthly calendar (recorded days have a highlight and a **•**) |
+| Start from a particular date and time | Enter a date and start time under **Find by date / time**, then press **Go to date / time** or Enter |
+| Move through time | Scroll the wheel over the chart (up for earlier, down for later), or use **Previous** and **Next** |
+| Return to the newest recording | **Latest recordings** |
+
+### Common Chart Controls
+
+| To do this | Do this |
+| --- | --- |
+| Inspect a value | Hover over the chart |
+| Zoom in or out | `Ctrl`+wheel |
+| Find the average, minimum, maximum, and count for an interval | Drag horizontally across the chart |
+| Clear the selected interval | Press `Esc`, click, right-click, or change the displayed period |
+
+### Exporting to CSV
+
+History can export two different ranges.
+
+- **Export range to CSV**: Exports the period currently displayed.
+- **Export interval to CSV**: Exports the interval you selected by dragging on the chart.
+
+See [CSV Format](#csv-format) for the columns. The app cannot import CSV files.
+
+---
+
+## Sending Your Heart Rate to VRChat
+
+OSC output is enabled from the start and targets VRChat on the same PC (UDP `127.0.0.1:9000`).
+
+1. Enable OSC in VRChat.
+2. Add one or both of the following parameters to your avatar.
+3. Connect your sensor. Your heart rate is sent each time a value is received.
+
+| Type | Default parameter name | Value sent |
+| --- | --- | --- |
+| Int | `VRCOSC/Heartrate/Value` | Heart rate, limited to 0–255 |
+| Float | `HRPercent` | Heart rate converted to 0.0–1.0 (0–200 bpm by default) |
+
+You can change the destination, parameter names, and conversion range in Settings.
+
+### Testing Transmission
+
+**Send test** under **Settings → Transmission & test** sends a heart rate of your choice once. OSC transmission must be enabled and saved first. Test values are never added to your recordings.
 
 > [!NOTE]
-> Zero bpm and explicit lack of contact are stored in the database but are not sent as live OSC values.
+> **UDP sent** only means that Windows accepted the data for sending. Check VRChat's OSC debug display to confirm that it arrived.
 
-### One-Shot Transmission Test
+### When Readings Stop
 
-Under **Transmission & test**, you can send a test packet once using an entered heart rate (default 80, range 1–65535) via **Send test**.
-
-- **Prerequisite**: OSC must be **enabled and saved first**.
-- Sends both parameters once using saved settings.
-- **Isolation from Recordings**: Creates no stored reading and does not count as a received notification (does not reset the silence timer). Valid live measurements resume normal output automatically.
-- **UDP Delivery Limitations**: UDP success means the OS accepted the datagrams; verify reception and application in VRChat's OSC debug display.
-
-### Disconnection and Silence Timeout (Fallbacks)
-
-Settings offers two disconnection / receive-timeout modes, applied via **Save & apply**:
-
-1. **Keep last value**:
-   - Missing notifications send no replacement, leaving the receiver's last value unchanged.
-2. **Send fallback values on timeout** (default):
-   - After the configured interval (1–3600 seconds, default 5), send configured Int (0–255, default 0) and Float (0.0–1.0, default 0.0) fallback values once.
-   - **Bypasses Conversion and Clamping**: Fallbacks are sent directly without bpm clamping or heart-rate conversion.
-   - Applies from app startup before notifications arrive, and while manually stopped. Each notification (including 0 bpm or lack of contact) resets the silence timer.
-   - Timing uses monotonic elapsed time independent of system clock changes.
-   - Identified in transmission status as “Timeout fallback sent via UDP” and creates no stored readings. Valid measurements resume normal output automatically.
-   - **Retry After Send Failures**: If sending raises an error, the error is shown and the send is retried during the same silent period, waiting 1 second and doubling up to 60 seconds between attempts. Retries resend both Int and Float because the Int datagram may already have gone out. Once a send succeeds, it is not repeated. A successful UDP send does not prove delivery.
-   - No fallbacks are sent while OSC is disabled or after app exit.
-
-- **Migration and Application Rules**:
-  - Older settings without this option use the default (fallback mode, 5 seconds). Explicitly saved modes and intervals are preserved. Older settings without fallback values continue to send both values as zero.
-  - If the interval has already expired when a setting is applied, fallbacks are sent after applying it.
-  - Changing fallback values during silence sends the new values once; saving unchanged settings does not resend them.
-  - One-shot tests do not count as received notifications and do not reset the timer; timeout fallbacks can replace test values.
-- **On App Exit**:
-  - In both modes, after processing received notifications, the app sends zero to the Int and Float parameters once. It does not use the fallback values and creates no stored reading.
-  - Nothing is sent while OSC is disabled, or when the close button only hides the app to the tray.
-  - A forced termination or crash cannot send these values. Because they are sent over UDP, receipt or application in VRChat is not guaranteed.
+By default, the app sends 0 to both Int and Float after 5 seconds without a notification from the sensor. You can change the delay and the values, or keep the last value instead. See [OSC Output on Timeout and Exit](#osc-output-on-timeout-and-exit) for details.
 
 ---
 
-## Data Storage and Retention
+## Recording Sleep with OyasumiVR
 
-### File Layout
+The app automatically records the time [OyasumiVR](https://github.com/Raphiiko/OyasumiVR)'s sleep mode is on as sleep labels. It does not infer sleep from your heart rate.
 
-The normal directory is `%LOCALAPPDATA%\HeartRateMonitor\`:
+### Setup
 
-- **`heartrate.db`**: SQLite database containing measurement records (`readings`), sleep intervals (`sleep_intervals`), and management metadata (`sleep_management`). SQLite uses WAL and `FULL` synchronization. Valid samples have a dedicated index for fast statistics and charts; the first launch with a database from an older version builds it once, which can briefly delay startup and adds roughly 15% to the file size.
-- **`settings.json`**: Preferences and previous verified device metadata.
-- **`settings.json.bak`**: Previous settings file retained during atomic saves.
-- **`logs\app-YYYY-MM-DD.log`**: Daily diagnostic logs (UTF-8 with BOM). When a file reaches 10 MB, logging continues in a numbered file such as `app-YYYY-MM-DD.1.log`.
+1. Run OyasumiVR on the same PC and enable its OSC server.
+2. Check the status under **Settings → OyasumiVR integration** in this app. Integration is enabled from the start.
 
-### Startup Safeguards and Settings Recovery
+If automatic discovery fails, enter the **OSCQuery (HTTP) port** shown in OyasumiVR and save. This is not the same as its OSC UDP port. VRChat need not be running, and OSC forwarding destinations need no changes.
 
-If settings cannot be loaded, the app displays a warning and starts in safe mode with **OSC disabled**.
+### Viewing Your Sleep
 
-- Automatic settings saves on sensor connection are suspended until **Save & apply** succeeds, preserving the original `settings.json` and `settings.json.bak`.
-- Toolbar theme changes apply only in memory during this period.
-- The first explicit recovery save preserves the existing backup; normal automatic saves then resume.
-- **Manual Backup Recovery**: Exit the app, copy both files elsewhere for safekeeping, copy a valid `settings.json.bak` to `settings.json` (do not rename away the backup), and restart.
+The **Sleep** screen summarises the last 7 days, 30 days, or a custom range of up to 366 days.
 
-### Data Retention Policy (Automatic Cleanup) and Warnings
+- **Overview**: Average sleeping heart rate, average sleep duration, and typical sleep hours
+- **Rhythm**: Each day's sleep as horizontal bars; use the arrows to move 7 days at a time
+- **Records**: Sleep labels, newest first
 
-Set retention under **Settings → Data storage**:
+Select an interval in **Rhythm** or a row in **Records** to see its heart-rate chart and average below. Sleep labels also appear on the **History** chart as "Sleep · OyasumiVR".
 
-- **Options**: **Unlimited** (default), **1 day**, **7 days**, **30 days**, **90 days**, or **365 days**. Retention defaults to Unlimited when migrating from settings without a retention field.
-- **Automatic Cleanup Timing**: With finite retention, readings older than the selected number of 24-hour days relative to the current time are automatically deleted at startup, after policy changes, and during checks every minute while running. **Existing readings are included.** While running, large cleanups proceed in small batches so recording and OSC continue.
-- **Sleep Label Cutoff**: Sleep labels ending at or before the cutoff time are permanently deleted too. Intervals crossing the cutoff keep their original timestamps.
-- **Active Policy Notice**: The active policy appears on Live and History.
+### Deleting a Sleep Label
+
+Select a label in **Records**, press **Delete label…**, and check its date and time before deleting it.
 
 > [!WARNING]
-> **Irreversible Deletion Notice**:
-> Deletion is **irreversible: deleted readings and sleep labels cannot be recovered or exported. Returning to Unlimited does not restore them.** Export needed readings before shortening retention. Unlimited storage grows over time; monitor free space. Note that deletion does not guarantee immediate reduction of database file size.
-
-### Diagnostic Logging and Backup Procedures
-
-- **Log Contents**: The app always logs startup and exit; sensor discovery, connection, disconnection, and reconnection; the start of recording and storage errors; the start of OSC transmission, fallback values, and OSC errors; OyasumiVR integration; and history, CSV export, and settings errors. Each line has the form “time (Gregorian, with UTC offset) [level] [category] message”, where the level is `DEBUG`, `INFO`, `WARNING`, or `ERROR`. Messages are in English regardless of the display language, although error text returned by Windows or .NET may remain in the Windows language. Exception details follow on indented lines. While the same storage or OSC error persists, only its first occurrence is logged, and recovery records the number of failures.
-- **Log Retention**: Logs are appended across launches. Files older than 14 days, and the oldest files beyond about 50 MB in total, are deleted automatically. This is independent of the retention period for readings.
-- **Retrieving Logs**: **Open log folder** under **Settings → Data storage** opens the saved files. **Copy log** in Details copies the latest 250 entries since this launch. While files cannot be written, the latest 250 entries stay in memory and are written once storage recovers (they are lost if the app exits first).
-- **Personal Information in Logs**: Received heart rates are never logged. Bluetooth addresses are masked except for their last four digits, and Windows user folder names are masked entirely. Heart-rate sensor names, the OSC destination and parameter names, the times the app was used, and the times OyasumiVR sleep mode changed remain, so review logs before sharing them.
-- **Logs from Earlier Versions**: The former `connection.log` is no longer used but is not deleted automatically. Delete it manually if you do not need it.
-- **Backup Procedure**: Exit from the tray before backing up the entire `%LOCALAPPDATA%\HeartRateMonitor\` folder. Sleep labels and readings reside in the same database. CSV is for export, not for restore.
-- **Restore Procedure**: Exit, preserve the current folder separately, and replace it with the backup. The restored retention policy still applies at startup. There is no built-in backup/restore UI.
-- **Shutdown Queue Flushing**: Shutdown waits for accepted readings to be saved and for any CSV export in progress to finish (large exports can delay exit). A crash or power loss can lose queued readings.
+> Deleting a sleep label cannot be undone. The heart-rate readings for that time are kept.
 
 ---
 
-## OyasumiVR Sleep Mode Integration and Analysis
+## Settings Overview
 
-### Integration Overview and Setup
+Choose a category on the left, make your changes, and press **Save & apply**. Unsaved input is kept when you switch screens.
 
-Run [OyasumiVR](https://github.com/Raphiiko/OyasumiVR) on the same PC and enable its OSC server. Integration is enabled by default under **Settings → OyasumiVR integration**.
+| Category | What you can set |
+| --- | --- |
+| General | Theme, display language, and whether the close button keeps the app in the tray |
+| Heart-rate sensor | Automatic connection on startup and reconnection after disconnection |
+| Data storage | Retention period, data location (view only), and **Open log folder** |
+| OyasumiVR integration | Integration on or off, OSCQuery port, and the hour a sleep day starts |
+| Destination & parameters | Destination IP address, port, and Int and Float parameter names |
+| Values & timeout behavior | Float conversion range, and the action, delay, and fallback values on timeout |
+| Transmission & test | Transmission status, last sent values, and test transmission |
 
-- **Port Setup**: The default OSCQuery port `0` automatically discovers local listeners owned by OyasumiVR. If discovery fails, enter the **OSCQuery (HTTP) port** shown in OyasumiVR and save (this is different from its OSC UDP port). The host is always `127.0.0.1`. VRChat need not be running, and OSC forwarding destinations need no changes.
-- **Polling State**: Every 2 seconds, the app reads the [official sleep-mode address](https://github.com/Raphiiko/OyasumiVR/blob/develop/src-ui/app/services/osc-control/methods/sleep-mode.osc-method.ts), `/OyasumiVR/SleepMode`, through OSCQuery. While enabled, it records “Sleep · OyasumiVR” intervals on the history chart. It only reads OyasumiVR's state and does not alter it. Labels represent sleep mode, not sleep inferred from heart rate.
-
-### Sleep Mode Detection and Disconnection Handling
-
-- **Interval Boundaries**: An interval starts at the first confirmed enabled observation and ends when mode is confirmed disabled.
-- **No Inferred Time**: If communication fails, the saved interval stops at the last confirmed observation; **unknown time is never filled in as sleep**.
-- **Interval Splitting**: A polling gap longer than 10 seconds (e.g. during PC suspension), an app restart, a changed integration endpoint, or disabling integration splits intervals. Polling resumes automatically after recovery. Connection status appears in Settings and History; errors are also logged.
-- **Heart-Rate Independence**: Sleep labels remain selectable and visible in History even outside heart-rate recording times. Readings, statistics, and sample CSV columns are unchanged. Sleep labels are not included in CSV. Manual note/interval editing features were removed; existing manual annotation tables are preserved but never displayed or converted into sleep labels.
-
-### Sleep Dashboard and Analysis Statistics
-
-The **Sleep** sidebar page shows average sleeping heart rate, average sleep duration, and typical sleep hours for 7 days, 30 days, or a custom range (up to 366 days). The overview, sleep rhythm, and selected interval's heart-rate chart fit on one screen without page scrolling.
-
-- **Sleep Day Boundary Hour**:
-  - Dates identify the day on which the sleep-day boundary begins. The default is midnight to midnight; choose and save any hour from **00:00 to 23:00** under **Settings → OyasumiVR integration → Sleep day starts at**. Previously saved start times are preserved.
-  - When the horizontal scale crosses a date boundary, an emphasized vertical line marks midnight. The sleep rhythm labels it as the next day, and the lower heart-rate chart labels the new date.
-- **Metric Definitions**:
-  - **Average Sleep Duration**: Sum of observed time per day divided by the **number of days with records** (intervals crossing boundaries count only within the range, overlaps are counted once, missing days are omitted instead of counted as zero; ongoing and excluded intervals are omitted from averages).
-  - **Average Sleeping Heart Rate**: Mean of valid recorded samples within included intervals, without weighting by sampling interval. Missing heart-rate data displays “—”; separate counts show days with sleep and heart-rate data.
-  - **Typical Sleep Hours**: Median start and end times of each day's longest continuous record. Use the timeline alongside these values when gaps split a night's records or when naps are present.
-
-### Sleep Rhythm and Records List (Deleting Labels)
-
-Switch between **Rhythm** and **Records** in the upper card.
-
-- **Sleep Rhythm**: Use the arrows to page the daily timeline 7 days at a time; averages always cover the entire selected summary period. Daily bars show only observed intervals; communication gaps are never filled.
-- **Records List**: Lists sleep labels from the selected period, newest first, with start/end times, duration, and states such as recording or excluded from averages.
-- **Linked Heart-Rate Chart**: Select a timeline interval or list row to display its heart-rate chart below (focus with Tab, navigate with arrow keys, Home, or End). The caption shows the interval's start, end, and average heart rate. Intervals without measurements show an empty chart and “No heart-rate data”.
-- **Deleting Sleep Labels**:
-  - In Records, select a label and choose **Delete label…** to review its interval. Choose Cancel or press `Esc` to abort.
-  - **Irreversible Deletion & Reading Preservation**: **Label deletion cannot be undone; the original heart-rate readings remain.** Deletion updates the sleep summary, rhythm, and History labels.
-  - Recording labels cannot be deleted. There is no exclude/include action; existing exclusion states are preserved.
-  - With finite retention, sleep labels ending at or before the cutoff are permanently deleted too. Intervals crossing the cutoff keep their original timestamps. **Deletion is irreversible.**
+The sun/moon icon at the top of the window also switches between light and dark, and saves the change immediately. To match Windows again, choose **Follow Windows** as the theme in Settings.
 
 ---
 
-## Troubleshooting and Limitations
+## Storing and Deleting Data
 
-### Sensor Missing or Connection Issues
+### Data Location
 
-- Check power, battery, skin contact/fit according to the manufacturer's instructions, distance, and Windows Bluetooth (applies to both optical and electrode sensors).
-- Ensure the sensor is not currently connected to another app or phone.
-- Use **Details** on the connection bar to run **Scan**, manually select sensors, or reconnect.
-- “Connected · awaiting data” means the connection is established but no heart-rate notification has arrived yet. Distinguish it from “Receiving heart rate”. Logs are available from **Settings → Data storage → Open log folder**.
+Data is stored in `%LOCALAPPDATA%\HeartRateMonitor\`.
 
-### Heart-Rate Notifications Stop and Reconnection Fails Until the PC Restarts
+| File | Contents |
+| --- | --- |
+| `heartrate.db` | Heart-rate readings and sleep labels (SQLite) |
+| `settings.json` | Settings and details of the previously connected sensor |
+| `settings.json.bak` | Settings as they were before the latest change |
+| `logs\app-YYYY-MM-DD.log` | Daily diagnostic logs |
 
-With some Bluetooth adapters, heart-rate notifications have been observed to stop several seconds to tens of seconds after VRChat / SteamVR starts, with reconnection then failing until the PC is restarted ([Issue #27](https://github.com/akvtr/hr-monitor/issues/27)).
+### Retention Period
 
-**Symptoms**
+Data is kept indefinitely by default. Under **Settings → Data storage**, you can change this to 1, 7, 30, 90, or 365 days. The current retention period appears on **Live** and **History**.
 
-- The diagnostic log records `No notifications for 20 seconds`, followed by repeated `Getting the heart-rate service: timed out` or `Unreachable` entries.
-- The sensor's advertisements (scan results) remain visible, but establishing a connection fails. Moving the sensor closer or removing its Windows pairing does not help.
-- Another device, such as a phone, can connect to the same sensor (the sensor itself is working).
+> [!WARNING]
+> With a retention period set, heart-rate readings and sleep labels older than that period are deleted automatically, **including existing ones**. **Deleted records cannot be recovered or exported, and returning to Unlimited does not restore them.** Export any readings you need to CSV before changing the period.
 
-**Cause (Confirmed Combination)**
+Unlimited storage keeps growing, so keep an eye on free disk space. Deleting records does not necessarily shrink the database file straight away.
 
-- When SteamVR starts, a tool that manages base station power (confirmed with OyasumiVR's Base Stations feature) connects to Base Station 2.0 units (devices whose BLE names start with `LHB-`) through the same PC's Bluetooth adapter. Immediately afterwards, BLE processing on the adapter side stalled, and the heart-rate sensor connected through the same adapter was also disconnected.
-- Confirmed environment: BARROT Bluetooth 6.0 Adapter (driver 11.8.41.844), Windows 11, and COOSPO HW706. Whether the same happens with other adapters is unconfirmed.
+### Backup and Restore
 
-**What to Do**
+There is no built-in backup or restore screen. Copy the folder instead.
 
-1. Disable automatic power management in the base station power management tool (in OyasumiVR, turn off automatic power management for Base Stations). Turn the base stations on manually.
-2. If the adapter has already stalled, restart the PC. Disabling and re-enabling the adapter in Device Manager may not recover it and may prompt for a restart.
-3. To keep using automatic power management, try a Bluetooth adapter with a different chip. Whether replacing the adapter resolves the issue is untested.
-4. To isolate the cause, check the failed step in the diagnostic log, then use the following PowerShell command to find processes that started just before the disconnection. Replace `<shortly before the disconnection>` with a date and time such as `2026-01-31 20:13:00`.
+- **Back up**: Exit the app from the tray, then copy the entire data folder.
+- **Restore**: Exit the app and move the current folder somewhere safe. Replace it with the backup, then start the app. The retention period in the restored settings applies from startup.
 
-   ```powershell
-   Get-Process | Where-Object { $_.StartTime -gt (Get-Date '<shortly before the disconnection>') } | Sort-Object StartTime
-   ```
+CSV files are for exporting readings and cannot be used to restore them.
 
-Diagnostic logs are in the `logs` folder inside the data folder (`%LOCALAPPDATA%\HeartRateMonitor\` by default, or the folder specified with `--data-dir`); **Settings → Data storage → Open log folder** also opens it. They remain for 14 days, even after restarting the PC or the app. See [Diagnostic Logging and Backup Procedures](#diagnostic-logging-and-backup-procedures) for log details.
+### Deleting All Data
 
-### OSC Not Showing in VRChat
+Exit the app from the tray, then delete the data folder. **This cannot be undone.**
 
-- Check saved destination IP/port, parameter names/types, VRChat OSC settings, and VRChat's OSC debug display.
-- UDP success means the OS accepted the datagrams; it does not guarantee delivery into VRChat or application to the avatar.
+---
 
-### Storage or Settings Errors
+## Troubleshooting
 
-- Check available disk space and folder permissions for `%LOCALAPPDATA%\HeartRateMonitor\`.
-- Failed settings loading displays a warning and disables OSC; correct settings and click **Save & apply**.
+### The Sensor Is Not Found or Does Not Connect
+
+1. Check the sensor's power, battery, and distance, and that you are wearing it as its instructions describe.
+2. Check that Bluetooth is on in Windows.
+3. Disconnect the sensor from any phone or other app.
+4. Open **Details** on the connection bar, press **Scan**, choose your sensor from the list, and press **Connect selected**.
+
+"Connected · awaiting data" means that the connection succeeded but no heart rate has arrived yet.
+
+### Readings Stop and Reconnection Fails Until the PC Restarts
+
+With some Bluetooth adapters, readings have been observed to stop several seconds to tens of seconds after VRChat / SteamVR starts, with reconnection then failing until the PC is restarted ([Issue #27](https://github.com/akvtr/hr-monitor/issues/27)).
+
+**You may have this problem if all of these apply**
+
+- The diagnostic log shows `No notifications for 20 seconds`, followed by repeated `Getting the heart-rate service: timed out` or `Unreachable` entries.
+- The sensor is found by scanning, but connecting to it fails. Moving it closer or removing its Windows pairing does not help.
+- Another device, such as a phone, can connect to the same sensor.
+
+**What to do**
+
+1. Disable automatic power management for your base stations and turn them on manually. In OyasumiVR, turn off automatic power management for Base Stations.
+2. If reconnection is already failing, restart the PC. Disabling and re-enabling the adapter in Device Manager may not help and may prompt for a restart.
+3. To keep using automatic power management, try a Bluetooth adapter with a different chip. Whether this resolves the problem is untested.
+
+**What we have confirmed about the cause**
+
+When SteamVR starts, a base station power management tool (confirmed with OyasumiVR's Base Stations feature) connects to Base Station 2.0 units (devices whose BLE names start with `LHB-`) through the same adapter. Immediately afterwards, the adapter's BLE processing stalled and the heart-rate sensor was disconnected too.
+
+This was confirmed with a BARROT Bluetooth 6.0 Adapter (driver 11.8.41.844), Windows 11, and a COOSPO HW706. Whether it happens with other adapters is unconfirmed.
+
+**Finding the tool responsible**
+
+Check the diagnostic log for the time of the disconnection and the step that failed, then use this PowerShell command to find processes that started just before it. Replace `<shortly before the disconnection>` with a date and time such as `2026-01-31 20:13:00`.
+
+```powershell
+Get-Process | Where-Object { $_.StartTime -gt (Get-Date '<shortly before the disconnection>') } | Sort-Object StartTime
+```
+
+### Heart Rate Does Not Appear in VRChat
+
+- Check that OSC is enabled in VRChat.
+- Check that the destination IP address and port are correct, that the parameter names and types match your avatar, and that the settings are saved.
+- Check VRChat's OSC debug display to see whether values are arriving.
+
+### A Warning Says Settings Could Not Be Loaded
+
+The app has started with OSC disabled for safety. Correct the settings and press **Save & apply**. To restore them from the backup, see [Settings Recovery](#settings-recovery).
+
+### Recordings Cannot Be Saved
+
+Check the free disk space and access permissions for the data folder.
+
+### Checking the Diagnostic Logs
+
+Open them with **Settings → Data storage → Open log folder**. Logs survive restarts of the PC and the app, and are deleted after 14 days.
+
+Logs retain details such as the sensor name and the times you used the app. See [Information in Logs](#information-in-logs) before sharing them.
 
 ### Known Limitations
 
-- **System Tray Menu Appearance**: While the WPF window supports Light, Dark, and System themes, the standard WinForms tray menu uses default OS styling and does not explicitly follow the app palette.
-- **Hardware Verification Scope**: Sensor compatibility, sleep recovery, sustained recording, and delivery into VRChat require hardware verification; automated tests do not establish those results.
+- The tray menu uses the standard Windows appearance and does not follow the app's theme.
+- Automated tests cannot establish sensor compatibility, recovery from sleep, long-running operation, or delivery into VRChat. These need checking with real hardware.
 
 ---
 
-## Disclaimer and Data Handling
+## Detailed Specifications
 
-### Disclaimer
+You do not need this section for everyday use. Refer to it for exact conditions and values.
+
+In this section, "valid readings" excludes 0 bpm and readings for which the sensor explicitly reported no contact. A range written `[from, to)` includes the start time and excludes the end time.
+
+### Sensor Connection
+
+**Supported devices**: Devices that provide Heart Rate Measurement notifications (UUID `0x2A37`) through the Heart Rate Service (UUID `0x180D`).
+
+**Order of connection attempts**
+
+1. The verified device from the last successful connection. A direct connection is attempted even if scanning does not find it.
+2. Devices advertising the standard heart-rate service, or registered in Windows with that service.
+
+No manufacturer or model is favoured. A matching name alone, or an unverified saved address, never qualifies a device. After a disconnection, the app keeps trying the same device.
+
+**Timing**
+
+| Condition | Behaviour |
+| --- | --- |
+| No notification for 5 seconds | The heart rate on Live changes to "—" |
+| No notification for 20 seconds | Disconnects, then retries if automatic reconnection is enabled |
+| Length of one scan | About 8 seconds |
+| Delay between retries | 5 seconds |
+
+Pressing **Stop**, or being denied permission for Bluetooth discovery, halts the process without attempting a direct connection. Denied permission also stops automatic retries.
+
+### Charts and History
+
+- **Statistics**: The minimum, average, maximum, and count use valid readings only. For a selected interval, they use the original readings in `[from, to)`.
+- **Live range**: Live shows up to 1 hour of readings held in memory and keeps the newest time at the right edge.
+- **Aggregated display**: Over wide periods, readings are grouped. A line shows the average, and thin vertical lines show the minimum to maximum.
+- **Wheel movement**: In History, each wheel notch moves by 10% of the time span. `Ctrl`+wheel zooms around the cursor.
+- **Previous and Next**: These move by one time span. **Latest recordings** reloads the data before moving.
+- **Time axis**: History shows the time and date (`yyyy/MM/dd`) on two lines.
+
+**Monthly calendar**
+
+- Choosing a day shows midnight to the following midnight in the PC's local time. Days on which daylight saving time changes need not last 24 hours.
+- Days without recordings can also be chosen. Hover over a recorded day to see its number of valid readings. Counts cover only the displayed month.
+- You can also press `Tab` to reach the calendar, then use the arrow keys and Enter.
+
+**Find by date / time**
+
+- Enter the date as `yyyy/MM/dd` or `yyyy-MM-dd` and the time as `HH:mm` or `HH:mm:ss`. Dates more than a year ago are accepted.
+- The chart starts at the requested time and keeps the current time span.
+- Times are in the PC's local time zone. A time skipped by daylight saving shows an error, and a repeated time uses the earlier occurrence.
+
+### CSV Format
+
+Files are UTF-8 with a BOM. They contain the original readings in `[from, to)` in time order, including 0 bpm and no-contact readings. Sleep labels are not included.
+
+```csv
+utc_time,local_time,bpm,contact,rr_ms,energy_kj,device,session
+```
+
+| Column | Contents |
+| --- | --- |
+| `utc_time` | UTC time in ISO 8601 format (e.g. `2026-10-31T05:30:00.0000000+00:00`) |
+| `local_time` | Time in the current time zone as Gregorian `yyyy-MM-dd HH:mm:ss.fff`, regardless of the OS calendar and display settings |
+| `bpm` | Heart rate (integer) |
+| `contact` | `1` for contact, `0` for no contact, or empty if unknown |
+| `rr_ms` | RR intervals in milliseconds |
+| `energy_kj` | Energy expended in kJ |
+| `device` | Device identifier string |
+| `session` | Connection session identifier |
+
+- **Export interval to CSV** is available only while an interval is selected. It exports the interval as it was when the save dialog opened.
+- Overwriting database files (`heartrate.db`, `-wal`, `-shm`, `-journal`, and so on) is rejected.
+- The app finishes writing a temporary file before replacing the destination, so the destination is never overwritten with partial content. A temporary file can remain if its clean-up fails.
+
+### OSC Values
+
+| Item | Accepted values | Default |
+| --- | --- | --- |
+| Destination | IPv4 or IPv6 address (no hostnames) | `127.0.0.1` |
+| Port | 1–65535 | `9000` |
+| Int parameter | A name that follows the rules below | `/avatar/parameters/VRCOSC/Heartrate/Value` |
+| Float parameter | A name that follows the rules below | `/avatar/parameters/HRPercent` |
+| Float conversion range | `0 <= minimum < maximum <= 65535` | 0–200 bpm |
+
+- **Float conversion**: `clamp((bpm - minimum) / (maximum - minimum), 0.0, 1.0)`
+- **Naming rules**: Use ASCII names under `/avatar/parameters/`. Spaces, `//`, and the wildcards `#*,?[]{}` are not allowed. Names without a leading `/` are prefixed with `/avatar/parameters/`. Int and Float must have different names.
+- **What is sent**: Valid readings only. Values of 0 bpm or without contact are recorded but not sent.
+- **Test transmission**: Accepts 1–65535 (default 80) and sends Int and Float once each using the saved settings.
+
+### OSC Output on Timeout and Exit
+
+Choose one of these under **Settings → Values & timeout behavior**.
+
+| Option | Behaviour |
+| --- | --- |
+| Send fallback values on timeout (default) | Sends the fallback values once when no notification arrives within the set time |
+| Keep last value | Sends nothing, leaving the receiver's last value unchanged |
+
+**Fallback settings**
+
+| Item | Range | Default |
+| --- | --- | --- |
+| Delay | 1–3600 seconds | 5 seconds |
+| Int fallback | 0–255 | 0 |
+| Float fallback | 0.0–1.0 | 0.0 |
+
+**When fallback values are sent**
+
+- Fallback values are sent as entered, without heart-rate conversion or limiting. They are not added to your recordings. The transmission status shows "Timeout fallback sent via UDP".
+- This also applies before the first notification after launch and while the connection is stopped manually. Nothing is sent while OSC is disabled.
+- Every notification, including 0 bpm and no contact, restarts the delay. Changing the PC's clock has no effect on it.
+- Test transmissions do not restart the delay, so fallback values can replace a test value while readings are absent.
+- Normal output resumes when a valid reading arrives.
+
+**If sending fails**
+
+The app shows the error and retries, starting after 1 second and doubling the delay up to 60 seconds. Each retry sends both Int and Float, because the Int value may already have gone out. Once sending succeeds, it is not repeated.
+
+**When settings change**
+
+- If the delay has already passed when settings are applied, the fallback values are sent afterwards.
+- Changing and saving the fallback values while readings are absent sends the new values once. Saving unchanged settings does not resend them.
+- Settings from older versions without this option use the default (send fallback values after 5 seconds). A saved option and delay are kept. If only the fallback values are missing, both are sent as 0.
+
+**When the app exits**
+
+- With either option, the app processes the notifications already received, then sends 0 to Int and Float once. It does not use the fallback values or add anything to your recordings.
+- Nothing is sent if OSC is disabled, or if the close button only hides the app in the tray.
+- A forced termination or crash cannot send these values.
+
+### Sleep Recording
+
+- **Reading the state**: The app reads OyasumiVR's [official address](https://github.com/Raphiiko/OyasumiVR/blob/develop/src-ui/app/services/osc-control/methods/sleep-mode.osc-method.ts), `/OyasumiVR/SleepMode`, every 2 seconds through OSCQuery. It never changes OyasumiVR's state.
+- **Connection target**: Always `127.0.0.1`. With the default port of `0`, the app finds the ports on which the OyasumiVR process is listening.
+- **Start and end**: An interval runs from the first time sleep mode is confirmed on until it is confirmed off.
+- **Unconfirmed time**: If the state cannot be read, for example because of a communication error, the interval ends at the last confirmed time. **Unconfirmed time is never filled in as sleep.** Checking resumes automatically after recovery.
+- **What splits an interval**: A gap of more than 10 seconds between checks (for example, while the PC is asleep), restarting this app, changing the integration target, or disabling integration.
+- **Relation to readings**: Sleep labels and heart-rate readings are independent. Labels for times without readings can still be viewed and selected in History.
+- **Integration status**: Shown in Settings and History. Errors are also written to the diagnostic log.
+
+### Sleep Statistics
+
+| Metric | Calculation |
+| --- | --- |
+| Average sleep duration | Total recorded time across days ÷ number of days with records |
+| Average sleeping heart rate | Mean of valid readings in the included intervals, without weighting by sampling interval |
+| Typical sleep hours | Median start and end times of each day's longest continuous record |
+
+- **Not included in averages**: Days without records, intervals still being recorded, and excluded intervals. Days without records are not counted as zero hours.
+- **How intervals are counted**: Intervals that cross the edge of the summary period count only for the part inside it. Overlapping intervals are not counted twice.
+- **Without heart-rate data**: The average heart rate shows "—". The number of days included is shown separately for sleep and heart rate.
+- **Reading typical sleep hours**: These can differ from reality on days with naps or records split by communication gaps. Check them alongside the bars in **Rhythm**.
+
+**Sleep day start**
+
+By default, a day runs from midnight to midnight. Choose any hour from 00:00 to 23:00 under **Settings → OyasumiVR integration → Sleep day starts at**. Each day is labelled with the date on which it starts. When a chart crosses into another date, an emphasised vertical line marks midnight.
+
+**Working with sleep labels**
+
+- In **Rhythm**, use `Tab` to focus the chart and the arrow keys, Home, and End to move between intervals.
+- Cancel a deletion with **Cancel** or `Esc`.
+- A label still being recorded cannot be deleted.
+- Labels excluded from averages in earlier versions stay excluded. There is no action to exclude or include labels.
+- Manual notes from earlier versions remain in the database but are not displayed.
+
+### Retention and Automatic Deletion
+
+- Checks run at startup, after the retention period changes, and every minute while the app is running.
+- Readings older than 24 hours × the number of days are deleted. Large deletions proceed in small batches, so recording and OSC output continue.
+- Sleep labels that end at or before the cutoff are deleted. Labels that cross it keep their original times.
+- Settings from older versions without a retention period are treated as Unlimited.
+
+### Database and Saving on Exit
+
+- The database uses SQLite in WAL mode with `FULL` synchronisation. Its tables are `readings` (readings), `sleep_intervals` (sleep labels), and `sleep_management` (management data).
+- A dedicated index of valid readings speeds up statistics and charts. For a database from an older version, it is built once at first launch. This can briefly delay startup and adds roughly 15% to the file size.
+- On exit, the app waits for received readings to be saved and for any CSV export in progress to finish. A large export can delay exit.
+- A crash or sudden power loss can lose readings still waiting to be saved.
+
+### Settings Recovery
+
+If settings cannot be loaded, the app shows a warning and starts with OSC disabled.
+
+- Until **Save & apply** succeeds, automatic saving of settings is suspended and the original `settings.json` and `settings.json.bak` are kept. Theme changes made from the top of the window during this time are not saved.
+- The first save after recovery also keeps the existing backup. Normal behaviour then resumes.
+
+**Restoring from the backup**
+
+1. Exit the app from the tray.
+2. Copy `settings.json` and `settings.json.bak` somewhere safe.
+3. Copy a valid `settings.json.bak` to `settings.json`. Leave the backup in place rather than moving or renaming it.
+4. Start the app.
+
+### Diagnostic Logs
+
+**What is logged**
+
+- App startup and exit
+- Sensor discovery, connection, disconnection, and reconnection
+- The start of recording, and storage errors
+- The start of OSC transmission, fallback values sent, and OSC errors
+- OyasumiVR integration status
+- History, CSV export, and settings errors
+
+**Format**
+
+- Each line has the form "time (Gregorian, with UTC offset) [level] [category] message". The level is `DEBUG`, `INFO`, `WARNING`, or `ERROR`. Files are UTF-8 with a BOM.
+- Messages are in English regardless of the display language. Error text returned by Windows or .NET may remain in the Windows language. Exception details follow on indented lines.
+- While the same storage or OSC error continues, only its first occurrence is logged. The number of failures is logged on recovery.
+
+**Storage and deletion**
+
+- When a file reaches 10 MB, logging continues in a numbered file such as `app-YYYY-MM-DD.1.log`.
+- Files older than 14 days, and the oldest files beyond about 50 MB in total, are deleted automatically. This is independent of the retention period for readings.
+- **Copy log** in **Details** copies the latest 250 entries since the app was launched.
+- While files cannot be written, the latest 250 entries stay in memory and are saved once writing works again. They are lost if the app exits first.
+- The `connection.log` file from earlier versions is no longer used. It is not deleted automatically, so delete it yourself if you do not need it.
+
+### Information in Logs
+
+| Information | Treatment |
+| --- | --- |
+| Received heart rates | Never logged |
+| Bluetooth addresses | Masked except for the last four digits |
+| Windows user folder names | Fully masked |
+| Heart-rate sensor names | Kept as they are |
+| OSC destination and parameter names | Kept as they are |
+| Times the app was used and OyasumiVR sleep mode changed | Kept as they are |
+
+---
+
+## Disclaimer
 
 - **Not for Medical Use**: This application is not a medical device and is not intended to diagnose, treat, or prevent any disease or to assess health conditions. Do not use the heart rate, average sleeping heart rate, sleep duration, or any other displayed or recorded value for medical decisions. Consult a medical professional if you feel unwell.
 - **Measurement Accuracy**: Heart rate values are recorded and displayed as received from the sensor. Their accuracy depends on the sensor, how it is worn, and connection quality; this application does not guarantee their accuracy or completeness. Sleep labels reflect OyasumiVR's sleep mode state and do not determine or guarantee actual sleep.
@@ -363,82 +546,105 @@ Diagnostic logs are in the `logs` folder inside the data folder (`%LOCALAPPDATA%
 - **Limitation of Liability**: To the maximum extent permitted by law, the author accepts no liability for any damages arising from the use of or inability to use this application, including but not limited to data loss or corruption, undelivered or incorrect OSC transmissions, malfunctions of devices or software, and decisions about health. Use this application at your own risk.
 - **Unofficial Tool**: This is an unofficial tool and is not affiliated with, endorsed by, or sponsored by VRChat, OyasumiVR, the Bluetooth SIG, or any sensor manufacturer. Product and service names mentioned are trademarks or registered trademarks of their respective owners.
 
-### Data Handling
+## Data Handling
 
 - **Local Storage Only**: Heart rate readings, sleep labels, settings, and diagnostic logs are stored only in the data folder on this PC (normally `%LOCALAPPDATA%\HeartRateMonitor\`). The application does not send data to the author or any third-party server, collect usage telemetry, check for updates, or make other external connections.
 - **Stored Information**: Readings such as timestamps and heart rate, sleep labels, application settings, the name, Bluetooth address, and device ID of the previously connected sensor, and diagnostic logs about connection, recording, and transmission. The database and settings files are not encrypted, so anyone with access to the PC can read them.
 - **Data Sent Outside the Application**: When OSC output is enabled, heart rate values are sent over UDP to the configured destination (by default `127.0.0.1:9000` on the same PC). If you change the destination to another PC or network address, heart rate values travel over the network unencrypted. The OyasumiVR integration only reads the sleep mode state from OyasumiVR on the same PC (`127.0.0.1`) and does not send heart rate values.
 - **Your Responsibility**: You are responsible for storing, sharing, and deleting exported CSV files, folder backups, and copied diagnostic logs. Heart rate and sleep records are personal health-related information; review them before giving them to anyone else.
-- **Deleting Data**: Exit the application from the tray, then delete the data folder to remove all data stored by this application. As with retention cleanup, **deletion cannot be undone**.
 
-### License
+## Licence
 
 This application is released under the [MIT License](LICENSE).
 
 ---
 
-## Development, Build, and Verification
+## For Developers
 
-### Tech Stack and Build Prerequisites
+### Build Requirements
 
-- **Platform**: x64 Windows 10 / 11, .NET Framework 4.8
-- **Core APIs**: WPF, Windows WinRT BLE APIs, and OS-provided `winsqlite3.dll` (parameterized queries, WAL mode). No NuGet restore is used.
-- **Tooling**: .NET SDK (Roslyn) and Windows SDK metadata.
-- **Compiler Resolution**: The compiler comes from the SDK selected by `dotnet` on PATH (`tools/resolve-build-sdk.ps1`). SDK locations are not hardcoded; prerelease names and `global.json` selection follow the .NET CLI.
-- **Windows SDK Resolution**: `tools/resolve-windows-metadata.ps1` compares installed versions numerically and uses the newest union metadata. Facade metadata is excluded, and the legacy layout directly under the UnionMetadata root is supported.
+- x64 Windows 10 / 11 and .NET Framework 4.8
+- .NET SDK (for the Roslyn compiler)
+- Windows SDK (for its metadata)
 
-### Build Commands and Artifacts
+The UI uses WPF, communication uses the Windows WinRT BLE APIs, and the database uses the `winsqlite3.dll` supplied with the OS. There are no NuGet packages.
 
-Execute builds from the repository root using PowerShell. Always include `-Test` for development builds:
+### Building and Testing
+
+Exit any running copy of the app from the tray, then run this from the repository root. Always include `-Test`.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test
 ```
 
-- **Output Artifacts**:
-  - Development builds overwrite files directly under `artifacts/`:
-  - `artifacts/HeartRateMonitor.exe` (main application)
-  - `artifacts/README.md` and `artifacts/README.en.md` (packaged documentation)
-  - `artifacts/HeartRateMonitor-win-x64.zip` (standalone ZIP package)
-- **Build Precautions**: Exit the application from the tray before replacing a running EXE.
-- **Artifact Conventions**:
-  - Keep current development build outputs directly under `artifacts/` (do not create `artifacts/dev-*` directories).
-  - Store logs and verification files in `artifacts/logs/`, and repository maintenance backups in `artifacts/backups/`.
-  - Builds and verification do not finalize the product version or automatically create version directories.
-  - Reserve `artifacts/versions/version-X.Y.Z/` for finalized snapshots only when explicitly instructed to finalize a version. The existing `artifacts/versions/version-0.0.0/` is for unversioned legacy artifacts. The product version remains `0.23.2`.
+Output goes directly under `artifacts/` and overwrites the previous build.
 
-### Automated Tests and UI Smoke Testing
+| File | Contents |
+| --- | --- |
+| `HeartRateMonitor.exe` | The app, which runs on its own |
+| `README.md`, `README.en.md` | Packaged documentation |
+| `HeartRateMonitor-win-x64.zip` | Distribution ZIP containing the EXE and both READMEs |
 
-The dependency-free runner in `tests/Tests.cs` calls domain suites in `tests/Tests.*.cs`.
+**SDK selection**
 
-- **Test Suite Coverage**: Tests cover parsing, connection control, OSC and test isolation, settings, SQLite/CSV, retention, history, and analysis.
-- **Scripted Build Checks**:
-  - `build.ps1 -Test` runs `tests/build-sdk.ps1` (checks SDK discovery and failures using isolated SDK listings) and `tests/build-metadata.ps1` (checks Windows SDK selection).
-- **Hardware Bluetooth Diagnostic**:
-  - When `-Diagnostic` is included, `BluetoothDiagnostic.exe` is built and run.
-  - The diagnostic attempts both device and heart-rate service enumeration, even if one query fails. An enumeration error or cancellation returns exit code 1; a successfully enumerated empty list is not a failure (exit code 0). Hardware-free regression tests also cover query success and failure handling. An abnormal diagnostic exit stops the build as a failure.
+- The compiler comes from the SDK that `dotnet` on PATH selects within the repository (`tools/resolve-build-sdk.ps1`). Preview versions and `global.json` follow the .NET CLI.
+- The newest installed UnionMetadata from the Windows SDK is used (`tools/resolve-windows-metadata.ps1`). Versions are compared numerically and Facade metadata is excluded. The older SDK layout directly under `UnionMetadata` is also supported.
 
-#### UI Automation and Smoke Testing
+### Automated Tests
 
-Additional checks on an interactive Windows desktop:
+`tests/Tests.cs` runs the suites in `tests/Tests.*.cs` in order, with no external packages or hardware. They cover notification parsing, connection control, OSC, settings, SQLite and CSV, retention, history, and analysis.
+
+`build.ps1 -Test` also runs `tests/build-sdk.ps1`, which checks .NET SDK discovery, and `tests/build-metadata.ps1`, which checks Windows SDK selection.
+
+### Verifying the UI
+
+After changing the UI, run both of these on an interactive Windows desktop.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\ui-smoke.ps1
 .\artifacts\HeartRateMonitor.exe --data-dir .\artifacts\logs\verification\render --smoke-test
 ```
 
-- `tests/ui-smoke.ps1`: Seeds a temporary database labeled `ISOLATED UI TEST` and exercises tab switching, time sliders, calendar controls, sleep view layouts, settings persistence, language switching, and tray residency.
-- `--smoke-test`: Checks Japanese/English and Light/Dark/System pages, captures PNGs, and writes `smoke-checks.txt`.
-- **Data Isolation**: Smoke mode saves test settings, so it **requires** `--data-dir <path>` pointing to an isolated directory. Smoke mode rejects an omitted data directory or the normal profile directory (`%LOCALAPPDATA%\HeartRateMonitor`). Windows 8.3 short paths count as the same location as their long form, so a short path to the normal profile is rejected too, and a short path cannot start a second instance on the same data directory. A missing `--data-dir` value, duplicate `--data-dir` option, or unknown argument also causes a startup error.
+- `tests/ui-smoke.ps1`: Uses temporary data labelled `ISOLATED UI TEST` to exercise screen switching, sliders, the calendar, the sleep screen, saving settings, language switching, and tray residency.
+- `--smoke-test`: Renders each screen in Japanese and English with the light, dark, and Windows-matched themes, and writes PNGs and `smoke-checks.txt`.
 
-### Architecture and Reference Implementation
+**Launch option notes**
 
-- **Component Separation**:
-  - `BluetoothMonitor`, `GattAccess`, `AutoConnector`: BLE communication, discovery, and reconnection.
-  - `RecordingEngine`: Recording coordination.
-  - `Store` and partial files: Persistence using Windows `winsqlite3.dll`, history/sleep management, and CSV export.
-  - `OscSender`: VRChat OSC parameter transmission.
-  - `AppLog`, `LogRedaction`: Diagnostic log storage, rotation, and deletion, and masking of personal information.
-  - `MainWindow.*`: UI presentation and interaction.
-- **Reference Notice**:
-  - `Beko.BluetoothHeartRateOSC` is a behavioral reference only; this implementation is independent and does not copy its source.
+- `--data-dir <path>` changes where data is stored. Because `--smoke-test` saves test settings, always give it a folder other than the normal data location. The app refuses to start if the option is omitted or points to the normal location.
+- Windows 8.3 short paths count as the same location as their long form. A short path cannot be used to select the normal location or to start a second instance on the same data folder.
+- A missing `--data-dir` value, a repeated `--data-dir`, or an unknown argument causes a startup error.
+
+### Bluetooth Hardware Diagnostic
+
+`-Diagnostic` builds and runs `BluetoothDiagnostic.exe`, which uses the real Bluetooth adapter.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test -Diagnostic
+```
+
+It lists both devices and heart-rate services, trying each even if the other fails. An error or cancellation returns exit code 1 and fails the build. Finding nothing without an error is not a failure.
+
+### Where Generated Files Go
+
+| Location | Purpose |
+| --- | --- |
+| Directly under `artifacts/` | The latest development build; do not create directories such as `artifacts/dev-*` |
+| `artifacts/logs/` | Logs and verification files |
+| `artifacts/backups/` | Repository maintenance backups |
+| `artifacts/versions/version-X.Y.Z/` | Finalised versions, created only when explicitly instructed |
+| `artifacts/versions/version-0.0.0/` | Legacy artefacts of unknown version |
+
+Building and verifying never change the product version. The current product version is `0.23.2`.
+
+### Code Structure
+
+| Component | Responsibility |
+| --- | --- |
+| `BluetoothMonitor`, `GattAccess`, `AutoConnector` | BLE communication, discovery, and reconnection |
+| `RecordingEngine` | Accepting received data and coordinating recording and transmission |
+| `Store` (including its partial files) | Persistence, history and sleep intervals, and CSV export |
+| `OscSender` | Building and sending OSC packets |
+| `AppLog`, `LogRedaction` | Storing, rotating, and deleting diagnostic logs, and masking personal information |
+| `MainWindow.*` | Display and interaction |
+
+`Beko.BluetoothHeartRateOSC` is a behavioural reference only. This implementation is independent and does not copy its source.
