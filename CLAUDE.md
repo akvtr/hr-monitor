@@ -176,7 +176,7 @@ There are two shutdown paths: `MainWindow.OnClosing` (async) and `MainWindow.End
 - Offer retention choices only in Settings: Unlimited / 1 / 7 / 30 / 90 / 365 days.
 - With finite retention enabled, delete expired data at startup, on policy changes, and at least every minute.
 - Disclose irreversible deletion in both Japanese and English UI and documentation.
-- Show active retention on Live and History.
+- Show active retention in the status bar, which every page (including Live and History) shows.
 
 ## Versioning, Commits, and Publishing
 

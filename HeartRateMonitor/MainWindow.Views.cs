@@ -23,7 +23,7 @@ namespace HeartRateMonitor
         private readonly System.Collections.Generic.List<RadioButton> livePresets = new System.Collections.Generic.List<RadioButton>();
         private const long LiveMaximumWidth = 3600000;
         // Match the TabControl template's first column and page margin in Theme.xaml.
-        private const double SidebarWidth = 208, PagePadding = 32;
+        private const double SidebarWidth = 208, PagePadding = 32, StatusBarHeight = 28;
         // Figures use an instrument-style face; meta text such as times uses a monospace face.
         private const string FigureFont = "Bahnschrift, Segoe UI", MetaFont = "Cascadia Mono, Consolas, Yu Gothic UI";
         private const double LiveFigureSize = 104, StatFigureSize = 28, StatColumnWidth = 88, LiveSpanPickerWidth = 200;
@@ -220,9 +220,25 @@ namespace HeartRateMonitor
             errorText.MaxHeight = 45; errorText.Margin = new Thickness(PagePadding, 0, PagePadding, 12); Grid.SetRow(errorText, 1); Grid.SetColumn(errorText, 1); root.Children.Add(errorText);
             var shell = new DockPanel();
             var toolbar = CreateWindowToolbar(); DockPanel.SetDock(toolbar, Dock.Top);
-            shell.Children.Add(toolbar); shell.Children.Add(root);
+            var statusBar = CreateStatusBar(); DockPanel.SetDock(statusBar, Dock.Bottom);
+            shell.Children.Add(toolbar); shell.Children.Add(statusBar); shell.Children.Add(root);
             Content = shell; tabs.SelectedIndex = Math.Min(selectedPage, tabs.Items.Count - 1);
             RenderConnection(); RenderUpdate(); Tick();
+        }
+        // Facts that hold on every page, such as the retention policy and the OyasumiVR link, sit in one quiet bar.
+        private UIElement CreateStatusBar()
+        {
+            var retention = Label(RetentionNotice(settings.RetentionDays), 12, "TextFaint");
+            AutomationProperties.SetAutomationId(retention, "RetentionNotice");
+            oyasumiStatus = Label("", 12, "TextFaint"); oyasumiStatus.TextWrapping = TextWrapping.NoWrap; oyasumiStatus.TextTrimming = TextTrimming.CharacterEllipsis;
+            oyasumiStatus.Margin = new Thickness(24, 0, 0, 0); AutomationProperties.SetAutomationId(oyasumiStatus, "OyasumiStatus");
+            var items = new DockPanel { VerticalAlignment = VerticalAlignment.Center, LastChildFill = true };
+            DockPanel.SetDock(retention, Dock.Left); items.Children.Add(retention); items.Children.Add(oyasumiStatus);
+            var bar = new Border { Child = items, Height = StatusBarHeight, Padding = new Thickness(16, 0, 16, 0), BorderThickness = new Thickness(0, 1, 0, 0) };
+            bar.SetResourceReference(Border.BackgroundProperty, "Sidebar"); bar.SetResourceReference(Border.BorderBrushProperty, "Line");
+            AutomationProperties.SetAutomationId(bar, "StatusBar");
+            UpdateSleepStatus();
+            return bar;
         }
         private UIElement LiveView()
         {
@@ -275,7 +291,6 @@ namespace HeartRateMonitor
             var chartContent = new Grid(); chartContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); chartContent.RowDefinitions.Add(new RowDefinition { MinHeight = 180 }); chartContent.Children.Add(chartHeader); Grid.SetRow(liveChart, 1); chartContent.Children.Add(liveChart);
             var grid = new Grid { MinHeight = 360 }; grid.RowDefinitions.Add(new RowDefinition()); grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             grid.Children.Add(Card(chartContent, new Thickness(20), first: true));
-            var retention = Label(RetentionNotice(settings.RetentionDays), 12); AutomationProperties.SetAutomationId(retention, "LiveRetentionNotice"); retention.Margin = new Thickness(2, 10, 2, 0); Grid.SetRow(retention, 1); grid.Children.Add(retention);
             var scroll = new ScrollViewer { Content = grid, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
             scroll.SizeChanged += (s, e) => grid.MinHeight = Math.Max(360, scroll.ActualHeight);
             return scroll;

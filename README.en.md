@@ -229,7 +229,7 @@ Data is stored in `%LOCALAPPDATA%\HeartRateMonitor\`.
 
 ### Retention Period
 
-Data is kept indefinitely by default. Under **Settings → Data storage**, you can change this to 1, 7, 30, 90, or 365 days. The current retention period appears on **Live** and **History**.
+Data is kept indefinitely by default. Under **Settings → Data storage**, you can change this to 1, 7, 30, 90, or 365 days. The current retention period appears in the status bar at the bottom of every page.
 
 > [!WARNING]
 > With a retention period set, heart-rate readings and sleep labels older than that period are deleted automatically, **including existing ones**. **Deleted records cannot be recovered or exported, and returning to Unlimited does not restore them.** Export any readings you need to CSV before changing the period.

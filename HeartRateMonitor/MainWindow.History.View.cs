@@ -69,12 +69,9 @@ namespace HeartRateMonitor
                 action.Style = (Style)FindResource("ConnectionAction");
                 action.Height = 36;
             }
-            var retention = Label(RetentionNotice(settings.RetentionDays), 12); AutomationProperties.SetAutomationId(retention, "HistoryRetentionNotice");
-            sleepHistoryStatus = Label("", 11); sleepHistoryStatus.TextTrimming = TextTrimming.CharacterEllipsis; sleepHistoryStatus.TextWrapping = TextWrapping.NoWrap;
-            AutomationProperties.SetAutomationId(sleepHistoryStatus, "HistorySleepStatus");
-            UpdateSleepStatus();
-            var csvActions = Horizontal(exportButton, analysisExportButton);
-            var footerActions = new DockPanel(); DockPanel.SetDock(csvActions, Dock.Right); footerActions.Children.Add(csvActions); footerActions.Children.Add(Stack(retention, sleepHistoryStatus));
+            // Retention and OyasumiVR state live in the window's status bar.
+            var csvActions = Horizontal(exportButton, analysisExportButton); csvActions.HorizontalAlignment = HorizontalAlignment.Right;
+            var footerActions = csvActions;
             exportStatus.Margin = new Thickness(0, 4, 0, 0);
             var grid = new Grid(); grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); grid.RowDefinitions.Add(new RowDefinition()); grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var navigation = TwoColumns(activityCalendar, HistoryDateControls(), 24);

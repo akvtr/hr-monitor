@@ -17,7 +17,7 @@ namespace HeartRateMonitor
     {
         private const int SettingsPage = 3, UpdateSettingsCategory = 7;
         // The notes fill the space the window leaves; this is all the smallest window has room for.
-        private const double UpdateNotesMinHeight = 120;
+        private const double UpdateNotesMinHeight = 112;
         private const double NotesCornerRadius = 8, NotesTextSize = 12, NotesHeadingSize = 14, NotesSubheadingSize = 13;
         private const double NotesBlockGap = 4, NotesHeadingGap = 10, NotesListIndent = 16, NotesMarkerWidth = 14, NotesMarkerGap = 4, NotesQuoteBar = 3;
         private const string NotesCodeFont = "Cascadia Mono, Consolas, Yu Gothic UI";

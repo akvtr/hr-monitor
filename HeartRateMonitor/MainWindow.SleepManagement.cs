@@ -155,7 +155,7 @@ namespace HeartRateMonitor
                 await ShowSleepRhythmPage();
                 if (revision != sleepManagementRevision) return;
                 sleepStatus.Text = result.Records.Count == 0 ? T("この期間に睡眠記録はありません。設定のOyasumiVR連携を確認してください。", "No sleep records in this period. Check OyasumiVR integration in Settings.") :
-                    T("睡眠区間をクリック／矢印キーで選択", "Select a sleep interval by clicking or using arrow keys") + " · " + RetentionNotice(settings.RetentionDays);
+                    T("睡眠区間をクリック／矢印キーで選択", "Select a sleep interval by clicking or using arrow keys");
                 sleepStatus.ToolTip = sleepManagementConnection.Text;
                 sleepManagementRefreshAt = DateTime.UtcNow.AddSeconds(10); sleepManagementNextMinute = DateTime.UtcNow.AddMinutes(1);
             } catch (Exception ex) {

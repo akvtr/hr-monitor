@@ -160,7 +160,8 @@
       <!-- The window draws the sidebar surface behind the first column (MainWindow.SidebarWidth). -->
       <Grid KeyboardNavigation.TabNavigation="Local"><Grid.ColumnDefinitions><ColumnDefinition Width="208"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <TabPanel IsItemsHost="True" KeyboardNavigation.TabIndex="0" VerticalAlignment="Top" Margin="12,16,12,0"/>
-        <ContentPresenter Grid.Column="1" x:Name="PART_SelectedContentHost" Margin="32,24,32,16" ContentSource="SelectedContent"/>
+        <!-- The window's status bar closes the page, so the page keeps only a small bottom margin. -->
+        <ContentPresenter Grid.Column="1" x:Name="PART_SelectedContentHost" Margin="32,20,32,8" ContentSource="SelectedContent"/>
       </Grid>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
