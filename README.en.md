@@ -312,7 +312,7 @@ If an update fails, you can keep using the current version. Check the reason sho
 
 | Message | What to do |
 | --- | --- |
-| Could not connect to GitHub, or it did not respond in time | Check the network connection and press **Check now** again |
+| Could not connect to GitHub, the connection was interrupted, or it did not respond in time | Check the network connection and press **Check now** or **Update & restart** again |
 | The GitHub API rate limit was reached | Try again after the time shown |
 | The app folder is not writable | Move the EXE to a writable folder, or update manually |
 | The previous version could not be deleted | Exit any other running copy of Heart Rate Monitor and try again |

@@ -90,6 +90,26 @@ internal static partial class Tests
         Check(DownloadError("429 Too Many Requests", "").Contains("Try again later"), "a rate limit without a reset time still asks to retry later");
         Check(DownloadError("403 Forbidden", "").Contains("HTTP 403") && DownloadError("404 Not Found", "").Contains("HTTP 404"), "other HTTP failures report their status");
 
+        var dropping = new TcpListener(IPAddress.Loopback, 0); dropping.Start();
+        try {
+            var server = Task.Run(() => {
+                using (var client = dropping.AcceptTcpClient())
+                using (var stream = client.GetStream())
+                using (var reader = new StreamReader(stream, Encoding.ASCII)) {
+                    while (!string.IsNullOrEmpty(reader.ReadLine())) { }
+                    // The connection closes before the declared body is complete.
+                    byte[] partial = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 100\r\nConnection: close\r\n\r\npartial");
+                    stream.Write(partial, 0, partial.Length);
+                }
+            });
+            string url = "http://127.0.0.1:" + ((IPEndPoint)dropping.LocalEndpoint).Port + "/";
+            try { UpdateDownload.Get(url, 1000, CancellationToken.None); throw new Exception("Expected an interrupted download."); }
+            catch (IOException ex) {
+                Check(LogText.Message(ex).English == "The connection to GitHub was interrupted. Check the network connection.", "a body cut short by a dropped connection is rejected in the app's words");
+            }
+            server.GetAwaiter().GetResult();
+        } finally { dropping.Stop(); }
+
         var silent = new TcpListener(IPAddress.Loopback, 0); silent.Start();
         try {
             string url = "http://127.0.0.1:" + ((IPEndPoint)silent.LocalEndpoint).Port + "/";

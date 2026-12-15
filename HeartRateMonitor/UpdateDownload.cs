@@ -24,6 +24,7 @@ namespace HeartRateMonitor
             request.UserAgent = "HeartRateMonitor/" + AppVersion.Product;
             request.Accept = "application/vnd.github+json, application/octet-stream";
             request.Timeout = request.ReadWriteTimeout = timeoutMilliseconds;
+            long declaredBytes; byte[] body;
             // ReadWriteTimeout is per read; a trickling body otherwise has no total deadline.
             using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(token)) {
                 deadline.CancelAfter(timeoutMilliseconds);
@@ -32,14 +33,23 @@ namespace HeartRateMonitor
                     using (var response = (HttpWebResponse)request.GetResponse()) {
                         if (response.ResponseUri.Scheme != request.RequestUri.Scheme)
                             throw Words.Error(message => new InvalidDataException(message), "安全でない転送先のため通信を中止しました。", "The request was stopped because it was redirected to an insecure address.");
-                        return Read(response, maximumBytes, deadline.Token);
+                        declaredBytes = response.ContentLength;
+                        body = Read(response, maximumBytes, deadline.Token);
                     }
                 } catch (Exception ex) when (deadline.IsCancellationRequested) {
                     token.ThrowIfCancellationRequested();
                     throw TimedOut(ex);
                 } catch (WebException ex) { throw Describe(ex); }
+                // A connection reset while the body is read is no WebException, and its message is in the OS language.
+                catch (IOException ex) { throw Interrupted(ex); }
             }
+            // .NET Framework ends the body quietly when the connection closes early, so its length is checked.
+            if (declaredBytes >= 0 && body.Length != declaredBytes) throw Interrupted(null);
+            return body;
         }
+
+        private static Exception Interrupted(Exception inner) => Words.Error(message => new IOException(message, inner),
+            "GitHubとの通信が途中で切れました。ネットワーク接続を確認してください。", "The connection to GitHub was interrupted. Check the network connection.");
 
         private static byte[] Read(HttpWebResponse response, int maximumBytes, CancellationToken token)
         {
