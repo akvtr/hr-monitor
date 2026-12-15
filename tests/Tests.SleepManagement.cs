@@ -236,7 +236,7 @@ internal static partial class Tests
                 var detail = (System.Windows.Controls.TextBlock)typeof(MainWindow).GetField("sleepDetail", members).GetValue(window);
                 var chart = (HeartChart)typeof(MainWindow).GetField("sleepDetailChart", members).GetValue(window);
                 Check(chart.Points.Count == 1 && chart.Average == 88, "sleep detail average comes from the same read as its plotted points");
-                Check(detail.Text.Contains("Avg 88.0 bpm") && !detail.Text.Contains("No heart-rate data"), "sleep detail text does not contradict a plotted reading saved after the analysis");
+                Check(detail.Text.Contains("Avg 88 bpm") && !detail.Text.Contains("No heart-rate data"), "sleep detail text does not contradict a plotted reading saved after the analysis");
                 Check(((string)detail.ToolTip).Contains("1 samples"), "sleep detail tooltip counts the plotted reading");
             } finally { window.EndSession(); window.Close(); }
         }, "Sleep detail snapshot verification failed");

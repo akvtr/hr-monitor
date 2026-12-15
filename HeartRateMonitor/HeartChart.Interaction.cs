@@ -110,7 +110,7 @@ namespace HeartRateMonitor
             string stats = selectionError != null ? Words.T("読込エラー: ", "Read failed: ") + selectionError
                 : summary == null ? Words.T("平均を計算中…", "Calculating average…")
                 : summary.Count == 0 ? Words.T("この区間に有効な心拍データはありません", "No valid heart-rate samples in this interval")
-                : Words.T($"平均 {summary.Average:0.0} bpm · 最小 {summary.Min} · 最大 {summary.Max} · {summary.Count:N0}件", $"Avg {summary.Average:0.0} bpm · Min {summary.Min} · Max {summary.Max} · {summary.Count:N0} samples");
+                : Words.T($"平均 {DisplayFormat.HeartRate(summary.Average)} bpm · 最小 {summary.Min} · 最大 {summary.Max} · {summary.Count:N0}件", $"Avg {DisplayFormat.HeartRate(summary.Average)} bpm · Min {summary.Min} · Max {summary.Max} · {summary.Count:N0} samples");
             return title + "\n" + date + " · " + ChartTime.Duration(range.To - range.From) + "\n" + stats + "\n" + Words.T("Esc・右クリックで解除", "Escape / right-click to clear");
         }
         private void DrawSelection(DrawingContext dc, double left, double top, double width, double height, double min, double max)

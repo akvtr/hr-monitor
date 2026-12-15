@@ -116,7 +116,7 @@ namespace HeartRateMonitor
 
             DrawMidnightSeparators(dc, left, top, width, height);
             if (showAverage) {
-                var label = new FormattedText(Words.T($"平均 {Average.Value:0.0} bpm", $"Avg {Average.Value:0.0} bpm"), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI, Yu Gothic UI"), 12, ink, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                var label = new FormattedText(Words.T($"平均 {DisplayFormat.HeartRate(Average.Value)} bpm", $"Avg {DisplayFormat.HeartRate(Average.Value)} bpm"), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI, Yu Gothic UI"), 12, ink, VisualTreeHelper.GetDpi(this).PixelsPerDip);
                 double boxX = Math.Max(left, left + width - label.Width - 8);
                 double boxY = Math.Max(top, averageY - label.Height - 8);
                 dc.DrawRoundedRectangle(TryFindResource("Surface") as Brush ?? Brushes.White, null, new Rect(boxX, boxY, label.Width + 8, label.Height + 4), 3, 3);
@@ -149,8 +149,8 @@ namespace HeartRateMonitor
                     string values = isSample
                         ? (Words.Language == "en" ? $"{stamp}\n{hovered:MM/dd} · Heart rate {selected.Bpm:0} bpm" : $"{stamp}\n{hovered:MM/dd} · 心拍数 {selected.Bpm:0} bpm")
                         : Words.Language == "en"
-                            ? $"{stamp}\n{hovered:MM/dd} · Avg {selected.Bpm:0.0} bpm   Min {selected.Min:0}   Max {selected.Max:0}"
-                            : $"{stamp}\n{hovered:MM/dd} · 平均 {selected.Bpm:0.0} bpm   最小 {selected.Min:0}   最大 {selected.Max:0}";
+                            ? $"{stamp}\n{hovered:MM/dd} · Avg {DisplayFormat.HeartRate(selected.Bpm)} bpm   Min {selected.Min:0}   Max {selected.Max:0}"
+                            : $"{stamp}\n{hovered:MM/dd} · 平均 {DisplayFormat.HeartRate(selected.Bpm)} bpm   最小 {selected.Min:0}   最大 {selected.Max:0}";
                     var label = new FormattedText(values, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI, Yu Gothic UI"), 12, TryFindResource("Text") as Brush ?? Brushes.Black, VisualTreeHelper.GetDpi(this).PixelsPerDip);
                     label.SetFontSize(17, 0, stamp.Length); label.SetFontWeight(FontWeights.SemiBold, 0, stamp.Length);
                     var padding = 10.0;

@@ -148,7 +148,7 @@ namespace HeartRateMonitor
                 UpdateSleepLabelRows();
                 if (sleepRangeFirstDay != first || sleepRangeLastDay != last) sleepRhythmPageOffset = 0;
                 sleepRangeFirstDay = first; sleepRangeLastDay = last;
-                sleepAverageHeart.Text = result.AverageHeartRate.HasValue ? result.AverageHeartRate.Value.ToString("0.0") + " bpm" : NoReading;
+                sleepAverageHeart.Text = result.AverageHeartRate.HasValue ? DisplayFormat.HeartRate(result.AverageHeartRate.Value) + " bpm" : NoReading;
                 sleepAverageDuration.Text = result.AverageDurationMilliseconds.HasValue ? SleepDuration(result.AverageDurationMilliseconds.Value) : NoReading;
                 sleepTypicalTime.Text = result.TypicalStartMinutes.HasValue && result.TypicalEndMinutes.HasValue ? SleepClock(result.TypicalStartMinutes.Value, boundary) + DisplayFormat.RangeSeparator + SleepClock(result.TypicalEndMinutes.Value, boundary) : NoReading;
                 sleepSampleNotice.Text = T($"睡眠 {result.RecordedDays}日分 · 心拍 {result.HeartRateDays}日分 · 区切り {boundary:00}:00", $"Sleep: {result.RecordedDays} days · Heart rate: {result.HeartRateDays} days · Day starts at {boundary:00}:00");
@@ -247,7 +247,7 @@ namespace HeartRateMonitor
         {
             var interval = record.Interval;
             string time = LocalTime(interval.From) + DisplayFormat.RangeSeparator + LocalTime(interval.To);
-            sleepDetail.Text = time + " · " + (summary.Count > 0 ? T($"平均 {summary.Average:0.0} bpm", $"Avg {summary.Average:0.0} bpm") : T("心拍データなし", "No heart-rate data")) +
+            sleepDetail.Text = time + " · " + (summary.Count > 0 ? T($"平均 {DisplayFormat.HeartRate(summary.Average)} bpm", $"Avg {DisplayFormat.HeartRate(summary.Average)} bpm") : T("心拍データなし", "No heart-rate data")) +
                 (interval.IsOngoing ? T(" · 記録中", " · Recording") : "");
             sleepDetail.ToolTip = time + " · " + SleepDuration(record.DurationMilliseconds) + (summary.Count > 0 ? T($" · 最小 {summary.Min} · 最大 {summary.Max} bpm · {summary.Count:N0}件", $" · Min {summary.Min} · Max {summary.Max} bpm · {summary.Count:N0} samples") : "");
         }

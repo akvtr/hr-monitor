@@ -226,7 +226,7 @@ namespace HeartRateMonitor
             if (liveChart.SelectedRange != null && liveChart.SelectedRange.To <= liveChart.From) liveChart.ClearSelection();
             // Heart rates are whole beats per minute, so the average is shown the same way as its neighbours.
             liveMin.Text = visible.Count > 0 ? visible.Min(p => p.Bpm).ToString("0") : NoReading;
-            liveAverage.Text = visible.Count > 0 ? liveChart.Average.Value.ToString("0") : NoReading;
+            liveAverage.Text = visible.Count > 0 ? DisplayFormat.HeartRate(liveChart.Average.Value) : NoReading;
             liveMax.Text = visible.Count > 0 ? visible.Max(p => p.Bpm).ToString("0") : NoReading;
             bool fresh = latest != null && now - latest.UnixMs <= 5000 && IsConnecting && !stopping;
             bpmText.Text = fresh && latest.Bpm > 0 && latest.Contact != false ? latest.Bpm.ToString() : NoReading;
