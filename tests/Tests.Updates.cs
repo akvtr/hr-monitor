@@ -12,6 +12,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using HeartRateMonitor;
 
 internal static partial class Tests
@@ -174,6 +175,15 @@ internal static partial class Tests
             Func<string, object[], Task> run = (name, arguments) => (Task)typeof(MainWindow).GetMethod(name, members).Invoke(window, arguments);
             Func<string> status = () => ((TextBlock)field("updateStatus")).Text;
             Func<Visibility> notice = () => ((Button)field("updateNotice")).Visibility;
+            Action save = () => typeof(MainWindow).GetMethod("SaveClicked", members).Invoke(window, new object[] { null, null });
+            // A check started by saving is not returned to the caller, so wait on the dispatcher until it settles.
+            Func<Task> idle = () => {
+                var settled = new TaskCompletionSource<bool>();
+                var poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(10) };
+                poll.Tick += (sender, args) => { if (!(bool)field("updateBusy")) { poll.Stop(); settled.TrySetResult(true); } };
+                poll.Start();
+                return settled.Task;
+            };
             Action open = () => window = new MainWindow(directory, new AppLog(directory), new UpdateService(executable, "0.0.1", (url, limit, token) => { requests++; return download(url, limit, token); }));
             try {
                 string settingsPath = Path.Combine(directory, "settings.json");
@@ -182,13 +192,13 @@ internal static partial class Tests
                 open();
                 WaitForDispatcherTask(run("CheckForUpdates", new object[] { false }));
                 Check(requests == 0 && status() == "", "a disabled automatic check never connects");
-                ((CheckBox)field("autoUpdateCheck")).IsChecked = true;
-                typeof(MainWindow).GetMethod("SaveClicked", members).Invoke(window, new object[] { null, null });
-                Check(Settings.Load(settingsPath).AutoUpdateCheck, "the automatic check setting is saved");
-
                 download = (url, limit, token) => { throw new IOException("ISOLATED OFFLINE"); };
-                WaitForDispatcherTask(run("CheckForUpdates", new object[] { false }));
-                Check(requests == 1 && status() == "" && ReadLogs(directory).Contains("ISOLATED OFFLINE"), "a failed automatic check is only logged");
+                ((CheckBox)field("autoUpdateCheck")).IsChecked = true;
+                save(); WaitForDispatcherTask(idle());
+                Check(Settings.Load(settingsPath).AutoUpdateCheck && requests == 1, "turning the automatic check on saves it and checks at once");
+                Check(status() == "" && ReadLogs(directory).Contains("ISOLATED OFFLINE"), "a failed automatic check is only logged");
+                save(); WaitForDispatcherTask(idle());
+                Check(requests == 1, "saving with the automatic check already on does not check again");
                 WaitForDispatcherTask(run("CheckForUpdates", new object[] { true }));
                 Check(status() == "Could not check: ISOLATED OFFLINE" && ((Button)field("updateCheckButton")).IsEnabled, "a failed manual check explains the problem and can be retried");
                 download = (url, limit, token) => Encoding.UTF8.GetBytes(ReleaseJson("v0.0.1"));
@@ -222,6 +232,9 @@ internal static partial class Tests
                 open();
                 WaitForDispatcherTask(run("CheckForUpdates", new object[] { false }));
                 Check(requests == 0, "unreadable settings never enable the automatic check");
+                download = (url, limit, token) => { throw new IOException("ISOLATED OFFLINE"); };
+                save(); WaitForDispatcherTask(idle());
+                Check(requests == 1, "saving over unreadable settings resumes the automatic check at once");
 
                 // Windows may end the session while files are being replaced.
                 using (var entered = new ManualResetEventSlim())
