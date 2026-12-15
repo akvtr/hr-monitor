@@ -17,6 +17,8 @@ namespace HeartRateMonitor
         private double settingsScrollTarget = double.NaN;
         // A section counts as the one being read once its top passes this far below the page top.
         private const double SettingsReadingLine = 48;
+        // Layout rounding can leave the end of the page a fraction of a pixel short of the scrollable height.
+        private const double SettingsPageEndTolerance = 0.5;
 
         // Settings is one page; these links jump to its sections and follow the reader while scrolling.
         private UIElement CreateSettingsNavigation()
@@ -65,6 +67,9 @@ namespace HeartRateMonitor
                 int reading = 0;
                 for (int i = 0; i < settingsSections.Length; i++)
                     if (SettingsSectionTop(i) <= settingsScroll.VerticalOffset + SettingsReadingLine) reading = i;
+                // The last sections are too short to reach the reading line, so the end of the page selects the last one;
+                // otherwise a rebuild after Save would jump back to an earlier section.
+                if (settingsScroll.VerticalOffset >= settingsScroll.ScrollableHeight - SettingsPageEndTolerance) reading = settingsSections.Length - 1;
                 if (reading != settingsCategory) { settingsCategory = reading; SelectSettingsLink(reading); }
             };
             return settingsScroll;

@@ -110,9 +110,15 @@ namespace HeartRateMonitor
                                 }
                                 capture($"smoke-{language}-{mode.ToLowerInvariant()}-settings-category-{category}");
                             }
+                            // Scrolling by hand to the end of the page reads the last section, even though it never reaches the reading line.
+                            settingsLinks[0].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                            await Task.Delay(80); UpdateLayout();
+                            settingsScroll.ScrollToEnd(); await Task.Delay(80); UpdateLayout();
+                            if (settingsCategory != settingsLinks.Length - 1 || settingsLinks[settingsLinks.Length - 1].IsChecked != true)
+                                throw new InvalidOperationException($"Scrolling to the end of Settings must select its last section, not {settingsCategory}.");
                             availableUpdate = null; SetUpdateStatus("");
                             host.Text = previousHost;
-                            File.AppendAllText(checksPath, $"PASS {language}/{mode}: all eight settings sections scroll into view from fixed jump links, fit their width and preserve unsaved edits.{Environment.NewLine}");
+                            File.AppendAllText(checksPath, $"PASS {language}/{mode}: all eight settings sections scroll into view from fixed jump links, fit their width and preserve unsaved edits; the end of the page selects the last section.{Environment.NewLine}");
                             var selected = (TabItem)tabs.Items[3]; selected.ApplyTemplate();
                             var selectedShell = (Border)selected.Template.FindName("Shell", selected);
                             if (!ReferenceEquals(selectedShell.Background, FindResource("SurfaceRaised")) || !ReferenceEquals(selectedShell.BorderBrush, FindResource("Line")) || !ReferenceEquals(selected.Foreground, FindResource("Text")))
