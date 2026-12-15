@@ -11,7 +11,7 @@ namespace HeartRateMonitor
 {
     public sealed partial class MainWindow
     {
-        private TextBlock connection, deviceTitle, advice, bpmText, lastText, oscText, oscDetail, errorText, liveStats, settingsStatus, testStatus;
+        private TextBlock connection, deviceTitle, advice, bpmText, lastText, oscText, oscDetail, errorText, settingsStatus, testStatus;
         private HeartChart liveChart, historyChart;
         private ComboBox devices, themeChoice, languageChoice, retentionChoice, oscTimeoutMode;
         private TextBox host, port, intName, floatName, percentMin, percentMax, testBpm, oscTimeoutSeconds, oscTimeoutInt, oscTimeoutFloat;
@@ -24,6 +24,17 @@ namespace HeartRateMonitor
         private const long LiveMaximumWidth = 3600000;
         // Match the TabControl template's first column and page margin in Theme.xaml.
         private const double SidebarWidth = 208, PagePadding = 32;
+        // Figures use an instrument-style face; meta text such as times uses a monospace face.
+        private const string FigureFont = "Bahnschrift, Segoe UI", MetaFont = "Cascadia Mono, Consolas, Yu Gothic UI";
+        private const double LiveFigureSize = 104, StatFigureSize = 28, StatColumnWidth = 88, LiveSpanPickerWidth = 200;
+        // Monitors show dashes when there is no reading; an em dash in the figure face reads as a bar.
+        private const string NoReading = "--";
+        private TextBlock liveMin, liveAverage, liveMax;
+        private static TextBlock Figure()
+        {
+            var figure = Label(NoReading, StatFigureSize, "Text"); figure.FontFamily = new FontFamily(FigureFont);
+            System.Windows.Documents.Typography.SetNumeralAlignment(figure, FontNumeralAlignment.Tabular); return figure;
+        }
         private static readonly long[] livePresetWidths = { 600000, 1800000, LiveMaximumWidth };
         private long liveWidth = 600000;
         private TimeSpanPicker liveSpanPicker;
@@ -103,11 +114,11 @@ namespace HeartRateMonitor
             historyRevision++; historyBoundsRevision++; historyDebounce.Stop();
             connection = Label(""); deviceTitle = Label(string.IsNullOrWhiteSpace(settings.LastName) ? T("心拍センサー", "Heart-rate sensor") : settings.LastName, 16, "Text");
             advice = Label("", 12); errorText = Label("", 12, "Danger");
-            bpmText = Label("—", 56, "Text"); lastText = Label("", 12);
+            bpmText = Label(NoReading, 56, "Text"); lastText = Label("", 12);
             oscText = Label("", 14, "Text"); oscText.FontWeight = FontWeights.SemiBold;
             oscDetail = Label("", 12); oscDetail.FontFamily = new FontFamily("Cascadia Mono, Consolas, Yu Gothic UI");
             testStatus = Label("", 12); settingsStatus = Label("", 13, "Accent");
-            liveStats = Label("", 12); liveChart = new HeartChart { MinHeight = 210 }; historyChart = new HeartChart { MinHeight = 260 };
+            liveChart = new HeartChart { MinHeight = 210 }; historyChart = new HeartChart { MinHeight = 260 };
             ConfigureChartInteraction(liveChart, false); ConfigureChartInteraction(historyChart, true);
             var previousDevices = devices;
             devices = new ComboBox { MinWidth = 250, MaxWidth = 420, Height = 44, Margin = new Thickness(0, 0, 10, 0) };
@@ -216,14 +227,31 @@ namespace HeartRateMonitor
         private UIElement LiveView()
         {
             livePresets.Clear();
-            bpmText.FontFamily = new FontFamily("Bahnschrift, Segoe UI"); bpmText.FontWeight = FontWeights.Light;
+            // The current reading leads the page, set like a bedside monitor's figure.
+            bpmText.FontFamily = new FontFamily(FigureFont); bpmText.FontWeight = FontWeights.Normal; bpmText.FontSize = LiveFigureSize;
+            // The face's default leading leaves a large gap above the digits; one line is exactly the figure.
+            bpmText.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; bpmText.LineHeight = LiveFigureSize;
             AutomationProperties.SetAutomationId(bpmText, "LiveHeartRate");
-            var bpmLine = Horizontal(bpmText, Label("bpm", 16, "TextMuted")); bpmLine.VerticalAlignment = VerticalAlignment.Center;
-            bpmText.Margin = new Thickness(0, 0, 8, 0);
-            var summary = Stack(lastText, liveStats); summary.Margin = new Thickness(24, 0, 0, 0); summary.VerticalAlignment = VerticalAlignment.Center;
-            liveStats.Margin = new Thickness(0, 6, 0, 0);
-            var title = Heading(T("心拍の推移", "Heart rate trend")); title.Margin = new Thickness(0, 0, 0, 4);
-            var current = Stack(title, Horizontal(bpmLine, summary));
+            // Bahnschrift's baseline sits about a fifth of the line above its bottom; the unit rests on it.
+            var unit = Label("bpm", 20, "TextMuted"); unit.VerticalAlignment = VerticalAlignment.Bottom; unit.Margin = new Thickness(12, 0, 0, 16);
+            var bpmLine = Horizontal(bpmText, unit); bpmLine.Margin = new Thickness(0, 4, 0, 4);
+            lastText.FontFamily = new FontFamily(MetaFont); lastText.SetResourceReference(TextBlock.ForegroundProperty, "TextFaint");
+            var current = Stack(Label(T("現在の心拍数", "Current heart rate"), 13, "TextMuted"), bpmLine, lastText);
+            // Minimum, average and maximum of the visible span, as figures rather than a sentence.
+            var stats = new Grid { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4) };
+            var statNames = new[] { T("最小", "Min"), T("平均", "Avg"), T("最大", "Max") };
+            liveMin = Figure(); liveAverage = Figure(); liveMax = Figure();
+            var statValues = new[] { liveMin, liveAverage, liveMax };
+            for (int i = 0; i < statNames.Length; i++) {
+                stats.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(StatColumnWidth) });
+                var name = Label(statNames[i], 12, "TextFaint"); var cell = Stack(name, statValues[i]);
+                AutomationProperties.SetName(statValues[i], statNames[i]);
+                Grid.SetColumn(cell, i); stats.Children.Add(cell);
+            }
+            AutomationProperties.SetAutomationId(stats, "LiveStatistics");
+            var figureRow = new DockPanel { Margin = new Thickness(0, 0, 0, 24) };
+            DockPanel.SetDock(stats, Dock.Right); figureRow.Children.Add(stats); figureRow.Children.Add(current);
+            var title = Heading(T("心拍の推移", "Heart rate trend")); title.Margin = new Thickness(0); title.VerticalAlignment = VerticalAlignment.Top;
 
             var presets = new StackPanel { Orientation = Orientation.Horizontal };
             var labels = new[] { T("10分", "10 min"), T("30分", "30 min"), T("1時間", "1 hour") };
@@ -237,9 +265,11 @@ namespace HeartRateMonitor
             }
             liveSpanPicker = new TimeSpanPicker("LiveSpanSlider") { Margin = new Thickness(0, 6, 4, 0) };
             liveSpanPicker.WidthChanged += width => { liveWidth = width; liveChart.ClearSelection(); Tick(); };
-            var scale = Stack(Segmented(presets), liveSpanPicker); scale.Margin = new Thickness(24, 0, 0, 0); scale.VerticalAlignment = VerticalAlignment.Center;
-            var chartHeader = new Grid { Margin = new Thickness(0, 0, 0, 12) }; chartHeader.ColumnDefinitions.Add(new ColumnDefinition()); chartHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            chartHeader.Children.Add(current); Grid.SetColumn(scale, 1); chartHeader.Children.Add(scale);
+            liveSpanPicker.Margin = new Thickness(16, 0, 0, 0); liveSpanPicker.Width = LiveSpanPickerWidth; liveSpanPicker.VerticalAlignment = VerticalAlignment.Center;
+            var scale = Horizontal(Segmented(presets), liveSpanPicker); scale.Margin = new Thickness(24, 0, 0, 0); scale.VerticalAlignment = VerticalAlignment.Top;
+            var titleRow = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            DockPanel.SetDock(scale, Dock.Right); titleRow.Children.Add(scale); titleRow.Children.Add(title);
+            var chartHeader = Stack(titleRow, figureRow);
             liveChart.GapMs = ChartBuckets.MinimumGapMilliseconds;
             liveChart.MinHeight = 180; AutomationProperties.SetAutomationId(liveChart, "LiveChart");
             var chartContent = new Grid(); chartContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); chartContent.RowDefinitions.Add(new RowDefinition { MinHeight = 180 }); chartContent.Children.Add(chartHeader); Grid.SetRow(liveChart, 1); chartContent.Children.Add(liveChart);

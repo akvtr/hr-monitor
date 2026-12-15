@@ -224,16 +224,19 @@ namespace HeartRateMonitor
             liveChart.Average = visible.Count > 0 ? (double?)visible.Average(p => p.Bpm) : null;
             liveChart.Points = visible; liveChart.From = now - liveWidth; liveChart.To = now; liveChart.InvalidateVisual();
             if (liveChart.SelectedRange != null && liveChart.SelectedRange.To <= liveChart.From) liveChart.ClearSelection();
-            liveStats.Text = visible.Count > 0 ? T($"最小 {visible.Min(p => p.Bpm):0}   平均 {liveChart.Average:0.0}   最大 {visible.Max(p => p.Bpm):0} bpm", $"Min {visible.Min(p => p.Bpm):0}   Avg {liveChart.Average:0.0}   Max {visible.Max(p => p.Bpm):0} bpm") : T("最小 —   平均 —   最大 —", "Min —   Avg —   Max —");
+            // Heart rates are whole beats per minute, so the average is shown the same way as its neighbours.
+            liveMin.Text = visible.Count > 0 ? visible.Min(p => p.Bpm).ToString("0") : NoReading;
+            liveAverage.Text = visible.Count > 0 ? liveChart.Average.Value.ToString("0") : NoReading;
+            liveMax.Text = visible.Count > 0 ? visible.Max(p => p.Bpm).ToString("0") : NoReading;
             bool fresh = latest != null && now - latest.UnixMs <= 5000 && IsConnecting && !stopping;
-            bpmText.Text = fresh && latest.Bpm > 0 && latest.Contact != false ? latest.Bpm.ToString() : "—";
+            bpmText.Text = fresh && latest.Bpm > 0 && latest.Contact != false ? latest.Bpm.ToString() : NoReading;
             lastText.Text = latest == null ? T("受信待ち", "Awaiting samples") : fresh ? DateTimeOffset.FromUnixTimeMilliseconds(latest.UnixMs).LocalDateTime.ToString("HH:mm:ss") + " · " + (latest.Contact == false ? T("未装着", "No contact") : T("受信", "Received")) : T($"最終受信から {(now - latest.UnixMs) / 1000} 秒", $"Last sample {(now - latest.UnixMs) / 1000}s ago");
             if (!fresh && state.Phase == ConnectionPhase.Receiving) SetState(new ConnectionUpdate { Phase = ConnectionPhase.NoSignal, Problem = ConnectionProblem.NoData });
             scanButton.IsEnabled = !closing && !stopping && !scanning && !IsConnecting;
             devices.IsEnabled = scanButton.IsEnabled; connectButton.IsEnabled = scanButton.IsEnabled && devices.SelectedItem != null;
             autoButton.IsEnabled = scanButton.IsEnabled; retryButton.IsEnabled = !closing && !stopping;
             stopButton.IsEnabled = !closing && !stopping && (IsConnecting || scanning);
-            UpdateOsc(); tray?.SetStatus(bpmText.Text == "—" ? ConnectionUpdate.Name(state.Phase) : bpmText.Text + " bpm");
+            UpdateOsc(); tray?.SetStatus(bpmText.Text == NoReading ? ConnectionUpdate.Name(state.Phase) : bpmText.Text + " bpm");
         }
         private void UpdateOsc()
         {
