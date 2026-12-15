@@ -155,7 +155,7 @@ namespace HeartRateMonitor
             if (range == null) return;
             try {
                 var dialog = new SaveFileDialog {
-                    Title = analysis ? T("分析区間をCSV出力", "Export analysis interval to CSV") : T("表示期間をCSV出力", "Export displayed range to CSV"),
+                    Title = analysis ? T("選択区間をCSV出力", "Export selected interval to CSV") : T("表示期間をCSV出力", "Export displayed range to CSV"),
                     FileName = (analysis ? "heartrate-interval-" : "heartrate-") + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".csv",
                     Filter = "CSV (*.csv)|*.csv", AddExtension = true, DefaultExt = ".csv"
                 };

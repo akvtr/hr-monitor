@@ -63,9 +63,9 @@ namespace HeartRateMonitor
 
             exportButton = Button(T("表示期間をCSV出力", "Export range to CSV"), ExportClicked, primary: true, id: "HistoryExport", width: 196); exportButton.Margin = new Thickness(16, 0, 0, 0); exportButton.IsEnabled = false;
             exportButton.ToolTip = T("表示期間に含まれる全測定値を書き出します。", "Exports every sample in the displayed range.");
-            analysisExportButton = Button(T("分析区間をCSV出力", "Export interval to CSV"), AnalysisExportClicked, id: "HistoryAnalysisExport", width: 196);
+            analysisExportButton = Button(T("選択区間をCSV出力", "Export interval to CSV"), AnalysisExportClicked, id: "HistoryAnalysisExport", width: 196);
             analysisExportButton.Margin = new Thickness(12, 0, 0, 0); analysisExportButton.IsEnabled = false;
-            analysisExportButton.ToolTip = T("グラフでドラッグして区間を選択すると、その区間の全測定値を書き出せます。", "Drag on the chart to select an analysis interval, then export every sample in that interval.");
+            analysisExportButton.ToolTip = T("グラフでドラッグして区間を選択すると、その区間の全測定値を書き出せます。", "Drag on the chart to select an interval, then export every sample in that interval.");
             foreach (var action in new[] { latest, historyBack, historyForward, exportButton, analysisExportButton }) {
                 action.Style = (Style)FindResource("ConnectionAction");
                 action.Height = 36;
