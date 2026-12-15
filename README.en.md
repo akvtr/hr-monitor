@@ -541,7 +541,7 @@ If settings cannot be loaded, the app shows a warning and starts with OSC disabl
 - The GitHub Releases API is asked for the newest final release. Prereleases are not offered.
 - A failed automatic check is only logged. A failure is shown on screen only after **Check now**. Automatic checks do not run while settings cannot be loaded.
 - Saving with automatic checks newly turned on, or saving over settings that could not be loaded, checks once right away.
-- The release notes are shown formatted from their Markdown (headings, lists, bold, code). Links show only their text; use **Open release page** to see the release on GitHub.
+- The release notes are shown formatted from their Markdown (headings, lists, bold, code, quotes, GitHub alerts, tables and more). Links and images show only their text, and HTML tags are removed; use **Open release page** to see the release on GitHub.
 - The downloaded ZIP is used only if it matches the size and SHA-256 published by GitHub and the EXE inside has the same version as the release. A release without this information is offered for manual update only.
 - This detects damaged or substituted files. The EXE is not code-signed, however, so a compromise of the publisher's GitHub account itself would not be detected.
 - The running EXE is renamed with `.old` added, and the new EXE takes its place. The previous version is put back if the replacement fails or the new EXE cannot be started. Problems after it has started are not rolled back automatically.

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -17,7 +18,7 @@ namespace HeartRateMonitor
         private const int SettingsPage = 3, UpdateSettingsCategory = 7;
         private const double UpdateNotesHeight = 120;
         private const double NotesCornerRadius = 8, NotesTextSize = 12, NotesHeadingSize = 14, NotesSubheadingSize = 13;
-        private const double NotesBlockGap = 4, NotesHeadingGap = 10, NotesListIndent = 16, NotesMarkerWidth = 14, NotesMarkerGap = 4;
+        private const double NotesBlockGap = 4, NotesHeadingGap = 10, NotesListIndent = 16, NotesMarkerWidth = 14, NotesMarkerGap = 4, NotesQuoteBar = 3;
         private const string NotesCodeFont = "Cascadia Mono, Consolas, Yu Gothic UI";
         private readonly UpdateService updates;
         private readonly DispatcherTimer updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(24) };
@@ -94,9 +95,7 @@ namespace HeartRateMonitor
             updateNotes.Tag = markdown;
             updateNotes.Children.Clear();
             foreach (var block in ReleaseNotes.Parse(markdown)) {
-                var text = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = NotesTextSize };
-                text.SetResourceReference(TextBlock.ForegroundProperty, "Text");
-                foreach (var span in block.Spans) text.Inlines.Add(NoteRun(span));
+                var text = NoteText(block.Spans);
                 double top = updateNotes.Children.Count == 0 ? 0 : NotesBlockGap;
                 switch (block.Kind) {
                     case ReleaseNoteKind.Heading:
@@ -119,12 +118,62 @@ namespace HeartRateMonitor
                         var code = new Border { Child = text, Padding = new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(4), Margin = new Thickness(0, top, 0, 0) };
                         code.SetResourceReference(Border.BackgroundProperty, "SurfaceAlt"); updateNotes.Children.Add(code);
                         break;
+                    case ReleaseNoteKind.Quote:
+                        string color = block.Alert == null ? "Line" : AlertColor(block.Alert);
+                        var quoted = new StackPanel();
+                        if (block.Alert != null) {
+                            var label = new TextBlock { Text = AlertLabel(block.Alert), FontSize = NotesTextSize, FontWeight = FontWeights.SemiBold };
+                            label.SetResourceReference(TextBlock.ForegroundProperty, color); quoted.Children.Add(label);
+                        }
+                        if (block.Alert == null) text.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
+                        quoted.Children.Add(text);
+                        var quote = new Border { Child = quoted, BorderThickness = new Thickness(NotesQuoteBar, 0, 0, 0), Padding = new Thickness(10, 2, 0, 2), Margin = new Thickness(0, top, 0, 0) };
+                        quote.SetResourceReference(Border.BorderBrushProperty, color); updateNotes.Children.Add(quote);
+                        break;
+                    case ReleaseNoteKind.Table:
+                        var table = NoteTable(block.Rows); table.Margin = new Thickness(0, top, 0, 0); updateNotes.Children.Add(table);
+                        break;
                     default:
                         text.Margin = new Thickness(0, top, 0, 0); updateNotes.Children.Add(text);
                         break;
                 }
             }
         }
+
+        private static TextBlock NoteText(IEnumerable<ReleaseNoteSpan> spans)
+        {
+            var text = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = NotesTextSize };
+            text.SetResourceReference(TextBlock.ForegroundProperty, "Text");
+            foreach (var span in spans) text.Inlines.Add(NoteRun(span));
+            return text;
+        }
+
+        // Columns share the width equally and cells wrap, because the notes only scroll vertically.
+        private static Grid NoteTable(IReadOnlyList<IReadOnlyList<IReadOnlyList<ReleaseNoteSpan>>> rows)
+        {
+            var table = new Grid();
+            for (int column = 0; column < rows[0].Count; column++) table.ColumnDefinitions.Add(new ColumnDefinition());
+            for (int row = 0; row < rows.Count; row++) {
+                table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                for (int column = 0; column < rows[row].Count; column++) {
+                    var text = NoteText(rows[row][column]);
+                    if (row == 0) text.FontWeight = FontWeights.SemiBold;
+                    var cell = new Border { Child = text, Padding = new Thickness(6, 4, 6, 4), BorderThickness = new Thickness(0, 0, 0, 1) };
+                    cell.SetResourceReference(Border.BorderBrushProperty, "Line");
+                    if (row == 0) cell.SetResourceReference(Border.BackgroundProperty, "SurfaceAlt");
+                    Grid.SetRow(cell, row); Grid.SetColumn(cell, column); table.Children.Add(cell);
+                }
+            }
+            return table;
+        }
+
+        // GitHub alert types mapped to the theme's status colours; NOTE and IMPORTANT use the accent.
+        private static string AlertColor(string alert) =>
+            alert == ReleaseNotes.WarningAlert ? "Warning" : alert == ReleaseNotes.CautionAlert ? "Danger" : alert == ReleaseNotes.TipAlert ? "Success" : "Accent";
+
+        private static string AlertLabel(string alert) =>
+            alert == ReleaseNotes.WarningAlert ? T("警告", "Warning") : alert == ReleaseNotes.CautionAlert ? T("注意", "Caution")
+            : alert == ReleaseNotes.TipAlert ? T("ヒント", "Tip") : alert == ReleaseNotes.ImportantAlert ? T("重要", "Important") : T("注記", "Note");
 
         private static Run NoteRun(ReleaseNoteSpan span)
         {

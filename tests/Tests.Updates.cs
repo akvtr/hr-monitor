@@ -71,6 +71,24 @@ internal static partial class Tests
             "bold text may contain code");
         Check(spans.Single(span => span.Text == "italic").Emphasis && !spans.Single(span => span.Text == "the page").Strong, "emphasis and links are recognised");
         Check(!plain(new ReleaseNoteBlock(ReleaseNoteKind.Paragraph, 0, null, spans)).Contains("example.invalid/a"), "a link shows only its text, never its address");
+
+        var quotes = ReleaseNotes.Parse("> Plain quote\n> - quoted item\n\n> [!warning]\n> Back up first.\n\n> [!TIP]");
+        Check(quotes.Count == 3 && quotes[0].Kind == ReleaseNoteKind.Quote && quotes[0].Alert == null && plain(quotes[0]) == "Plain quote\n" + ReleaseNotes.Bullet + " quoted item",
+            "a quote keeps its lines and shows its items with bullets");
+        Check(quotes[1].Alert == ReleaseNotes.WarningAlert && plain(quotes[1]) == "Back up first." && quotes[2].Alert == ReleaseNotes.TipAlert && quotes[2].Spans.Count == 0,
+            "a GitHub alert keeps its type, in any case, even without text");
+
+        var tables = ReleaseNotes.Parse("| Setting | Default |\n|:--|--:|\n| **Port** | 9000 |\n| Host \\| name |\n| A | B | extra |\nAfter the table\n\nnot | a table\nnext line");
+        var table = tables[0];
+        Check(tables.Count == 3 && table.Kind == ReleaseNoteKind.Table && table.Rows.Count == 4 && table.Rows.All(row => row.Count == 2), "a table keeps its rows at the header's width");
+        Func<int, int, string> cell = (row, column) => string.Concat(table.Rows[row][column].Select(span => span.Text));
+        Check(cell(0, 0) == "Setting" && cell(1, 0) == "Port" && table.Rows[1][0].Single().Strong && cell(1, 1) == "9000", "table cells keep their inline formatting");
+        Check(cell(2, 0) == "Host | name" && cell(2, 1) == "" && cell(3, 1) == "B", "escaped pipes stay in a cell, and missing and extra cells are evened out");
+        Check(plain(tables[1]) == "After the table" && plain(tables[2]) == "not | a table\nnext line", "a table ends at a line without cells, and pipes alone make no table");
+
+        var html = ReleaseNotes.Parse("<details>\n<summary>More</summary>\n\nBody<br>line &amp; ***both*** ![screenshot](https://example.invalid/a.png)![](https://example.invalid/b.png)\n</details>");
+        Check(html.Count == 2 && plain(html[0]) == "More" && plain(html[1]) == "Body\nline & both screenshot", "HTML tags are dropped, breaks and entities are kept, and images show their text");
+        Check(html[1].Spans.Single(span => span.Text == "both").Strong && html[1].Spans.Single(span => span.Text == "both").Emphasis, "triple asterisks make bold italic text");
     }
 
     private static string ShownText(DependencyObject element) => element is TextBlock text ? string.Concat(text.Inlines.OfType<System.Windows.Documents.Run>().Select(run => run.Text)) + "\n"
