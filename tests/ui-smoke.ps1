@@ -17,6 +17,8 @@ try {
         $store.Add($row)
     }
 } finally { $store.Dispose() }
+# UI automation must not depend on GitHub or on which release is the newest.
+[IO.File]::WriteAllText((Join-Path $dataPath 'settings.json'), '{"AutoUpdateCheck":false}')
 $appProcess = Start-Process -FilePath $appPath -ArgumentList @('--data-dir', ('"' + $dataPath + '"')) -WindowStyle Hidden -PassThru
 try {
     $window = $null
@@ -240,7 +242,7 @@ try {
         $option.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     }
     $contentsBounds = (Find-Control 'SettingsCategory0').Current.BoundingRectangle
-    for ($category = 0; $category -lt 7; $category++) {
+    for ($category = 0; $category -lt 8; $category++) {
         $categoryControl = Find-Control ('SettingsCategory' + $category)
         $categoryControl.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         Start-Sleep -Milliseconds 100
@@ -248,7 +250,7 @@ try {
         if ((Find-Control 'SettingsCategory0').Current.BoundingRectangle.Top -ne $contentsBounds.Top) { throw 'Settings contents moved with the form.' }
     }
     (Find-Control 'SettingsCategory2').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    Write-Output 'PASS all seven settings categories switch content and stay fixed'
+    Write-Output 'PASS all eight settings categories switch content and stay fixed'
     $selectedRetention = (Find-Control 'RetentionChoice').GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
     if ($selectedRetention[0].Current.Name -ne '無期限') { throw 'Retention should default to unlimited.' }
     Select-Retention '7日'

@@ -41,9 +41,9 @@ namespace HeartRateMonitor
         private static string T(string ja, string en) => Words.T(ja, en);
 
         public MainWindow(string dataFolder) : this(dataFolder, new AppLog(dataFolder)) { }
-        internal MainWindow(string dataFolder, AppLog appLog)
+        internal MainWindow(string dataFolder, AppLog appLog, UpdateService updates = null)
         {
-            this.appLog = appLog;
+            this.appLog = appLog; this.updates = updates ?? new UpdateService();
             folder = dataFolder; database = Path.Combine(folder, "heartrate.db"); settingsPath = Path.Combine(folder, "settings.json");
             history = new HistoryRepository(database);
             appLog.Add(LogLevel.Info, LogCategory.App, "Heart Rate Monitor " + AppVersion.Product + Words.Log(" / 起動 · ", " / startup · ") + Environment.OSVersion.ToString());
@@ -91,6 +91,7 @@ namespace HeartRateMonitor
                 tray = new TrayHost(() => Ui(RestoreWindow), () => Ui(StartAutomatic), () => Ui(() => StopClicked(null, null)), () => Ui(ExitApplication));
                 if (!smokeTest && settings.AutoConnect) StartAutomatic();
                 if (!smokeTest) sleepMonitor.Start();
+                if (!smokeTest) StartUpdateChecks();
             };
             if (warning != null) errorText.Text = warning;
             Tick();
@@ -106,19 +107,19 @@ namespace HeartRateMonitor
         public void ExitApplication() { exitRequested = true; Close(); }
         private void BeginShutdown()
         {
-            closing = true; closingToken.Cancel(); scanCancellation?.Cancel(); timer.Stop(); logTimer.Stop(); historyDebounce.Stop();
+            closing = true; closingToken.Cancel(); scanCancellation?.Cancel(); timer.Stop(); logTimer.Stop(); historyDebounce.Stop(); updateTimer.Stop();
             _ = sleepMonitor.StopAsync();
             SystemEvents.UserPreferenceChanged -= SystemThemeChanged;
         }
         public void EndSession()
         {
-            BeginShutdown();
+            BeginShutdown(); RestartRequested = false;
             appLog.Add(LogLevel.Info, LogCategory.App, Words.Log("Windowsの終了に伴う終了処理を開始しました。", "Session shutdown started."));
             bluetooth.Received -= engine.Accept;
             // Discovery continuations may need the UI dispatcher. Do not synchronously
             // wait for them during Windows session shutdown; only wait for independent disk work.
             _ = automatic.StopAsync(); _ = bluetooth.StopAsync();
-            try { Task.Run(() => Task.WhenAll(engine.StopAsync(), sleepMonitor.StopAsync(), historyExport, sleepLabelWrite)).GetAwaiter().GetResult(); }
+            try { Task.Run(() => Task.WhenAll(engine.StopAsync(), sleepMonitor.StopAsync(), historyExport, sleepLabelWrite, updateWork)).GetAwaiter().GetResult(); }
             catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.App, Words.Log("Windowsの終了に伴う終了処理に失敗しました: ", "Session shutdown: ") + LogText.Message(ex), ex); }
             appLog.Add(LogLevel.Info, LogCategory.App, Words.Log("Windowsの終了に伴う終了処理が完了しました。", "Session shutdown completed."));
             tray?.Dispose(); canClose = true;
@@ -264,7 +265,7 @@ namespace HeartRateMonitor
             appLog.Add(LogLevel.Info, LogCategory.App, Words.Log("終了処理を開始しました。", "Shutdown started."));
             try { await Task.WhenAll(automatic.StopAsync(), bluetooth.StopAsync(), manualSearch); }
             catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Connection, Words.Log("接続の終了処理に失敗しました: ", "Connection shutdown: ") + LogText.Message(ex), ex); }
-            try { await Task.WhenAll(historyExport, sleepLabelWrite); }
+            try { await Task.WhenAll(historyExport, sleepLabelWrite, updateWork); }
             catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.App, Words.Log("データ処理の終了に失敗しました: ", "Data operation shutdown: ") + LogText.Message(ex), ex); }
             // Drain accepted readings even when a connection or discovery task failed to stop.
             try { await Task.WhenAll(engine.StopAsync(), sleepMonitor.StopAsync()); }

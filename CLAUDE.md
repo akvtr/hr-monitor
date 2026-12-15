@@ -20,6 +20,7 @@ These instructions apply to the entire repository. Keep this file in English.
   - `RecordingEngine`: recording coordination.
   - `Store` and its partial files: persistence using Windows `winsqlite3.dll`.
   - `OscSender`: VRChat OSC parameter transmission.
+  - `UpdateService`, `UpdateRelease`, and `UpdateDownload`: release checks, verification, and EXE replacement. `ReleaseNotes` reads release-note Markdown for display.
   - `MainWindow.*` and chart controls: UI. Keep communication, recording, and persistence responsibilities in their respective components.
   - `Theme.xaml`: shared colors and theme resources.
   - `AppIcon.xaml`: application icon definition.
@@ -138,9 +139,15 @@ BluetoothMonitor.Received -> RecordingEngine.Accept -> bounded queue -> worker: 
 - Text is inline at the call site as `Words.T("日本語", "English")`; there are no resource files. Changing language rebuilds the UI with `BuildUi()`, so view state that must survive cannot live only in controls. Log text carries both languages: log files are always English, while the log page follows the display language. Pass `Words.Log("日本語", "English")` to the log, use `LogText.Message(ex)` instead of `ex.Message`, and create exceptions with localized messages through `Words.Error`, `WithLogText`, or `WithEnglishLogText`.
 - Reference colors with `SetResourceReference` and keys from `Theme.xaml`. `HeartChart` and `SleepRhythmChart` draw in `OnRender`, so they must be invalidated on theme change; add any new custom-drawn chart to `MainWindow.ApplyThemeTransition`.
 
+### Updates
+
+- Installed copies find releases through the `vX.Y.Z` tag, the `HeartRateMonitor-win-x64.zip` asset, and `HeartRateMonitor.exe` at its root, whose product version must equal the tag. Changing any of these breaks updating from versions already in use.
+- `UpdateService` renames the running EXE to `.old` before placing the new one. `App.Main` starts the new process only after `App.Run` has disposed the instance mutex.
+- Tests inject the download and the executable path. Never let tests or UI automation contact GitHub.
+
 ### Shutdown
 
-There are two shutdown paths: `MainWindow.OnClosing` (async) and `MainWindow.EndSession` (blocking, for Windows session end). New background disk work must be tracked as a `Task` and awaited in **both**, as `historyExport` and `sleepLabelWrite` are, so that exit does not abandon it.
+There are two shutdown paths: `MainWindow.OnClosing` (async) and `MainWindow.EndSession` (blocking, for Windows session end). New background disk work must be tracked as a `Task` and awaited in **both**, as `historyExport`, `sleepLabelWrite`, and `updateWork` are, so that exit does not abandon it.
 
 ## Product Requirements
 

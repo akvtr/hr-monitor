@@ -15,7 +15,7 @@ New-Item -ItemType Directory -Force $out | Out-Null
 $iconPath = Join-Path $out 'AppIcon.ico'
 & (Join-Path $root 'tools\generate-app-icon.ps1') -OutputPath $iconPath
 if (!(Test-Path $iconPath)) { throw 'Application icon generation failed.' }
-$refs = @('mscorlib.dll','System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Forms.dll','System.Xaml.dll','System.Xml.dll','System.Runtime.Serialization.dll','System.Runtime.WindowsRuntime.dll','System.Web.Extensions.dll','WPF\WindowsBase.dll','WPF\PresentationCore.dll','WPF\PresentationFramework.dll') | ForEach-Object { '/reference:' + (Join-Path $framework $_) }
+$refs = @('mscorlib.dll','System.dll','System.Core.dll','System.IO.Compression.dll','System.Drawing.dll','System.Windows.Forms.dll','System.Xaml.dll','System.Xml.dll','System.Runtime.Serialization.dll','System.Runtime.WindowsRuntime.dll','System.Web.Extensions.dll','WPF\WindowsBase.dll','WPF\PresentationCore.dll','WPF\PresentationFramework.dll') | ForEach-Object { '/reference:' + (Join-Path $framework $_) }
 $refs += '/reference:' + $metadata.FullName
 $facades = @('System.Runtime','System.Runtime.InteropServices.WindowsRuntime','System.ObjectModel')
 foreach ($name in $facades) {

@@ -96,7 +96,7 @@ namespace HeartRateMonitor
                 new Border { Height = 18 }, LogStorageControls());
             var sections = new Grid { VerticalAlignment = VerticalAlignment.Top };
             AutomationProperties.SetAutomationId(sections, "SettingsSections");
-            settingsSections = new FrameworkElement[] { generalSection, sensorSection, storageSection, oyasumiSection, oscSection, valuesSection, (FrameworkElement)OscTestControls() };
+            settingsSections = new FrameworkElement[] { generalSection, sensorSection, storageSection, oyasumiSection, oscSection, valuesSection, (FrameworkElement)OscTestControls(), (FrameworkElement)UpdateView() };
             for (int index = 0; index < settingsSections.Length; index++) {
                 var section = settingsSections[index];
                 section.Visibility = index == settingsCategory ? Visibility.Visible : Visibility.Collapsed;
@@ -131,6 +131,7 @@ namespace HeartRateMonitor
                 if (!int.TryParse(percentMin.Text, out value)) throw Words.Error(message => new ArgumentException(message), "最小心拍数は整数で入力してください。", "Minimum heart rate must be an integer."); next.PercentMin = value;
                 if (!int.TryParse(percentMax.Text, out value)) throw Words.Error(message => new ArgumentException(message), "最大心拍数は整数で入力してください。", "Maximum heart rate must be an integer."); next.PercentMax = value;
                 next.OscEnabled = oscEnabled.IsChecked == true; next.AutoConnect = autoConnect.IsChecked == true; next.AutoReconnect = autoReconnect.IsChecked == true; next.CloseToTray = closeToTray.IsChecked == true;
+                next.AutoUpdateCheck = autoUpdateCheck.IsChecked == true;
                 next.OscZeroOnTimeout = oscTimeoutMode.SelectedIndex == 1;
                 if (!int.TryParse(oscTimeoutSeconds.Text, out value)) throw Words.Error(message => new ArgumentException(message), "無受信時間は整数で入力してください。", "Receive timeout must be an integer."); next.OscTimeoutSeconds = value;
                 if (!int.TryParse(oscTimeoutInt.Text, out value)) throw Words.Error(message => new ArgumentException(message), "Int代替値は整数で入力してください。", "Int fallback must be an integer."); next.OscTimeoutInt = value;
@@ -144,10 +145,14 @@ namespace HeartRateMonitor
                 next.OyasumiQueryPort = value;
                 next.SleepDayBoundaryHour = sleepBoundaryChoice.SelectedIndex;
                 next.Validate(); next.Save(settingsPath, keepBackup: !settingsLoadFailed);
+                // Unreadable settings suspended automatic checks, so saving resumes them just like turning them on.
+                bool updateChecksStarted = next.AutoUpdateCheck && (!settings.AutoUpdateCheck || settingsLoadFailed);
                 settingsLoadFailed = false;
                 appLog.Add(LogLevel.Info, LogCategory.Settings, Words.Log("設定を保存しました: ", "Settings saved: ") + DescribeSettings(next));
                 settings = next; engine.Configure(next); sleepMonitor.Configure(next); Words.Language = next.Language;
                 BuildUi(); ApplyThemeTransition(true); tray?.Refresh(); Tick(); settingsStatus.Text = T("設定を保存・適用しました。", "Settings saved and applied.");
+                // Otherwise the first check would wait for the next daily timer tick.
+                if (updateChecksStarted && !smokeTest) _ = CheckForUpdates(false);
             } catch (Exception ex) { appLog.Add(LogLevel.Warning, LogCategory.Settings, Words.Log("設定を適用できませんでした。", "Settings were not applied."), ex); settingsStatus.Text = T("保存できません: ", "Could not save: ") + ex.Message; }
         }
         private static string RetentionNotice(int days) => days == 0 ? T("保存期間: 無期限", "Retention: unlimited") :

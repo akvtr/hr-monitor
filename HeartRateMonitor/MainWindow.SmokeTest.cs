@@ -75,8 +75,17 @@ namespace HeartRateMonitor
                                 !autoReconnect.IsDescendantOf(settingsSections[1]) || !retentionChoice.IsDescendantOf(settingsSections[2]) ||
                                 !oyasumiEnabled.IsDescendantOf(settingsSections[3]) || !oyasumiPort.IsDescendantOf(settingsSections[3]) ||
                                 !host.IsDescendantOf(settingsSections[4]) || !percentMin.IsDescendantOf(settingsSections[5]) ||
-                                !oscTimeoutMode.IsDescendantOf(settingsSections[5]) || !testButton.IsDescendantOf(settingsSections[6]))
-                                throw new InvalidOperationException("Settings must group general behavior, sensors, storage, OyasumiVR and OSC controls by purpose.");
+                                !oscTimeoutMode.IsDescendantOf(settingsSections[5]) || !testButton.IsDescendantOf(settingsSections[6]) ||
+                                !autoUpdateCheck.IsDescendantOf(settingsSections[UpdateSettingsCategory]))
+                                throw new InvalidOperationException("Settings must group general behavior, sensors, storage, OyasumiVR, OSC and update controls by purpose.");
+                            // Long isolated notes and a long message exercise the tallest update layout without network access.
+                            // The varied formatting comes first, where the captured notes box shows it.
+                            availableUpdate = new UpdateRelease("99.0.0", "<!-- ISOLATED SMOKE TEST -->\r\n## Added\r\n\r\n- Added **bold**, *italic*, `code` and [linked](https://example.invalid) text.\r\n  - Added a nested item.\r\n" +
+                                "100. Added an item with a three-digit number.\r\n\r\n> [!WARNING]\r\n> Back up the data folder first.\r\n\r\n| Setting | Default |\r\n| --- | --- |\r\n| Port | 9000 |\r\n\r\n> A plain quote.\r\n\r\n" +
+                                "### Fixed\r\n\r\n" + string.Join("\r\n", Enumerable.Repeat("- Fixed a sample release note that is long enough to wrap onto a second line in the narrow window.", 20)) +
+                                "\r\n\r\n<details><summary>Details</summary>\r\n\r\n```\r\ncode block\r\n```\r\n\r\n</details>\r\n\r\n---\r\n\r\nA closing paragraph.", 1, new string('0', 64));
+                            SetUpdateStatus(Words.Log("更新できませんでした: ダウンロードしたファイルを検証できませんでした。 現在のバージョンを引き続き使えます。手動で更新するにはリリースページを開いてください。",
+                                "Could not update: The downloaded file could not be verified. You can keep using the current version. To update manually, open the release page."), "Danger");
                             string previousHost = host.Text; host.Text = "127.0.0.3";
                             var navigationPosition = settingsLinks[0].TranslatePoint(new Point(), this);
                             for (int category = 0; category < settingsLinks.Length; category++) {
@@ -95,8 +104,9 @@ namespace HeartRateMonitor
                                     throw new InvalidOperationException($"Settings category {category} must fit without scrolling: bottom {sectionBottom}, footer {footerTop}, desired width {section.DesiredSize.Width}, actual {section.ActualWidth}.");
                                 capture($"smoke-{language}-{mode.ToLowerInvariant()}-settings-category-{category}");
                             }
+                            availableUpdate = null; SetUpdateStatus("");
                             host.Text = previousHost;
-                            File.AppendAllText(checksPath, $"PASS {language}/{mode}: all seven settings categories replace content, fit without scrolling, keep navigation fixed and preserve unsaved edits.{Environment.NewLine}");
+                            File.AppendAllText(checksPath, $"PASS {language}/{mode}: all eight settings categories replace content, fit without scrolling, keep navigation fixed and preserve unsaved edits.{Environment.NewLine}");
                             var selected = (TabItem)tabs.Items[3]; selected.ApplyTemplate();
                             var selectedShell = (Border)selected.Template.FindName("Shell", selected);
                             var selectedLine = (Border)selected.Template.FindName("SelectedLine", selected);

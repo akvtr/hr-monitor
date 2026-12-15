@@ -30,7 +30,8 @@ internal static partial class Tests
                 File.Copy(path, path + ".bak");
                 File.WriteAllText(path, "{\"Port\":0,\"Language\":\"en\",\"AutoConnect\":false,\"OyasumiEnabled\":false}");
                 byte[] invalid = File.ReadAllBytes(path), backup = File.ReadAllBytes(path + ".bak");
-                window = new MainWindow(directory);
+                // Saving over unreadable settings starts an update check, which must stay offline.
+                window = new MainWindow(directory, new AppLog(directory), OfflineUpdates(directory));
                 Check(!((Settings)settingsField.GetValue(window)).OscEnabled, "settings recovery starts with OSC disabled after invalid settings");
                 for (ulong address = 1; address <= 2; address++) {
                     connect(new DeviceChoice { Address = address, Name = "ISOLATED RECOVERY SENSOR", DeviceId = "recovery-device-" + address });

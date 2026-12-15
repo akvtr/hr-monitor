@@ -72,6 +72,8 @@ namespace HeartRateMonitor
             layout.Children.Add(title);
             var theme = CreateThemeButton(); WindowChrome.SetIsHitTestVisibleInChrome(theme, true);
             Grid.SetColumn(theme, 1); layout.Children.Add(theme);
+            var notice = CreateUpdateNotice(); WindowChrome.SetIsHitTestVisibleInChrome(notice, true);
+            Grid.SetColumn(notice, 2); layout.Children.Add(notice);
             var controls = new StackPanel { Orientation = Orientation.Horizontal };
             controls.Children.Add(WindowButton("M2,7 L12,7", T("最小化", "Minimize"), "MinimizeWindow", (s, e) => WindowState = WindowState.Minimized));
             maximizeButton = WindowButton("M2,2 L12,2 12,12 2,12 Z", "", "MaximizeWindow", (s, e) => {

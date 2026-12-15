@@ -202,7 +202,7 @@ namespace HeartRateMonitor
             var toolbar = CreateWindowToolbar(); DockPanel.SetDock(toolbar, Dock.Top);
             shell.Children.Add(toolbar); shell.Children.Add(root);
             Content = shell; tabs.SelectedIndex = Math.Min(selectedPage, tabs.Items.Count - 1);
-            RenderConnection(); Tick();
+            RenderConnection(); RenderUpdate(); Tick();
         }
         private UIElement LiveView()
         {

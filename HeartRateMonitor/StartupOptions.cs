@@ -14,9 +14,13 @@ namespace HeartRateMonitor
         internal string InstanceKey { get; }
         internal bool SmokeTest { get; }
         internal bool Compact { get; }
+        // A restarted instance must keep using the same data folder.
+        internal string RestartArguments { get; }
 
-        private StartupOptions(string directory, bool smokeTest, bool compact)
+        private StartupOptions(string directory, bool explicitDirectory, bool smokeTest, bool compact)
         {
+            // The trailing backslash of a volume root would escape the closing quote.
+            RestartArguments = explicitDirectory ? "--data-dir \"" + directory + (directory.EndsWith("\\", StringComparison.Ordinal) ? "\\" : "") + "\"" : "";
             DataDirectory = directory; SmokeTest = smokeTest; Compact = compact;
             using (var sha = SHA256.Create())
                 InstanceKey = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(directory.ToUpperInvariant()))).Replace("-", "");
@@ -45,7 +49,7 @@ namespace HeartRateMonitor
             }
             if (smokeTest && (!explicitDirectory || string.Equals(directory, normal, StringComparison.OrdinalIgnoreCase)))
                 throw new ArgumentException(Words.T("スモークテストには --data-dir で通常と異なる保存先を指定してください。", "Smoke tests require --data-dir pointing to an isolated directory."));
-            return new StartupOptions(directory, smokeTest, compact);
+            return new StartupOptions(directory, explicitDirectory, smokeTest, compact);
         }
 
         private static string NormalizeDirectory(string path, Func<string, string> readLongPath)
