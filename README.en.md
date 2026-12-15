@@ -197,9 +197,9 @@ Select a label in **Records**, press **Delete label…**, and check its date and
 
 ## Settings Overview
 
-Choose a category on the left, make your changes, and press **Save & apply**. Unsaved input is kept when you switch screens.
+All settings are on one page. Use the section names at the top to jump to a section, make your changes, and press **Save & apply**. Unsaved input is kept when you switch screens.
 
-| Category | What you can set |
+| Section | What you can set |
 | --- | --- |
 | General | Theme, display language, and whether the close button keeps the app in the tray |
 | Heart-rate sensor | Automatic connection on startup and reconnection after disconnection |

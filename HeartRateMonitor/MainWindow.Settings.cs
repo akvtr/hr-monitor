@@ -9,6 +9,8 @@ namespace HeartRateMonitor
 {
     public sealed partial class MainWindow
     {
+        // Form lines longer than this are hard to scan; sections keep room for their two-column fields.
+        private const double SettingsContentWidth = 720, SettingsSectionPadding = 24;
         private UIElement OscTestControls()
         {
             testBpm = new TextBox { Text = "80", Width = 82, Height = 44, VerticalContentAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 10, 0), ToolTip = T("テスト心拍数 / bpm", "Test heart rate / bpm") };
@@ -94,23 +96,25 @@ namespace HeartRateMonitor
             var storageSection = Stack(Heading(T("データ保存", "Data storage")), Field(T("保存期間", "Retention period"), retentionChoice), retentionHelp,
                 new Border { Height = 18 }, Label(T("データ保存先", "Data location"), 12, "Text"), storageLocation,
                 new Border { Height = 18 }, LogStorageControls());
-            var sections = new Grid();
+            // Every section is on one page, divided by hairlines, so nothing hides behind a second menu.
+            var sections = new StackPanel();
             AutomationProperties.SetAutomationId(sections, "SettingsSections");
+            // The column takes the page's width up to the readable maximum and stays left-aligned.
+            var sectionsHost = new Grid { Margin = new Thickness(0, 0, 16, 0) };
+            sectionsHost.ColumnDefinitions.Add(new ColumnDefinition { MaxWidth = SettingsContentWidth }); sectionsHost.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            sectionsHost.Children.Add(sections);
             settingsSections = new FrameworkElement[] { generalSection, sensorSection, storageSection, oyasumiSection, oscSection, valuesSection, (FrameworkElement)OscTestControls(), (FrameworkElement)UpdateView() };
             for (int index = 0; index < settingsSections.Length; index++) {
                 var section = settingsSections[index];
-                section.Visibility = index == settingsCategory ? Visibility.Visible : Visibility.Collapsed;
                 AutomationProperties.SetAutomationId(section, "SettingsSection" + index);
-                sections.Children.Add(section);
+                sections.Children.Add(Card(section, new Thickness(SettingsSectionPadding), first: index == 0));
             }
-            settingsForm = Card(sections, new Thickness(24));
-            // A dock panel, unlike a stack, lets the card take the remaining height when a page needs it.
-            var heading = PageTitle(T("設定", "Settings")); heading.Margin = new Thickness(0, 0, 0, 16);
+            var heading = PageTitle(T("設定", "Settings")); heading.Margin = new Thickness(0, 0, 0, 12);
+            var navigation = CreateSettingsNavigation();
+            // No rule under the links: each section's own hairline already divides the page.
+            var top = new Border { Child = Stack(heading, navigation), Margin = new Thickness(0, 0, 0, 12) };
             var content = new DockPanel();
-            DockPanel.SetDock(heading, Dock.Top); content.Children.Add(heading); content.Children.Add(settingsForm);
-            FitSettingsForm();
-            content.MaxWidth = 800; content.HorizontalAlignment = HorizontalAlignment.Stretch;
-            content.Margin = new Thickness(0, 0, 12, 0);
+            DockPanel.SetDock(top, Dock.Top); content.Children.Add(top); content.Children.Add(CreateSettingsScroll(sectionsHost));
             var wrapper = new DockPanel(); var footer = new Grid { Margin = new Thickness(0, 12, 0, 0) };
             footer.ColumnDefinitions.Add(new ColumnDefinition()); footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             settingsStatus.Margin = new Thickness(2, 0, 16, 0); footer.Children.Add(settingsStatus);
@@ -119,12 +123,7 @@ namespace HeartRateMonitor
             Grid.SetColumn(saveButton, 1); footer.Children.Add(saveButton);
             DockPanel.SetDock(footer, Dock.Bottom); wrapper.Children.Add(footer);
             wrapper.Children.Add(content);
-            var layout = new Grid();
-            layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(184) });
-            layout.ColumnDefinitions.Add(new ColumnDefinition());
-            var navigation = CreateSettingsNavigation();
-            layout.Children.Add(navigation); Grid.SetColumn(wrapper, 1); layout.Children.Add(wrapper);
-            return layout;
+            return wrapper;
         }
         private void SaveClicked(object sender, RoutedEventArgs e)
         {

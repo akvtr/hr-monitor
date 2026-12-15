@@ -16,8 +16,8 @@ namespace HeartRateMonitor
     public sealed partial class MainWindow
     {
         private const int SettingsPage = 3, UpdateSettingsCategory = 7;
-        // The notes fill the space the window leaves; this is all the smallest window has room for.
-        private const double UpdateNotesMinHeight = 112;
+        // Tall enough for a table or alert to read in place; longer notes scroll inside the box.
+        private const double UpdateNotesHeight = 240;
         private const double NotesCornerRadius = 8, NotesTextSize = 12, NotesHeadingSize = 14, NotesSubheadingSize = 13;
         private const double NotesBlockGap = 4, NotesHeadingGap = 10, NotesListIndent = 16, NotesMarkerWidth = 14, NotesMarkerGap = 4, NotesQuoteBar = 3;
         private const string NotesCodeFont = "Cascadia Mono, Consolas, Yu Gothic UI";
@@ -35,7 +35,6 @@ namespace HeartRateMonitor
         private TextBlock updateStatus, updateTitle;
         private StackPanel updateNotes;
         private DockPanel updateDetails;
-        private Border settingsForm;
         // App starts the new version after this instance has released its data folder.
         internal bool RestartRequested { get; private set; }
 
@@ -56,14 +55,13 @@ namespace HeartRateMonitor
             // Focusable so that keyboard users can scroll long notes.
             var notesScroller = new ScrollViewer { Content = updateNotes, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = true };
             AutomationProperties.SetAutomationId(notesScroller, "UpdateNotes"); AutomationProperties.SetName(notesScroller, T("リリース内容", "Release notes"));
-            var notesFrame = new Border { Child = notesScroller, MinHeight = UpdateNotesMinHeight, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(NotesCornerRadius), Margin = new Thickness(0, 8, 0, 12) };
+            var notesFrame = new Border { Child = notesScroller, Height = UpdateNotesHeight, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(NotesCornerRadius), Margin = new Thickness(0, 8, 0, 12) };
             notesFrame.SetResourceReference(Border.BackgroundProperty, "Input"); notesFrame.SetResourceReference(Border.BorderBrushProperty, "Line");
             updateInstallButton = Button(T("更新して再起動", "Update & restart"), async (s, e) => await InstallUpdate(), true, "InstallUpdate", width: 168);
             var page = Button(T("リリースページを開く", "Open release page"), OpenReleasePageClicked, id: "OpenReleasePage", width: 188);
             var restartNotice = Label(T("再起動が終わるまで、記録とOSC送信が止まります。設定と記録は引き継がれます。", "Recording and OSC output pause until the restart finishes. Settings and recordings are kept."), 12);
             restartNotice.Margin = new Thickness(0, 8, 0, 0);
             var actions = Stack(Horizontal(updateInstallButton, page), restartNotice);
-            // The notes are added last so that they take whatever height the title and actions leave.
             updateDetails = new DockPanel { Margin = new Thickness(0, 16, 0, 0) };
             DockPanel.SetDock(updateTitle, Dock.Top); DockPanel.SetDock(actions, Dock.Bottom);
             updateDetails.Children.Add(updateTitle); updateDetails.Children.Add(actions); updateDetails.Children.Add(notesFrame);
@@ -72,13 +70,6 @@ namespace HeartRateMonitor
             var view = new DockPanel();
             DockPanel.SetDock(settingsArea, Dock.Top); view.Children.Add(settingsArea); view.Children.Add(updateDetails);
             return view;
-        }
-
-        // Only a shown update needs the card to reach the footer; every other page keeps its natural height.
-        private void FitSettingsForm()
-        {
-            if (settingsForm != null)
-                settingsForm.VerticalAlignment = settingsCategory == UpdateSettingsCategory && availableUpdate != null ? VerticalAlignment.Stretch : VerticalAlignment.Top;
         }
 
         private Button CreateUpdateNotice()
@@ -95,7 +86,6 @@ namespace HeartRateMonitor
             updateStatus.Text = updateMessage.Text; updateStatus.SetResourceReference(TextBlock.ForegroundProperty, updateColor);
             updateCheckButton.IsEnabled = !updateBusy;
             updateDetails.Visibility = updateNotice.Visibility = availableUpdate == null ? Visibility.Collapsed : Visibility.Visible;
-            FitSettingsForm();
             if (availableUpdate == null) return;
             updateInstallButton.IsEnabled = !updateBusy && availableUpdate.CanInstall;
             updateTitle.Text = T($"バージョン {availableUpdate.Version} の変更内容", $"What's new in version {availableUpdate.Version}");

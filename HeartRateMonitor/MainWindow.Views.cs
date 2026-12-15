@@ -48,7 +48,6 @@ namespace HeartRateMonitor
             var label = Label(text, 18, "Text"); label.FontWeight = FontWeights.Medium;
             label.Margin = new Thickness(0, 0, 0, 10); return label;
         }
-        private static TextBlock Eyebrow(string text) => Label(text, 12, "TextFaint");
         // Every page opens with its navigation name at one size; hierarchy comes from size, not weight.
         private static TextBlock PageTitle(string text)
         {

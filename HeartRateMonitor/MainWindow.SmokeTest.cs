@@ -94,28 +94,25 @@ namespace HeartRateMonitor
                                 await Task.Delay(80); UpdateLayout();
                                 var section = settingsSections[category];
                                 var position = settingsLinks[0].TranslatePoint(new Point(), this);
-                                if (settingsCategory != category || settingsLinks[category].IsChecked != true ||
-                                    settingsSections.Count(item => item.IsVisible) != 1 || !section.IsVisible ||
+                                if (settingsCategory != category || settingsLinks[category].IsChecked != true || !section.IsVisible ||
                                     Math.Abs(position.Y - navigationPosition.Y) > 1 || host.Text != "127.0.0.3")
-                                    throw new InvalidOperationException("Category selection must replace the form, keep navigation fixed and preserve unsaved edits.");
-                                var footer = (FrameworkElement)VisualTreeHelper.GetParent(settingsStatus);
-                                double sectionBottom = section.TranslatePoint(new Point(0, section.ActualHeight), tabs).Y;
-                                double footerTop = footer.TranslatePoint(new Point(), tabs).Y;
-                                if (sectionBottom + 24 > footerTop - 11 || section.DesiredSize.Width > section.ActualWidth + 1)
-                                    throw new InvalidOperationException($"Settings category {category} must fit without scrolling: bottom {sectionBottom}, footer {footerTop}, desired width {section.DesiredSize.Width}, actual {section.ActualWidth}.");
-                                if ((category == UpdateSettingsCategory) != (settingsForm.VerticalAlignment == VerticalAlignment.Stretch))
-                                    throw new InvalidOperationException($"Settings category {category}: only a shown update may stretch the settings card.");
+                                    throw new InvalidOperationException("Jump links must select their section, keep navigation fixed and preserve unsaved edits.");
+                                // A section's frame reaches the top of the page unless the page ends first, and is always in view.
+                                var frame = (FrameworkElement)section.Parent;
+                                double top = frame.TranslatePoint(new Point(), settingsScroll).Y;
+                                bool pageEnded = settingsScroll.VerticalOffset >= settingsScroll.ScrollableHeight - 0.5;
+                                if (top < -0.5 || top >= settingsScroll.ViewportHeight || (!pageEnded && top > 0.5) || section.DesiredSize.Width > section.ActualWidth + 1)
+                                    throw new InvalidOperationException($"Settings section {category} must scroll into view and fit its width: top {top}, viewport {settingsScroll.ViewportHeight}, desired width {section.DesiredSize.Width}, actual {section.ActualWidth}.");
                                 if (category == UpdateSettingsCategory) {
-                                    // The notes box is the last child of the details, which fills the remaining height.
                                     double notesHeight = ((FrameworkElement)updateDetails.Children[updateDetails.Children.Count - 1]).ActualHeight;
-                                    if (notesHeight < UpdateNotesMinHeight - 0.5 || !compact && notesHeight <= UpdateNotesMinHeight + 1)
-                                        throw new InvalidOperationException($"Release notes must keep their minimum height and grow when the window has room: {notesHeight}.");
+                                    if (Math.Abs(notesHeight - UpdateNotesHeight) > 0.5)
+                                        throw new InvalidOperationException($"Release notes must keep their reading height: {notesHeight}.");
                                 }
                                 capture($"smoke-{language}-{mode.ToLowerInvariant()}-settings-category-{category}");
                             }
                             availableUpdate = null; SetUpdateStatus("");
                             host.Text = previousHost;
-                            File.AppendAllText(checksPath, $"PASS {language}/{mode}: all eight settings categories replace content, fit without scrolling, keep navigation fixed and preserve unsaved edits.{Environment.NewLine}");
+                            File.AppendAllText(checksPath, $"PASS {language}/{mode}: all eight settings sections scroll into view from fixed jump links, fit their width and preserve unsaved edits.{Environment.NewLine}");
                             var selected = (TabItem)tabs.Items[3]; selected.ApplyTemplate();
                             var selectedShell = (Border)selected.Template.FindName("Shell", selected);
                             if (!ReferenceEquals(selectedShell.Background, FindResource("SurfaceRaised")) || !ReferenceEquals(selectedShell.BorderBrush, FindResource("Line")) || !ReferenceEquals(selected.Foreground, FindResource("Text")))

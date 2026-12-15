@@ -250,7 +250,7 @@ try {
         if ((Find-Control 'SettingsCategory0').Current.BoundingRectangle.Top -ne $contentsBounds.Top) { throw 'Settings contents moved with the form.' }
     }
     (Find-Control 'SettingsCategory2').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    Write-Output 'PASS all eight settings categories switch content and stay fixed'
+    Write-Output 'PASS all eight settings sections are reachable from fixed jump links'
     $selectedRetention = (Find-Control 'RetentionChoice').GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
     if ($selectedRetention[0].Current.Name -ne '無期限') { throw 'Retention should default to unlimited.' }
     Select-Retention '7日'
