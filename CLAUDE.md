@@ -20,7 +20,7 @@ These instructions apply to the entire repository. Keep this file in English.
   - `RecordingEngine`: recording coordination.
   - `Store` and its partial files: persistence using Windows `winsqlite3.dll`.
   - `OscSender`: VRChat OSC parameter transmission.
-  - `UpdateService`, `UpdateRelease`, and `UpdateDownload`: release checks, verification, and EXE replacement.
+  - `UpdateService`, `UpdateRelease`, and `UpdateDownload`: release checks, verification, and EXE replacement. `ReleaseNotes` reads release-note Markdown for display.
   - `MainWindow.*` and chart controls: UI. Keep communication, recording, and persistence responsibilities in their respective components.
   - `Theme.xaml`: shared colors and theme resources.
   - `AppIcon.xaml`: application icon definition.

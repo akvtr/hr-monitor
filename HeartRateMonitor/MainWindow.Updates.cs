@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace HeartRateMonitor
@@ -14,6 +16,9 @@ namespace HeartRateMonitor
     {
         private const int SettingsPage = 3, UpdateSettingsCategory = 7;
         private const double UpdateNotesHeight = 120;
+        private const double NotesCornerRadius = 8, NotesTextSize = 12, NotesHeadingSize = 14, NotesSubheadingSize = 13;
+        private const double NotesBlockGap = 4, NotesHeadingGap = 10, NotesListIndent = 16, NotesMarkerWidth = 18;
+        private const string NotesCodeFont = "Cascadia Mono, Consolas, Yu Gothic UI";
         private readonly UpdateService updates;
         private readonly DispatcherTimer updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(24) };
         private UpdateRelease availableUpdate;
@@ -26,7 +31,7 @@ namespace HeartRateMonitor
         private CheckBox autoUpdateCheck;
         private Button updateCheckButton, updateInstallButton, updateNotice;
         private TextBlock updateStatus, updateTitle;
-        private TextBox updateNotes;
+        private StackPanel updateNotes;
         private StackPanel updateDetails;
         // App starts the new version after this instance has released its data folder.
         internal bool RestartRequested { get; private set; }
@@ -44,16 +49,17 @@ namespace HeartRateMonitor
             DockPanel.SetDock(updateCheckButton, Dock.Left); checkRow.Children.Add(updateCheckButton); checkRow.Children.Add(updateStatus);
 
             updateTitle = Label("", 14, "Text"); updateTitle.FontWeight = FontWeights.SemiBold;
-            updateNotes = new TextBox {
-                IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = UpdateNotesHeight, FontSize = 12,
-                VerticalContentAlignment = VerticalAlignment.Top, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 8, 0, 12)
-            };
-            AutomationProperties.SetAutomationId(updateNotes, "UpdateNotes"); AutomationProperties.SetName(updateNotes, T("リリース内容", "Release notes"));
+            updateNotes = new StackPanel { Margin = new Thickness(12, 8, 12, 10) };
+            // Focusable so that keyboard users can scroll long notes.
+            var notesScroller = new ScrollViewer { Content = updateNotes, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = true };
+            AutomationProperties.SetAutomationId(notesScroller, "UpdateNotes"); AutomationProperties.SetName(notesScroller, T("リリース内容", "Release notes"));
+            var notesFrame = new Border { Child = notesScroller, Height = UpdateNotesHeight, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(NotesCornerRadius), Margin = new Thickness(0, 8, 0, 12) };
+            notesFrame.SetResourceReference(Border.BackgroundProperty, "Input"); notesFrame.SetResourceReference(Border.BorderBrushProperty, "Line");
             updateInstallButton = Button(T("更新して再起動", "Update & restart"), async (s, e) => await InstallUpdate(), true, "InstallUpdate", width: 168);
             var page = Button(T("リリースページを開く", "Open release page"), OpenReleasePageClicked, id: "OpenReleasePage", width: 188);
             var restartNotice = Label(T("再起動が終わるまで、記録とOSC送信が止まります。設定と記録は引き継がれます。", "Recording and OSC output pause until the restart finishes. Settings and recordings are kept."), 12);
             restartNotice.Margin = new Thickness(0, 8, 0, 0);
-            updateDetails = Stack(updateTitle, updateNotes, Horizontal(updateInstallButton, page), restartNotice);
+            updateDetails = Stack(updateTitle, notesFrame, Horizontal(updateInstallButton, page), restartNotice);
             updateDetails.Margin = new Thickness(0, 16, 0, 0);
             return Stack(Heading(T("アップデート", "Updates")), Label(T("現在のバージョン: ", "Current version: ") + AppVersion.Product, 12, "Text"),
                 autoUpdateCheck, privacy, checkRow, updateDetails);
@@ -76,9 +82,56 @@ namespace HeartRateMonitor
             if (availableUpdate == null) return;
             updateInstallButton.IsEnabled = !updateBusy && availableUpdate.CanInstall;
             updateTitle.Text = T($"バージョン {availableUpdate.Version} の変更内容", $"What's new in version {availableUpdate.Version}");
-            updateNotes.Text = availableUpdate.Notes;
+            RenderReleaseNotes(availableUpdate.Notes);
             string notice = T($"新しいバージョン {availableUpdate.Version}", $"Version {availableUpdate.Version} available");
             updateNotice.Content = notice; AutomationProperties.SetName(updateNotice, notice);
+        }
+
+        private void RenderReleaseNotes(string markdown)
+        {
+            updateNotes.Children.Clear();
+            foreach (var block in ReleaseNotes.Parse(markdown)) {
+                var text = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = NotesTextSize };
+                text.SetResourceReference(TextBlock.ForegroundProperty, "Text");
+                foreach (var span in block.Spans) text.Inlines.Add(NoteRun(span));
+                double top = updateNotes.Children.Count == 0 ? 0 : NotesBlockGap;
+                switch (block.Kind) {
+                    case ReleaseNoteKind.Heading:
+                        text.FontWeight = FontWeights.SemiBold;
+                        text.FontSize = block.Level <= 2 ? NotesHeadingSize : NotesSubheadingSize;
+                        if (updateNotes.Children.Count > 0) top = NotesHeadingGap;
+                        text.Margin = new Thickness(0, top, 0, 0); updateNotes.Children.Add(text);
+                        break;
+                    case ReleaseNoteKind.ListItem:
+                        var marker = new TextBlock { Text = block.Marker, FontSize = NotesTextSize, Width = NotesMarkerWidth };
+                        marker.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
+                        DockPanel.SetDock(marker, Dock.Left);
+                        var item = new DockPanel { Margin = new Thickness(block.Level * NotesListIndent, top, 0, 0) };
+                        item.Children.Add(marker); item.Children.Add(text); updateNotes.Children.Add(item);
+                        break;
+                    case ReleaseNoteKind.Code:
+                        // Wrapped, because the notes only scroll vertically.
+                        text.FontFamily = new FontFamily(NotesCodeFont);
+                        var code = new Border { Child = text, Padding = new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(4), Margin = new Thickness(0, top, 0, 0) };
+                        code.SetResourceReference(Border.BackgroundProperty, "SurfaceAlt"); updateNotes.Children.Add(code);
+                        break;
+                    default:
+                        text.Margin = new Thickness(0, top, 0, 0); updateNotes.Children.Add(text);
+                        break;
+                }
+            }
+        }
+
+        private static Run NoteRun(ReleaseNoteSpan span)
+        {
+            var run = new Run(span.Text);
+            if (span.Strong) run.FontWeight = FontWeights.SemiBold;
+            if (span.Emphasis) run.FontStyle = FontStyles.Italic;
+            if (span.Code) {
+                run.FontFamily = new FontFamily(NotesCodeFont);
+                run.SetResourceReference(TextElement.BackgroundProperty, "SurfaceAlt");
+            }
+            return run;
         }
 
         private void SetUpdateStatus(LogMessage message, string color = "TextMuted") { updateMessage = message; updateColor = color; RenderUpdate(); }

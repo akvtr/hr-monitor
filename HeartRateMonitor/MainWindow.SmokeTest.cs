@@ -79,7 +79,9 @@ namespace HeartRateMonitor
                                 !autoUpdateCheck.IsDescendantOf(settingsSections[UpdateSettingsCategory]))
                                 throw new InvalidOperationException("Settings must group general behavior, sensors, storage, OyasumiVR, OSC and update controls by purpose.");
                             // Long isolated notes and a long message exercise the tallest update layout without network access.
-                            availableUpdate = new UpdateRelease("99.0.0", "ISOLATED SMOKE TEST\r\n" + string.Join("\r\n", Enumerable.Repeat("- Added a sample release note.", 40)), 1, new string('0', 64));
+                            availableUpdate = new UpdateRelease("99.0.0", "<!-- ISOLATED SMOKE TEST -->\r\n## Added\r\n\r\n- Added **bold**, *italic*, `code` and [linked](https://example.invalid) text.\r\n  - Added a nested item.\r\n" +
+                                string.Join("\r\n", Enumerable.Repeat("- Added a sample release note that is long enough to wrap onto a second line in the narrow window.", 20)) +
+                                "\r\n\r\n### Fixed\r\n\r\n1. Fixed a numbered item.\r\n\r\n```\r\ncode block\r\n```\r\n\r\n---\r\n\r\nA closing paragraph.", 1, new string('0', 64));
                             SetUpdateStatus(Words.Log("更新できませんでした: ダウンロードしたファイルを検証できませんでした。 現在のバージョンを引き続き使えます。手動で更新するにはリリースページを開いてください。",
                                 "Could not update: The downloaded file could not be verified. You can keep using the current version. To update manually, open the release page."), "Danger");
                             string previousHost = host.Text; host.Text = "127.0.0.3";

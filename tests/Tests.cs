@@ -131,6 +131,7 @@ internal static partial class Tests
             TestIdleRetention(folder);
             TestQueueDrain(folder);
             TestUpdateRelease();
+            TestReleaseNotes();
             TestUpdateDownload();
             TestUpdateInstallation(folder);
             TestUpdatePage(folder);

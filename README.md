@@ -541,6 +541,7 @@ utc_time,local_time,bpm,contact,rr_ms,energy_kj,device,session
 - GitHub Releases APIで最新の正式リリースを確認します。プレリリースは対象外です。
 - 自動確認の失敗はログにだけ記録します。画面に表示するのは「今すぐ確認」で失敗したときだけです。設定を読み込めなかったときは、自動確認をしません。
 - 自動確認をオンにして保存したときと、読み込めなかった設定を保存し直したときは、すぐに一度確認します。
+- 変更内容は、リリースノートのMarkdown（見出し・箇条書き・太字・コードなど）を整形して表示します。リンクは文字だけを表示します。GitHubで見るには「リリースページを開く」を使います。
 - ダウンロードしたZIPは、GitHubが公開するサイズとSHA-256に一致し、含まれるEXEのバージョンがリリースと同じときだけ使います。照合できる情報がないリリースは、手動更新だけを案内します。
 - この検証で破損やすり替えは検出できますが、EXEにコード署名はないため、配布元のGitHubアカウント自体が侵害された場合は検出できません。
 - 実行中のEXEを `.old` を付けた名前に変え、新しいEXEを置きます。置き換えに失敗したときと、新しいEXEを起動できなかったときは元に戻します。起動した後の不具合では自動で戻しません。
@@ -695,6 +696,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test -Diagnosti
 | `Store`（分割ファイルを含む） | データの永続化、履歴と睡眠区間の管理、CSV出力 |
 | `OscSender` | OSCパケットの生成と送信 |
 | `UpdateService`、`UpdateRelease`、`UpdateDownload` | 新しいバージョンの確認・ダウンロード・検証とEXEの置き換え |
+| `ReleaseNotes` | 表示用にリリースノートのMarkdownを読み取る |
 | `AppLog`、`LogRedaction` | 診断ログの保存・切り替え・削除と、個人情報の伏せ字 |
 | `LogMessage`、`LogRecord`、`LogFilter`、`LogRow` | 「ログ」画面に表示する診断ログのデータと絞り込み |
 | `MainWindow.*` | 画面の表示と操作 |

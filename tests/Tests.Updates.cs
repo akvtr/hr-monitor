@@ -42,6 +42,36 @@ internal static partial class Tests
         Check(UpdateRelease.IsNewer("0.24.0", "0.24.0-beta.1") && !UpdateRelease.IsNewer("0.23.2", "0.24.0-beta.1"), "a prerelease is replaced by its final version but not by an older release");
     }
 
+    private static void TestReleaseNotes()
+    {
+        Func<ReleaseNoteBlock, string> plain = block => string.Concat(block.Spans.Select(span => span.Text));
+        Check(ReleaseNotes.Parse(null).Count == 0 && ReleaseNotes.Parse(" \r\n<!-- only a comment -->\r\n---\r\n").Count == 0, "empty notes, comments and rules show nothing");
+
+        var blocks = ReleaseNotes.Parse("<!-- generated\r\nby GitHub -->\r\n# Added ##\r\n\r\n- First item\r\n  continued\r\n  * Nested item\r\n\t+ Tab item\r\n12) Numbered\r\n\r\nLine one\r\nline two\r\n\r\n### Fixed");
+        Check(blocks.Count == 7, "each heading, item and paragraph becomes one block");
+        Check(blocks[0].Kind == ReleaseNoteKind.Heading && blocks[0].Level == 1 && plain(blocks[0]) == "Added", "a heading keeps its level and drops closing hashes");
+        Check(blocks[1].Kind == ReleaseNoteKind.ListItem && blocks[1].Marker == ReleaseNotes.Bullet && blocks[1].Level == 0 && plain(blocks[1]) == "First item\ncontinued",
+            "a bullet keeps its continuation line as a line break");
+        Check(blocks[2].Level == 1 && plain(blocks[2]) == "Nested item" && blocks[3].Level == 2 && plain(blocks[3]) == "Tab item", "spaces and tabs nest list items");
+        Check(blocks[4].Marker == "12." && plain(blocks[4]) == "Numbered", "a numbered item keeps its number");
+        Check(blocks[5].Kind == ReleaseNoteKind.Paragraph && plain(blocks[5]) == "Line one\nline two", "a paragraph keeps its line breaks");
+        Check(blocks[6].Kind == ReleaseNoteKind.Heading && blocks[6].Level == 3, "a lower heading keeps its level");
+
+        var code = ReleaseNotes.Parse("```powershell\r\n**not bold**\r\n\r\n  indented\r\n```").Single();
+        Check(code.Kind == ReleaseNoteKind.Code && code.Spans.Single().Code && plain(code) == "**not bold**\n\n  indented", "a code block is shown verbatim");
+
+        var spans = ReleaseNotes.Parse(@"Use **bold `x`**, *italic*, [the page](https://example.invalid/a), <https://example.invalid/b>, \*stars\* and 5 * 3 * 2.").Single().Spans;
+        Check(plain(new ReleaseNoteBlock(ReleaseNoteKind.Paragraph, 0, null, spans)) == "Use bold x, italic, the page, https://example.invalid/b, *stars* and 5 * 3 * 2.",
+            "inline Markdown is removed while its text is kept");
+        Check(spans.Single(span => span.Text == "bold ").Strong && spans.Single(span => span.Text == "x").Strong && spans.Single(span => span.Text == "x").Code,
+            "bold text may contain code");
+        Check(spans.Single(span => span.Text == "italic").Emphasis && !spans.Single(span => span.Text == "the page").Strong, "emphasis and links are recognised");
+        Check(!plain(new ReleaseNoteBlock(ReleaseNoteKind.Paragraph, 0, null, spans)).Contains("example.invalid/a"), "a link shows only its text, never its address");
+    }
+
+    private static string ShownText(DependencyObject element) => element is TextBlock text ? string.Concat(text.Inlines.OfType<System.Windows.Documents.Run>().Select(run => run.Text)) + "\n"
+        : string.Concat(LogicalTreeHelper.GetChildren(element).OfType<DependencyObject>().Select(ShownText));
+
     private static void TestUpdateDownload()
     {
         using (var cancelled = new CancellationTokenSource()) {
@@ -226,7 +256,9 @@ internal static partial class Tests
                 string json = ReleaseJson("v" + release.Version, AssetJson(size: release.PackageBytes.ToString(), digest: "\"sha256:" + release.Sha256 + "\""));
                 download = (url, limit, token) => url == UpdateRelease.LatestUrl ? Encoding.UTF8.GetBytes(json) : new byte[1];
                 WaitForDispatcherTask(run("CheckForUpdates", new object[] { false }));
-                Check(((TextBox)field("updateNotes")).Text.Contains("Added a test.") && ((Button)field("updateInstallButton")).IsEnabled && File.ReadAllText(executable) == "ISOLATED CURRENT EXE",
+                string shown = ShownText((StackPanel)field("updateNotes"));
+                Check(shown.Contains("Added\n") && shown.Contains(ReleaseNotes.Bullet + "\nAdded a test.") && !shown.Contains("#"), "release notes are shown formatted instead of as Markdown");
+                Check(((Button)field("updateInstallButton")).IsEnabled && File.ReadAllText(executable) == "ISOLATED CURRENT EXE",
                     "a newer release shows its notes and waits for the user before installing");
                 typeof(MainWindow).GetMethod("BuildUi", members).Invoke(window, null);
                 Check(notice() == Visibility.Visible && status() == "A new version is available.", "rebuilding the page keeps the found update");
