@@ -284,6 +284,12 @@ internal static partial class Tests
                 Check(shown.Contains("Added\n") && shown.Contains(ReleaseNotes.Bullet + "\nAdded a test.") && !shown.Contains("#"), "release notes are shown formatted instead of as Markdown");
                 Check(((Button)field("updateInstallButton")).IsEnabled && File.ReadAllText(executable) == "ISOLATED CURRENT EXE",
                     "a newer release shows its notes and waits for the user before installing");
+                var notes = (StackPanel)field("updateNotes"); var firstNote = notes.Children[0];
+                object foundMessage = field("updateMessage"), foundColor = field("updateColor");
+                var setStatus = typeof(MainWindow).GetMethod("SetUpdateStatus", members);
+                setStatus.Invoke(window, new object[] { (LogMessage)"ISOLATED STATUS", "TextMuted" });
+                Check(ReferenceEquals(notes.Children[0], firstNote), "a status change keeps the shown release notes instead of rebuilding them");
+                setStatus.Invoke(window, new[] { foundMessage, foundColor });
                 typeof(MainWindow).GetMethod("BuildUi", members).Invoke(window, null);
                 Check(notice() == Visibility.Visible && status() == "A new version is available.", "rebuilding the page keeps the found update");
                 WaitForDispatcherTask(run("InstallUpdate", null));

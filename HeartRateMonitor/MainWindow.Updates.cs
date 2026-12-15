@@ -89,6 +89,9 @@ namespace HeartRateMonitor
 
         private void RenderReleaseNotes(string markdown)
         {
+            // Status changes re-render the page; the notes are rebuilt only when they differ.
+            if (Equals(updateNotes.Tag, markdown)) return;
+            updateNotes.Tag = markdown;
             updateNotes.Children.Clear();
             foreach (var block in ReleaseNotes.Parse(markdown)) {
                 var text = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = NotesTextSize };
