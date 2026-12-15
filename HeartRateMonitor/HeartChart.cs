@@ -32,8 +32,26 @@ namespace HeartRateMonitor
             MouseLeave += (s, e) => { pointerInside = false; InvalidateVisual(); };
             InitializeInteraction();
         }
-        private void Text(DrawingContext dc, string text, double x, double y) {
-            dc.DrawText(new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 11, ink, VisualTreeHelper.GetDpi(this).PixelsPerDip), new Point(x, y));
+        // ECG paper: a small square and a bold square every five, like a bedside monitor's printout.
+        private const double PaperMinor = 8;
+        private const int PaperMinorPerMajor = 5;
+        private static readonly Typeface AxisFace = new Typeface("Cascadia Mono, Consolas, Segoe UI");
+        private Brush faint => TryFindResource("TextFaint") as Brush ?? Brushes.Gray;
+        private static readonly Typeface MessageFace = new Typeface("Segoe UI, Yu Gothic UI");
+        private FormattedText AxisText(string text, double size = 12, Typeface face = null) =>
+            new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, face ?? AxisFace, size, faint, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        private void DrawPaper(DrawingContext dc, double left, double top, double width, double height)
+        {
+            var minor = FrozenPen(TryFindResource("ChartPaper") as Brush ?? Brushes.LightGray, 1);
+            var major = FrozenPen(TryFindResource("ChartPaperMajor") as Brush ?? Brushes.Gray, 1);
+            for (int i = 0; i * PaperMinor <= width; i++) {
+                double x = Math.Round(left + i * PaperMinor) + 0.5;
+                dc.DrawLine(i % PaperMinorPerMajor == 0 ? major : minor, new Point(x, top), new Point(x, top + height));
+            }
+            for (int i = 0; i * PaperMinor <= height; i++) {
+                double y = Math.Round(top + height - i * PaperMinor) + 0.5;
+                dc.DrawLine(i % PaperMinorPerMajor == 0 ? major : minor, new Point(left, y), new Point(left + width, y));
+            }
         }
         private static Pen FrozenPen(Brush brush, double thickness, DashStyle dashStyle = null)
         {
@@ -57,27 +75,24 @@ namespace HeartRateMonitor
             double max = valid.Count == 0 ? 160 : Math.Max(min + 40, Math.Ceiling((valid.Max(p => p.Max) + 10) / 20) * 20);
             Func<long, double> x = t => left + (t - From) / (double)Math.Max(1, To - From) * width;
             Func<double, double> y = v => top + (max - v) / (max - min) * height;
-            var grid = FrozenPen(TryFindResource("ChartGrid") as Brush ?? Brushes.LightGray, 0.7);
+            DrawPaper(dc, left, top, width, height);
             DrawSleepIntervals(dc, left, top, width, height);
+            // Value and time labels stay quiet so the trace is what the eye finds first.
             for (int i = 0; i <= 4; i++) {
                 double value = min + (max - min) * i / 4;
-                dc.DrawLine(grid, new Point(left, y(value)), new Point(left + width, y(value)));
-                Text(dc, value.ToString("0"), 3, y(value) - 7);
+                var label = AxisText(value.ToString("0"));
+                dc.DrawText(label, new Point(left - 8 - label.Width, y(value) - label.Height / 2));
             }
             foreach (long t in ChartTime.Ticks(From, To, width)) {
-                dc.DrawLine(grid, new Point(x(t), top), new Point(x(t), top + height + 5));
-                string label = ChartTime.Label(t, To - From, ShowDateLabels);
-                var time = new FormattedText(label, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-                    new Typeface(new FontFamily("Bahnschrift, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 14,
-                    TryFindResource("Text") as Brush ?? Brushes.Black, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-                if (ShowDateLabels) {
-                    int dateStart = label.IndexOf('\n') + 1;
-                    time.SetFontSize(11, dateStart, label.Length - dateStart);
-                    time.SetFontWeight(FontWeights.Normal, dateStart, label.Length - dateStart);
-                }
-                dc.DrawText(time, new Point(Math.Max(left, Math.Min(left + width - time.Width, x(t) - time.Width / 2)), top + height + 10));
+                var time = AxisText(ChartTime.Label(t, To - From, ShowDateLabels));
+                dc.DrawText(time, new Point(Math.Max(left, Math.Min(left + width - time.Width, x(t) - time.Width / 2)), top + height + 8));
             }
-            if (valid.Count == 0) { DrawMidnightSeparators(dc, left, top, width, height); Text(dc, Words.T("この期間にデータはありません", "No samples in this window"), left + 18, top + height / 2 - 8); DrawSelection(dc, left, top, width, height, min, max); return; }
+            if (valid.Count == 0) {
+                DrawMidnightSeparators(dc, left, top, width, height);
+                var empty = AxisText(Words.T("この期間にデータはありません", "No samples in this window"), 13, MessageFace);
+                dc.DrawText(empty, new Point(left + (width - empty.Width) / 2, top + (height - empty.Height) / 2));
+                DrawSelection(dc, left, top, width, height, min, max); return;
+            }
             var pen = FrozenPen(accent, 2);
             var rangeBrush = accent.Clone(); rangeBrush.Opacity = 0.22;
             var range = FrozenPen(rangeBrush, 1);
