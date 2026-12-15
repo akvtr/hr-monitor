@@ -50,7 +50,7 @@ namespace HeartRateMonitor
             sleepFromDate.ToolTip = T("集計開始日 yyyy/MM/dd", "First day yyyy/MM/dd"); sleepToDate.ToolTip = T("集計終了日 yyyy/MM/dd", "Last day yyyy/MM/dd");
             var apply = Button(T("表示", "Apply"), async (s, e) => await ApplySleepRange(), id: "SleepApplyRange", width: 70);
             apply.Height = 36; apply.Margin = new Thickness(8, 0, 0, 0); apply.Style = (Style)FindResource("ConnectionAction");
-            var custom = Horizontal(sleepFromDate, Label(" – ", 12), sleepToDate, apply);
+            var custom = Horizontal(sleepFromDate, Label(DisplayFormat.RangeSeparator, 12), sleepToDate, apply);
             custom.Margin = new Thickness(8, 0, 0, 0); custom.VerticalAlignment = VerticalAlignment.Center;
             custom.Visibility = sleepRangeIndex == 2 ? Visibility.Visible : Visibility.Collapsed;
             sleepRangeChoice.SelectionChanged += async (s, e) => {
@@ -150,7 +150,7 @@ namespace HeartRateMonitor
                 sleepRangeFirstDay = first; sleepRangeLastDay = last;
                 sleepAverageHeart.Text = result.AverageHeartRate.HasValue ? result.AverageHeartRate.Value.ToString("0.0") + " bpm" : NoReading;
                 sleepAverageDuration.Text = result.AverageDurationMilliseconds.HasValue ? SleepDuration(result.AverageDurationMilliseconds.Value) : NoReading;
-                sleepTypicalTime.Text = result.TypicalStartMinutes.HasValue && result.TypicalEndMinutes.HasValue ? SleepClock(result.TypicalStartMinutes.Value, boundary) + " – " + SleepClock(result.TypicalEndMinutes.Value, boundary) : NoReading;
+                sleepTypicalTime.Text = result.TypicalStartMinutes.HasValue && result.TypicalEndMinutes.HasValue ? SleepClock(result.TypicalStartMinutes.Value, boundary) + DisplayFormat.RangeSeparator + SleepClock(result.TypicalEndMinutes.Value, boundary) : NoReading;
                 sleepSampleNotice.Text = T($"睡眠 {result.RecordedDays}日分 · 心拍 {result.HeartRateDays}日分 · 区切り {boundary:00}:00", $"Sleep: {result.RecordedDays} days · Heart rate: {result.HeartRateDays} days · Day starts at {boundary:00}:00");
                 sleepSampleNotice.ToolTip = T("記録中・除外済みは平均に含めません。心拍数は有効な実測値の平均、時間帯は一日で最も長い記録の開始・終了の中央値です。", "Ongoing and excluded records are omitted from averages. Heart rate is the mean of valid samples; typical hours are medians for the longest record each day.");
                 await ShowSleepRhythmPage();
@@ -193,7 +193,7 @@ namespace HeartRateMonitor
             sleepRhythm.Traces = new Dictionary<long, List<ChartPoint>>();
             sleepRhythm.SetData(intervals, first, last, boundary, TimeZoneInfo.Local);
             _ = LoadSleepTraces(intervals);
-            sleepRhythmRange.Text = first.ToString("MM/dd", Words.DateCulture) + " – " + last.ToString("MM/dd", Words.DateCulture);
+            sleepRhythmRange.Text = first.ToString("MM/dd", Words.DateCulture) + DisplayFormat.RangeSeparator + last.ToString("MM/dd", Words.DateCulture);
             sleepRhythmPrevious.IsEnabled = first > sleepRangeFirstDay; sleepRhythmNext.IsEnabled = last < sleepRangeLastDay;
             await ShowSleepDetail();
         }
@@ -246,7 +246,7 @@ namespace HeartRateMonitor
         private void ShowSleepDetailSummary(SleepRecord record, HistorySummary summary)
         {
             var interval = record.Interval;
-            string time = LocalTime(interval.From) + " → " + LocalTime(interval.To);
+            string time = LocalTime(interval.From) + DisplayFormat.RangeSeparator + LocalTime(interval.To);
             sleepDetail.Text = time + " · " + (summary.Count > 0 ? T($"平均 {summary.Average:0.0} bpm", $"Avg {summary.Average:0.0} bpm") : T("心拍データなし", "No heart-rate data")) +
                 (interval.IsOngoing ? T(" · 記録中", " · Recording") : "");
             sleepDetail.ToolTip = time + " · " + SleepDuration(record.DurationMilliseconds) + (summary.Count > 0 ? T($" · 最小 {summary.Min} · 最大 {summary.Max} bpm · {summary.Count:N0}件", $" · Min {summary.Min} · Max {summary.Max} bpm · {summary.Count:N0} samples") : "");
