@@ -42,6 +42,10 @@ internal static partial class Tests
         Check(UpdateRelease.IsNewer("0.24.0", "0.24.0-beta.1") && !UpdateRelease.IsNewer("0.23.2", "0.24.0-beta.1"), "a prerelease is replaced by its final version but not by an older release");
     }
 
+    // For windows whose test may start an update check; tests must never contact GitHub.
+    private static UpdateService OfflineUpdates(string directory) =>
+        new UpdateService(Path.Combine(directory, "app.exe"), "0.0.1", (url, limit, token) => { throw new IOException("ISOLATED OFFLINE"); });
+
     private static void TestReleaseNotes()
     {
         Func<ReleaseNoteBlock, string> plain = block => string.Concat(block.Spans.Select(span => span.Text));
