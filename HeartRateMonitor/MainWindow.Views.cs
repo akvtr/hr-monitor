@@ -23,7 +23,7 @@ namespace HeartRateMonitor
         private readonly System.Collections.Generic.List<RadioButton> livePresets = new System.Collections.Generic.List<RadioButton>();
         private const long LiveMaximumWidth = 3600000;
         // Match the TabControl template's first column and page margin in Theme.xaml.
-        private const double SidebarWidth = 208, PagePadding = 32, StatusBarHeight = 28;
+        private const double SidebarWidth = 208, PagePadding = 32, StatusBarHeight = 28, PageTitleSize = 28;
         // Figures use an instrument-style face; meta text such as times uses a monospace face.
         private const string FigureFont = "Bahnschrift, Segoe UI", MetaFont = "Cascadia Mono, Consolas, Yu Gothic UI";
         private const double LiveFigureSize = 104, StatFigureSize = 28, StatColumnWidth = 88, LiveSpanPickerWidth = 200;
@@ -49,6 +49,12 @@ namespace HeartRateMonitor
             label.Margin = new Thickness(0, 0, 0, 10); return label;
         }
         private static TextBlock Eyebrow(string text) => Label(text, 12, "TextFaint");
+        // Every page opens with its navigation name at one size; hierarchy comes from size, not weight.
+        private static TextBlock PageTitle(string text)
+        {
+            var title = Label(text, PageTitleSize, "Text"); title.FontWeight = FontWeights.Normal;
+            title.TextWrapping = TextWrapping.NoWrap; title.VerticalAlignment = VerticalAlignment.Center; return title;
+        }
         private static TextBox Input(string text = "") => new TextBox { Text = text, Margin = new Thickness(0, 5, 0, 14), MinWidth = 90 };
         private static Button Button(string text, RoutedEventHandler handler, bool primary = false, string id = null, bool compact = false, double? width = null)
         {
@@ -267,7 +273,7 @@ namespace HeartRateMonitor
             AutomationProperties.SetAutomationId(stats, "LiveStatistics");
             var figureRow = new DockPanel { Margin = new Thickness(0, 0, 0, 24) };
             DockPanel.SetDock(stats, Dock.Right); figureRow.Children.Add(stats); figureRow.Children.Add(current);
-            var title = Heading(T("心拍の推移", "Heart rate trend")); title.Margin = new Thickness(0); title.VerticalAlignment = VerticalAlignment.Top;
+            var title = PageTitle(T("ライブ", "Live")); title.VerticalAlignment = VerticalAlignment.Top;
 
             var presets = new StackPanel { Orientation = Orientation.Horizontal };
             var labels = new[] { T("10分", "10 min"), T("30分", "30 min"), T("1時間", "1 hour") };

@@ -65,7 +65,7 @@ namespace HeartRateMonitor
             logActionStatus = Label("", 12); logActionStatus.Margin = new Thickness(16, 0, 12, 0); logActionStatus.HorizontalAlignment = HorizontalAlignment.Right;
             AutomationProperties.SetAutomationId(logActionStatus, "LogActionStatus");
             AutomationProperties.SetLiveSetting(logActionStatus, AutomationLiveSetting.Polite);
-            var title = Heading(T("ログ", "Logs")); title.Margin = new Thickness(0, 0, 12, 0);
+            var title = PageTitle(T("ログ", "Logs")); title.Margin = new Thickness(0, 0, 12, 0);
             var titleGroup = Horizontal(title, logCount);
             var header = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
             DockPanel.SetDock(logCopyShown, Dock.Right); header.Children.Add(logCopyShown);

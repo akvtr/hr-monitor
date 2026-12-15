@@ -105,7 +105,7 @@ namespace HeartRateMonitor
             }
             settingsForm = Card(sections, new Thickness(24));
             // A dock panel, unlike a stack, lets the card take the remaining height when a page needs it.
-            var heading = Heading(T("設定", "Settings")); heading.Margin = new Thickness(0, 0, 0, 18);
+            var heading = PageTitle(T("設定", "Settings")); heading.Margin = new Thickness(0, 0, 0, 16);
             var content = new DockPanel();
             DockPanel.SetDock(heading, Dock.Top); content.Children.Add(heading); content.Children.Add(settingsForm);
             FitSettingsForm();

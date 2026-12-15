@@ -61,7 +61,7 @@ namespace HeartRateMonitor
             var filters = Horizontal(sleepRangeChoice, custom); filters.VerticalAlignment = VerticalAlignment.Center;
             var header = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
             DockPanel.SetDock(filters, Dock.Right); header.Children.Add(filters);
-            var title = Heading(T("睡眠", "Sleep")); title.VerticalAlignment = VerticalAlignment.Center; title.Margin = new Thickness(0, 0, 12, 0); header.Children.Add(title);
+            var title = PageTitle(T("睡眠", "Sleep")); title.Margin = new Thickness(0, 0, 12, 0); header.Children.Add(title);
             sleepAverageHeart = SleepMetric("SleepAverageHeart"); sleepAverageDuration = SleepMetric("SleepAverageDuration"); sleepTypicalTime = SleepMetric("SleepTypicalTime");
             var metrics = new Grid();
             for (int i = 0; i < 3; i++) metrics.ColumnDefinitions.Add(new ColumnDefinition());
