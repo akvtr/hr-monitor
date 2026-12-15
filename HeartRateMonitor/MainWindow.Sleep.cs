@@ -38,7 +38,7 @@ namespace HeartRateMonitor
                 SynchronizeHistoryControls(domain); UpdateHistoryLabels(domain);
                 historyChart.SleepIntervals = result.Intervals; historyChart.InvalidateVisual();
                 UpdateExportButtons();
-            } catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Sleep, Words.Log("睡眠の履歴を更新できません。", "Could not refresh sleep history."), ex); if (!closing && revision == historyRevision) historyStats.Text = ex.Message; }
+            } catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Sleep, Words.Log("睡眠の履歴を更新できません。", "Could not refresh sleep history."), ex); if (!closing && revision == historyRevision) historyStats.Text = T("睡眠の履歴を更新できません: ", "Could not refresh sleep history: ") + ex.Message; }
             finally { sleepHistoryLoading = false; }
         }
 

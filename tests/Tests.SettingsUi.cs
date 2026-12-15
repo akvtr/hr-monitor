@@ -80,6 +80,12 @@ internal static partial class Tests
                     Check(persisted.LastAddress == 5 && persisted.LastDeviceVerified && persisted.Port == (existing ? 9033 : 9000),
                         "connection automatically saves device metadata when settings load succeeds; existing=" + existing);
                     Check(File.Exists(path + ".bak") == existing, "normal connection creates a backup only when replacing an existing settings file; existing=" + existing);
+                    using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+                        connect(new DeviceChoice { Address = 6, Name = "ISOLATED NORMAL SENSOR", DeviceId = "normal-device-locked" });
+                        string error = ((TextBlock)typeof(MainWindow).GetField("errorText", members).GetValue(window)).Text;
+                        Check(error.StartsWith(Words.T("接続したセンサーを設定に保存できません。接続と記録は続いています: ", "Could not save the connected sensor to settings. The connection and recording continue: ")),
+                            "a sensor that cannot be saved is reported with what failed and that recording continues; existing=" + existing);
+                    }
                     window.EndSession(); window.Close(); window = null;
                 }
             } finally {

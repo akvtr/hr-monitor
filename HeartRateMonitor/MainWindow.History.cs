@@ -58,7 +58,7 @@ namespace HeartRateMonitor
                 historyWidth = historyWindow.To - historyWindow.From;
                 ScheduleHistory();
                 await LoadHistory();
-            } catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.History, Words.Log("履歴の範囲を読み込めません。", "Could not load the history range."), ex); if (revision == historyBoundsRevision) historyStats.Text = ex.Message; }
+            } catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.History, Words.Log("履歴の範囲を読み込めません。", "Could not load the history range."), ex); if (revision == historyBoundsRevision) historyStats.Text = T("履歴の範囲を読み込めません: ", "Could not load the history range: ") + ex.Message; }
         }
         private void UpdateHistoryWidth()
         {

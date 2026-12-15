@@ -194,7 +194,8 @@ namespace HeartRateMonitor
                 await Task.WhenAll(automatic.StopAsync(), bluetooth.StopAsync(), manualSearch);
                 latest = null;
             }
-            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Connection, Words.Log("接続を正常に停止できませんでした。", "Could not stop the connection cleanly."), ex); errorText.Text = ex.Message; }
+            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Connection, Words.Log("接続を正常に停止できませんでした。", "Could not stop the connection cleanly."), ex);
+                errorText.Text = T("接続を正常に停止できませんでした。センサーがまだ接続されたままなら、アプリを終了して起動し直してください: ", "Could not stop the connection cleanly. If the sensor still appears connected, exit and restart the app: ") + ex.Message; }
             finally { stopping = false; state = new ConnectionUpdate(); RenderConnection(); Tick(); }
         }
         private void Received(Reading row, string saved, string osc)
