@@ -24,6 +24,9 @@ namespace HeartRateMonitor
         private const long LiveMaximumWidth = 3600000;
         // Match the TabControl template's first column and page margin in Theme.xaml.
         private const double SidebarWidth = 208, PagePadding = 32, StatusBarHeight = 28, PageTitleSize = 28;
+        private const int LogsPage = 4;
+        // Up to three lines of the latest error; longer text ends in an ellipsis and stays whole in the tooltip and the log.
+        private const double ErrorLineHeight = 16; private const int ErrorVisibleLines = 3;
         // Figures use an instrument-style face; meta text such as times uses a monospace face.
         private const string FigureFont = "Bahnschrift, Segoe UI", MetaFont = "Cascadia Mono, Consolas, Yu Gothic UI";
         private const double LiveFigureSize = 104, StatFigureSize = 28, StatColumnWidth = 88, LiveSpanPickerWidth = 200;
@@ -232,13 +235,36 @@ namespace HeartRateMonitor
             };
             // The tab strip draws into the sidebar column; pages fill the rest.
             Grid.SetColumnSpan(tabs, 2); root.Children.Insert(1, tabs);
-            errorText.MaxHeight = 45; errorText.Margin = new Thickness(PagePadding, 0, PagePadding, 12); Grid.SetRow(errorText, 1); Grid.SetColumn(errorText, 1); root.Children.Add(errorText);
+            root.Children.Add(CreateErrorBar());
             var shell = new DockPanel();
             var toolbar = CreateWindowToolbar(); DockPanel.SetDock(toolbar, Dock.Top);
             var statusBar = CreateStatusBar(); DockPanel.SetDock(statusBar, Dock.Bottom);
             shell.Children.Add(toolbar); shell.Children.Add(statusBar); shell.Children.Add(root);
             Content = shell; tabs.SelectedIndex = Math.Min(selectedPage, tabs.Items.Count - 1);
             RenderConnection(); RenderUpdate(); Tick();
+        }
+        // Only the latest error fits below the pages; every error is also in the log, which keeps the full text and earlier ones.
+        private UIElement CreateErrorBar()
+        {
+            errorText.MaxHeight = ErrorLineHeight * ErrorVisibleLines; errorText.LineHeight = ErrorLineHeight;
+            errorText.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; errorText.TextTrimming = TextTrimming.CharacterEllipsis;
+            errorText.SetBinding(FrameworkElement.ToolTipProperty, new System.Windows.Data.Binding("Text") { RelativeSource = System.Windows.Data.RelativeSource.Self });
+            AutomationProperties.SetAutomationId(errorText, "ErrorText"); AutomationProperties.SetLiveSetting(errorText, AutomationLiveSetting.Assertive);
+            var viewLogs = Button(T("ログを見る", "View logs"), (s, e) => tabs.SelectedIndex = LogsPage, id: "ErrorViewLogs", width: 0);
+            var dismiss = Button(T("閉じる", "Dismiss"), (s, e) => errorText.Text = "", id: "DismissError", width: 0);
+            foreach (var action in new[] { viewLogs, dismiss }) {
+                action.Width = double.NaN; action.MinWidth = 0; action.Height = 32; action.Style = (Style)FindResource("ConnectionAction");
+                action.VerticalAlignment = VerticalAlignment.Top; DockPanel.SetDock(action, Dock.Right);
+            }
+            viewLogs.Margin = new Thickness(16, 0, 0, 0); dismiss.Margin = new Thickness(8, 0, 0, 0);
+            var bar = new DockPanel { Margin = new Thickness(PagePadding, 0, PagePadding, 12) };
+            // Dock order puts Dismiss at the far right edge, after View logs.
+            bar.Children.Add(dismiss); bar.Children.Add(viewLogs); bar.Children.Add(errorText);
+            var hiddenWhenEmpty = new DataTrigger { Binding = new System.Windows.Data.Binding("Text") { Source = errorText }, Value = "" };
+            hiddenWhenEmpty.Setters.Add(new Setter(VisibilityProperty, Visibility.Collapsed));
+            var style = new Style(typeof(DockPanel)); style.Triggers.Add(hiddenWhenEmpty); bar.Style = style;
+            AutomationProperties.SetAutomationId(bar, "ErrorBar");
+            Grid.SetRow(bar, 1); Grid.SetColumn(bar, 1); return bar;
         }
         // Facts that hold on every page, such as the retention policy and the OyasumiVR link, sit in one quiet bar.
         private UIElement CreateStatusBar()

@@ -8,7 +8,10 @@ using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using HeartRateMonitor;
 
 internal static partial class Tests
@@ -255,6 +258,31 @@ internal static partial class Tests
             Check(new DeviceChoice { Name = DeviceChoice.UnnamedSensor }.LogName.English == "(unnamed heart-rate sensor)" && new DeviceChoice { Name = "心拍計", HasHeartRateService = true }.LogName.English == "心拍計",
                 "only the app's own placeholder names are translated in logs");
         } finally { Words.Language = language; Thread.CurrentThread.CurrentUICulture = uiCulture; }
+    }
+
+    private static void TestErrorBar(string folder)
+    {
+        RunOnSta(() => {
+            string directory = Path.Combine(folder, "error-bar");
+            new Settings { AutoConnect = false, CloseToTray = false, OscEnabled = false, OyasumiEnabled = false }.Save(Path.Combine(directory, "settings.json"));
+            var window = new MainWindow(directory);
+            try {
+                const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic;
+                var error = (TextBlock)typeof(MainWindow).GetField("errorText", members).GetValue(window);
+                var tabs = (TabControl)typeof(MainWindow).GetField("tabs", members).GetValue(window);
+                var bar = (DockPanel)error.Parent;
+                Func<string, Button> action = id => bar.Children.OfType<Button>().Single(button => AutomationProperties.GetAutomationId(button) == id);
+                Check(bar.Visibility == Visibility.Collapsed, "the error bar takes no space while there is no error");
+                string message = string.Concat(Enumerable.Repeat("ISOLATED LONG ERROR. ", 40));
+                error.Text = message;
+                Check(bar.Visibility == Visibility.Visible && (string)error.ToolTip == message, "an error shows the bar and keeps its full text in the tooltip");
+                Check(error.TextTrimming == TextTrimming.CharacterEllipsis && error.MaxHeight >= 3 * error.LineHeight, "a long error ends in an ellipsis after whole lines instead of being cut mid-line");
+                action("ErrorViewLogs").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                Check(tabs.SelectedIndex == 4 && error.Text == message, "View logs opens the log page and keeps the error in view");
+                action("DismissError").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                Check(error.Text == "" && bar.Visibility == Visibility.Collapsed, "dismissing the error hides the bar");
+            } finally { window.EndSession(); window.Close(); }
+        }, "Error bar verification failed");
     }
 
     private static void TestLogFolderControl(string folder)
