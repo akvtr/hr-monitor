@@ -115,9 +115,10 @@ namespace HeartRateMonitor
             return sleepPage;
         }
 
+        // Set like the live page's figures, so a number reads the same wherever it appears.
         private static TextBlock SleepMetric(string id)
         {
-            var text = Label("—", 24, "Text"); text.Margin = new Thickness(0, 3, 0, 0); text.FontWeight = FontWeights.SemiBold;
+            var text = Figure(); text.Margin = new Thickness(0, 3, 0, 0);
             AutomationProperties.SetAutomationId(text, id); return text;
         }
 
@@ -147,9 +148,9 @@ namespace HeartRateMonitor
                 UpdateSleepLabelRows();
                 if (sleepRangeFirstDay != first || sleepRangeLastDay != last) sleepRhythmPageOffset = 0;
                 sleepRangeFirstDay = first; sleepRangeLastDay = last;
-                sleepAverageHeart.Text = result.AverageHeartRate.HasValue ? result.AverageHeartRate.Value.ToString("0.0") + " bpm" : "—";
-                sleepAverageDuration.Text = result.AverageDurationMilliseconds.HasValue ? SleepDuration(result.AverageDurationMilliseconds.Value) : "—";
-                sleepTypicalTime.Text = result.TypicalStartMinutes.HasValue && result.TypicalEndMinutes.HasValue ? SleepClock(result.TypicalStartMinutes.Value, boundary) + " – " + SleepClock(result.TypicalEndMinutes.Value, boundary) : "—";
+                sleepAverageHeart.Text = result.AverageHeartRate.HasValue ? result.AverageHeartRate.Value.ToString("0.0") + " bpm" : NoReading;
+                sleepAverageDuration.Text = result.AverageDurationMilliseconds.HasValue ? SleepDuration(result.AverageDurationMilliseconds.Value) : NoReading;
+                sleepTypicalTime.Text = result.TypicalStartMinutes.HasValue && result.TypicalEndMinutes.HasValue ? SleepClock(result.TypicalStartMinutes.Value, boundary) + " – " + SleepClock(result.TypicalEndMinutes.Value, boundary) : NoReading;
                 sleepSampleNotice.Text = T($"睡眠 {result.RecordedDays}日分 · 心拍 {result.HeartRateDays}日分 · 区切り {boundary:00}:00", $"Sleep: {result.RecordedDays} days · Heart rate: {result.HeartRateDays} days · Day starts at {boundary:00}:00");
                 sleepSampleNotice.ToolTip = T("記録中・除外済みは平均に含めません。心拍数は有効な実測値の平均、時間帯は一日で最も長い記録の開始・終了の中央値です。", "Ongoing and excluded records are omitted from averages. Heart rate is the mean of valid samples; typical hours are medians for the longest record each day.");
                 await ShowSleepRhythmPage();
