@@ -100,6 +100,18 @@ internal static partial class Tests
         }
     }
 
+    // An archive whose headers claim a one-byte app while the compressed data expands to the given size.
+    private static byte[] UnderstatedPackage(int actualBytes)
+    {
+        const int localSignature = 0x04034b50, centralSignature = 0x02014b50, localSizeOffset = 22, centralSizeOffset = 24;
+        byte[] package = UpdatePackage("HeartRateMonitor.exe", new byte[actualBytes]);
+        Check(BitConverter.ToInt32(package, 0) == localSignature, "the test archive starts with its local header");
+        Array.Copy(BitConverter.GetBytes(1), 0, package, localSizeOffset, sizeof(int));
+        int central = Enumerable.Range(0, package.Length - sizeof(int)).Last(index => BitConverter.ToInt32(package, index) == centralSignature);
+        Array.Copy(BitConverter.GetBytes(1), 0, package, central + centralSizeOffset, sizeof(int));
+        return package;
+    }
+
     private static UpdateRelease ReleaseFor(byte[] package, string version = AppVersion.Product)
     {
         using (var sha = SHA256.Create())
@@ -130,6 +142,7 @@ internal static partial class Tests
         Throws<IOException>(() => service(text, null).Install(ReleaseFor(text), CancellationToken.None), "a verified file that is not an archive is rejected");
         byte[] unrelated = UpdatePackage("Other.exe", next);
         Throws<IOException>(() => service(unrelated, null).Install(ReleaseFor(unrelated), CancellationToken.None), "a package without the app is rejected");
+        Throws<IOException>(() => UpdateService.Extract(UnderstatedPackage(UpdateService.MaximumExecutableBytes + 1)), "an app larger than its archive declares is rejected while it is read");
         Throws<IOException>(() => service(package, null).Install(ReleaseFor(package, "9.9.9"), CancellationToken.None), "an app whose version differs from its release is rejected");
         Throws<InvalidOperationException>(() => service(package, null).Install(new UpdateRelease("9.9.9", ""), CancellationToken.None), "a release without a digest is never installed");
         unchanged("rejected packages leave the current app untouched"); Check(!File.Exists(backup), "rejected packages create no backup");
