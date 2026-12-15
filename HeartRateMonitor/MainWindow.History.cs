@@ -160,13 +160,13 @@ namespace HeartRateMonitor
                     Filter = "CSV (*.csv)|*.csv", AddExtension = true, DefaultExt = ".csv"
                 };
                 if (dialog.ShowDialog(this) != true || closing) return;
-                exportingHistory = true; UpdateExportButtons(); exportStatus.Text = T("CSVを書き出し中…", "Exporting CSV…");
+                exportingHistory = true; UpdateExportButtons(); ShowOutcome(exportStatus, Outcome.Progress, T("CSVを書き出し中…", "Exporting CSV…"));
                 var export = Task.Run(() => history.Export(dialog.FileName, range));
                 historyExport = export;
                 var count = await export;
                 appLog.Add(LogLevel.Info, LogCategory.History, Words.Log($"CSV出力が完了しました: {count}件", $"CSV export completed: {count} readings."));
-                exportStatus.Text = T($"{count:N0}件を書き出しました: ", $"Exported {count:N0} samples: ") + dialog.FileName;
-            } catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.History, Words.Log("CSV出力に失敗しました。", "CSV export failed."), ex); exportStatus.Text = T("書き出しエラー: ", "Export failed: ") + ex.Message; }
+                ShowOutcome(exportStatus, Outcome.Success, T($"{count:N0}件を書き出しました: ", $"Exported {count:N0} samples: ") + dialog.FileName);
+            } catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.History, Words.Log("CSV出力に失敗しました。", "CSV export failed."), ex); ShowOutcome(exportStatus, Outcome.Failure, T("書き出しエラー: ", "Export failed: ") + ex.Message); }
             finally { historyExport = Task.CompletedTask; exportingHistory = false; UpdateExportButtons(); }
         }
     }

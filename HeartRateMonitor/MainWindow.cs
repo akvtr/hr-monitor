@@ -252,10 +252,10 @@ namespace HeartRateMonitor
         private async void TestOscClicked(object sender, RoutedEventArgs e)
         {
             int value;
-            if (!int.TryParse(testBpm.Text, out value) || value < 1 || value > 65535) { testStatus.Text = T("1〜65535の整数を入力してください。", "Enter an integer from 1 to 65535."); return; }
+            if (!int.TryParse(testBpm.Text, out value) || value < 1 || value > 65535) { ShowOutcome(testStatus, Outcome.Warning, T("1〜65535の整数を入力してください。", "Enter an integer from 1 to 65535.")); return; }
             testingOsc = true; UpdateOsc();
-            try { await engine.TestAsync(value); testStatus.Text = T("テスト送信しました。記録には保存しません。", "Test sent. Nothing was added to recordings."); }
-            catch (Exception ex) { testStatus.Text = ex.Message; }
+            try { await engine.TestAsync(value); ShowOutcome(testStatus, Outcome.Success, T("テスト送信しました。記録には保存しません。", "Test sent. Nothing was added to recordings.")); }
+            catch (Exception ex) { ShowOutcome(testStatus, Outcome.Failure, T("テスト送信できません: ", "Could not send the test: ") + ex.Message); }
             finally { testingOsc = false; UpdateOsc(); }
         }
         private async void OnClosing(object sender, CancelEventArgs e)

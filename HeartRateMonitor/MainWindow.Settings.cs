@@ -153,10 +153,10 @@ namespace HeartRateMonitor
                 settingsLoadFailed = false;
                 appLog.Add(LogLevel.Info, LogCategory.Settings, Words.Log("設定を保存しました: ", "Settings saved: ") + DescribeSettings(next));
                 settings = next; engine.Configure(next); sleepMonitor.Configure(next); Words.Language = next.Language;
-                BuildUi(); ApplyThemeTransition(true); tray?.Refresh(); Tick(); settingsStatus.Text = T("設定を保存・適用しました。", "Settings saved and applied.");
+                BuildUi(); ApplyThemeTransition(true); tray?.Refresh(); Tick(); ShowOutcome(settingsStatus, Outcome.Success, T("設定を保存・適用しました。", "Settings saved and applied."));
                 // Otherwise the first check would wait for the next daily timer tick.
                 if (updateChecksStarted && !smokeTest) _ = CheckForUpdates(false);
-            } catch (Exception ex) { appLog.Add(LogLevel.Warning, LogCategory.Settings, Words.Log("設定を適用できませんでした。", "Settings were not applied."), ex); settingsStatus.Text = T("保存できません: ", "Could not save: ") + ex.Message; }
+            } catch (Exception ex) { appLog.Add(LogLevel.Warning, LogCategory.Settings, Words.Log("設定を適用できませんでした。", "Settings were not applied."), ex); ShowOutcome(settingsStatus, Outcome.Failure, T("保存できません: ", "Could not save: ") + ex.Message); }
         }
         private static string RetentionNotice(int days) => days == 0 ? T("保存期間: 無期限", "Retention: unlimited") :
             T($"保存期間: {days}日（自動削除）", $"Retention: {days} days (automatic deletion)");

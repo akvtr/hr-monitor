@@ -43,6 +43,16 @@ namespace HeartRateMonitor
             var label = new TextBlock { Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
             label.SetResourceReference(TextBlock.ForegroundProperty, color); return label;
         }
+        private enum Outcome { Progress, Success, Warning, Failure }
+        private static readonly System.Collections.Generic.Dictionary<Outcome, string> OutcomeColors = new System.Collections.Generic.Dictionary<Outcome, string> {
+            { Outcome.Progress, "TextMuted" }, { Outcome.Success, "Success" }, { Outcome.Warning, "Warning" }, { Outcome.Failure, "Danger" }
+        };
+        // A success must not look like a failure, so an action's result takes the colour of its outcome.
+        // The colour only reinforces the words: every message states its outcome in text as well.
+        private static void ShowOutcome(TextBlock target, Outcome outcome, string text)
+        {
+            target.Text = text; target.SetResourceReference(TextBlock.ForegroundProperty, OutcomeColors[outcome]);
+        }
         private static TextBlock Heading(string text)
         {
             var label = Label(text, 18, "Text"); label.FontWeight = FontWeights.Medium;
@@ -122,7 +132,7 @@ namespace HeartRateMonitor
             bpmText = Label(NoReading, 56, "Text"); lastText = Label("", 12);
             oscText = Label("", 14, "Text"); oscText.FontWeight = FontWeights.SemiBold;
             oscDetail = Label("", 12); oscDetail.FontFamily = new FontFamily("Cascadia Mono, Consolas, Yu Gothic UI");
-            testStatus = Label("", 12); settingsStatus = Label("", 13, "Accent");
+            testStatus = Label("", 12); settingsStatus = Label("", 13);
             liveChart = new HeartChart { MinHeight = 210 }; historyChart = new HeartChart { MinHeight = 260 };
             ConfigureChartInteraction(liveChart, false); ConfigureChartInteraction(historyChart, true);
             var previousDevices = devices;

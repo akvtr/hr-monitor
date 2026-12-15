@@ -245,10 +245,10 @@ namespace HeartRateMonitor
         private async Task CopyLogs(IEnumerable<LogRow> rows)
         {
             string text = string.Join(Environment.NewLine, rows.Select(row => row.Record.DisplayText));
-            try { await ClipboardText.CopyAsync(text); logActionStatus.Text = T("コピーしました。", "Copied."); }
+            try { await ClipboardText.CopyAsync(text); ShowOutcome(logActionStatus, Outcome.Success, T("コピーしました。", "Copied.")); }
             catch (Exception ex) {
                 appLog.Add(LogLevel.Warning, LogCategory.App, Words.Log("ログをコピーできません。", "Could not copy logs."), ex);
-                logActionStatus.Text = T("コピーできません。別のアプリがクリップボードを使用している可能性があります。", "Could not copy. Another app may be using the clipboard.");
+                ShowOutcome(logActionStatus, Outcome.Failure, T("コピーできません。別のアプリがクリップボードを使用している可能性があります。", "Could not copy. Another app may be using the clipboard."));
             }
         }
     }
