@@ -78,7 +78,7 @@ namespace HeartRateMonitor
             exportStatus.Margin = new Thickness(0, 4, 0, 0);
             var grid = new Grid(); grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); grid.RowDefinitions.Add(new RowDefinition()); grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var navigation = TwoColumns(activityCalendar, HistoryDateControls(), 24);
-            var activityCard = Card(navigation, new Thickness(18)); activityCard.Margin = new Thickness(0, 0, 0, 10); grid.Children.Add(activityCard);
+            var activityCard = Card(navigation, new Thickness(18), first: true); activityCard.Margin = new Thickness(0, 0, 0, 10); grid.Children.Add(activityCard);
             var plotCard = Card(plotGrid, new Thickness(18)); Grid.SetRow(plotCard, 1); grid.Children.Add(plotCard);
             var footer = Stack(footerActions, exportStatus); footer.Margin = new Thickness(2, 8, 2, 0); Grid.SetRow(footer, 2); grid.Children.Add(footer);
             // Grow the plot in ordinary windows. When connection details, display

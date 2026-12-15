@@ -48,10 +48,11 @@ namespace HeartRateMonitor
         }
         // Page sections sit on the page itself, divided by a hairline, instead of a grid of boxed cards.
         // Only the vertical padding is kept, so section content lines up with the page edge.
-        private static Border Card(UIElement child, Thickness? padding = null)
+        // A page's first section has nothing above it to divide from, so it takes no hairline.
+        private static Border Card(UIElement child, Thickness? padding = null, bool first = false)
         {
             var inner = padding ?? new Thickness(22);
-            var section = new Border { Child = child, Padding = new Thickness(0, inner.Top, 0, inner.Bottom), BorderThickness = new Thickness(0, 1, 0, 0) };
+            var section = new Border { Child = child, Padding = new Thickness(0, first ? 0 : inner.Top, 0, inner.Bottom), BorderThickness = new Thickness(0, first ? 0 : 1, 0, 0) };
             section.SetResourceReference(Border.BorderBrushProperty, "Line"); return section;
         }
         // Something that floats over the page, such as a popup, still needs its own surface.
@@ -251,7 +252,7 @@ namespace HeartRateMonitor
             liveChart.MinHeight = 180; AutomationProperties.SetAutomationId(liveChart, "LiveChart");
             var chartContent = new Grid(); chartContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); chartContent.RowDefinitions.Add(new RowDefinition { MinHeight = 180 }); chartContent.Children.Add(chartHeader); Grid.SetRow(liveChart, 1); chartContent.Children.Add(liveChart);
             var grid = new Grid { MinHeight = 360 }; grid.RowDefinitions.Add(new RowDefinition()); grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            grid.Children.Add(Card(chartContent, new Thickness(20)));
+            grid.Children.Add(Card(chartContent, new Thickness(20), first: true));
             var retention = Label(RetentionNotice(settings.RetentionDays), 12); AutomationProperties.SetAutomationId(retention, "LiveRetentionNotice"); retention.Margin = new Thickness(2, 10, 2, 0); Grid.SetRow(retention, 1); grid.Children.Add(retention);
             var scroll = new ScrollViewer { Content = grid, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
             scroll.SizeChanged += (s, e) => grid.MinHeight = Math.Max(360, scroll.ActualHeight);
