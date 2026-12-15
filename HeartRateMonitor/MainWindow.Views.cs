@@ -46,10 +46,19 @@ namespace HeartRateMonitor
             AutomationProperties.SetName(button, text);
             button.Click += handler; return button;
         }
-        private static Border Card(UIElement child, Thickness? padding = null, string fill = "Surface")
+        // Page sections sit on the page itself, divided by a hairline, instead of a grid of boxed cards.
+        // Only the vertical padding is kept, so section content lines up with the page edge.
+        private static Border Card(UIElement child, Thickness? padding = null)
         {
-            var card = new Border { CornerRadius = new CornerRadius(16), Padding = padding ?? new Thickness(22), Child = child, BorderThickness = new Thickness(1) };
-            card.SetResourceReference(Border.BackgroundProperty, fill); card.SetResourceReference(Border.BorderBrushProperty, "Line"); return card;
+            var inner = padding ?? new Thickness(22);
+            var section = new Border { Child = child, Padding = new Thickness(0, inner.Top, 0, inner.Bottom), BorderThickness = new Thickness(0, 1, 0, 0) };
+            section.SetResourceReference(Border.BorderBrushProperty, "Line"); return section;
+        }
+        // Something that floats over the page, such as a popup, still needs its own surface.
+        private static Border FloatingCard(UIElement child, Thickness padding)
+        {
+            var card = new Border { CornerRadius = new CornerRadius(12), Padding = padding, Child = child, BorderThickness = new Thickness(1) };
+            card.SetResourceReference(Border.BackgroundProperty, "Surface"); card.SetResourceReference(Border.BorderBrushProperty, "Line"); return card;
         }
         private static void AddActionIcon(Button button, string geometry)
         {
@@ -162,7 +171,7 @@ namespace HeartRateMonitor
             devices.Margin = new Thickness(0, 5, 0, 12);
             var manualControls = Horizontal(scanButton, connectButton);
             manualControls.Margin = new Thickness(0, 0, 0, 12);
-            var detailCard = Card(Stack(detailHeader, Field(T("心拍センサー", "Heart-rate sensor"), devices), manualControls, Horizontal(retryButton)), new Thickness(20));
+            var detailCard = FloatingCard(Stack(detailHeader, Field(T("心拍センサー", "Heart-rate sensor"), devices), manualControls, Horizontal(retryButton)), new Thickness(20));
             detailCard.Width = 480;
             KeyboardNavigation.SetTabNavigation(detailCard, KeyboardNavigationMode.Cycle);
             connectionPopup = new Popup { Child = detailCard, PlacementTarget = choose, Placement = PlacementMode.Bottom,
