@@ -17,7 +17,7 @@ namespace HeartRateMonitor
         private const int SettingsPage = 3, UpdateSettingsCategory = 7;
         private const double UpdateNotesHeight = 120;
         private const double NotesCornerRadius = 8, NotesTextSize = 12, NotesHeadingSize = 14, NotesSubheadingSize = 13;
-        private const double NotesBlockGap = 4, NotesHeadingGap = 10, NotesListIndent = 16, NotesMarkerWidth = 18;
+        private const double NotesBlockGap = 4, NotesHeadingGap = 10, NotesListIndent = 16, NotesMarkerWidth = 14, NotesMarkerGap = 4;
         private const string NotesCodeFont = "Cascadia Mono, Consolas, Yu Gothic UI";
         private readonly UpdateService updates;
         private readonly DispatcherTimer updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(24) };
@@ -103,7 +103,8 @@ namespace HeartRateMonitor
                         text.Margin = new Thickness(0, top, 0, 0); updateNotes.Children.Add(text);
                         break;
                     case ReleaseNoteKind.ListItem:
-                        var marker = new TextBlock { Text = block.Marker, FontSize = NotesTextSize, Width = NotesMarkerWidth };
+                        // MinWidth keeps short markers aligned while long numbers such as "100." still fit.
+                        var marker = new TextBlock { Text = block.Marker, FontSize = NotesTextSize, MinWidth = NotesMarkerWidth, Margin = new Thickness(0, 0, NotesMarkerGap, 0) };
                         marker.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
                         DockPanel.SetDock(marker, Dock.Left);
                         var item = new DockPanel { Margin = new Thickness(block.Level * NotesListIndent, top, 0, 0) };
