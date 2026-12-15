@@ -1,4 +1,4 @@
-# Heart Rate Monitor 0.23.2
+# Heart Rate Monitor 0.24.0
 
 A Windows app that receives your heart rate from a Bluetooth sensor, records it, charts it, and sends it to VRChat over OSC. No account or cloud service is needed, and all recordings stay on your PC.
 
@@ -685,7 +685,7 @@ It lists both devices and heart-rate services, trying each even if the other fai
 | `artifacts/versions/version-X.Y.Z/` | Finalised versions, created only when explicitly instructed |
 | `artifacts/versions/version-0.0.0/` | Legacy artefacts of unknown version |
 
-Building and verifying never change the product version. The current product version is `0.23.2`.
+Building and verifying never change the product version. The current product version is `0.24.0`.
 
 ### Code Structure
 

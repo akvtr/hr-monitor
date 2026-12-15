@@ -1,4 +1,4 @@
-# Heart Rate Monitor 0.23.2
+# Heart Rate Monitor 0.24.0
 
 Bluetoothの心拍センサーから心拍数を受信し、記録・グラフ表示・VRChatへのOSC送信を行うWindowsアプリです。アカウント登録やクラウドサービスは不要で、記録はすべて自分のPCに保存されます。
 
@@ -685,7 +685,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test -Diagnosti
 | `artifacts/versions/version-X.Y.Z/` | 明示的に指示されたときだけ作る、確定版の保存先 |
 | `artifacts/versions/version-0.0.0/` | バージョン不明の旧生成物 |
 
-ビルドや検証で製品バージョンが変わることはありません。現在の製品バージョンは `0.23.2` です。
+ビルドや検証で製品バージョンが変わることはありません。現在の製品バージョンは `0.24.0` です。
 
 ### コードの構成
 
