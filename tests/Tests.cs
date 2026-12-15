@@ -88,6 +88,7 @@ internal static partial class Tests
             TestRecordingLogEntries(folder);
             TestConnectionLogEntries();
             TestLogFolderControl(folder);
+            TestErrorBar(folder);
             TestLogRecords(folder);
             TestLogRecordLanguage(folder);
             TestLogFilter();

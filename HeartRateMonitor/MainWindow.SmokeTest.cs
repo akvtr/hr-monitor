@@ -40,10 +40,11 @@ namespace HeartRateMonitor
                         foreach (TabItem item in tabs.Items) {
                             var header = (StackPanel)item.Header;
                             var text = (TextBlock)header.Children[1];
-                            if (item.ActualWidth > 100.5 || text.ActualWidth < new FormattedText(text.Text,
+                            // Tabs fill the sidebar column inside its 12 px margins.
+                            if (item.ActualWidth > SidebarWidth - 24 + 0.5 || text.ActualWidth < new FormattedText(text.Text,
                                 System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                                 new Typeface(text.FontFamily, text.FontStyle, text.FontWeight, text.FontStretch), text.FontSize, Brushes.Black, 1).Width - 0.5)
-                                throw new InvalidOperationException("Compact navigation must fit all translated labels.");
+                                throw new InvalidOperationException("Navigation must fit the sidebar and all translated labels.");
                         }
                         capture($"smoke-{language}-{mode.ToLowerInvariant()}-{i}");
                         double pageWidth = tabs.ActualWidth, pageHeight = tabs.ActualHeight;
@@ -93,25 +94,35 @@ namespace HeartRateMonitor
                                 await Task.Delay(80); UpdateLayout();
                                 var section = settingsSections[category];
                                 var position = settingsLinks[0].TranslatePoint(new Point(), this);
-                                if (settingsCategory != category || settingsLinks[category].IsChecked != true ||
-                                    settingsSections.Count(item => item.IsVisible) != 1 || !section.IsVisible ||
+                                if (settingsCategory != category || settingsLinks[category].IsChecked != true || !section.IsVisible ||
                                     Math.Abs(position.Y - navigationPosition.Y) > 1 || host.Text != "127.0.0.3")
-                                    throw new InvalidOperationException("Category selection must replace the form, keep navigation fixed and preserve unsaved edits.");
-                                var footer = (FrameworkElement)VisualTreeHelper.GetParent(settingsStatus);
-                                double sectionBottom = section.TranslatePoint(new Point(0, section.ActualHeight), tabs).Y;
-                                double footerTop = footer.TranslatePoint(new Point(), tabs).Y;
-                                if (sectionBottom + 24 > footerTop - 11 || section.DesiredSize.Width > section.ActualWidth + 1)
-                                    throw new InvalidOperationException($"Settings category {category} must fit without scrolling: bottom {sectionBottom}, footer {footerTop}, desired width {section.DesiredSize.Width}, actual {section.ActualWidth}.");
+                                    throw new InvalidOperationException("Jump links must select their section, keep navigation fixed and preserve unsaved edits.");
+                                // A section's frame reaches the top of the page unless the page ends first, and is always in view.
+                                var frame = (FrameworkElement)section.Parent;
+                                double top = frame.TranslatePoint(new Point(), settingsScroll).Y;
+                                bool pageEnded = settingsScroll.VerticalOffset >= settingsScroll.ScrollableHeight - 0.5;
+                                if (top < -0.5 || top >= settingsScroll.ViewportHeight || (!pageEnded && top > 0.5) || section.DesiredSize.Width > section.ActualWidth + 1)
+                                    throw new InvalidOperationException($"Settings section {category} must scroll into view and fit its width: top {top}, viewport {settingsScroll.ViewportHeight}, desired width {section.DesiredSize.Width}, actual {section.ActualWidth}.");
+                                if (category == UpdateSettingsCategory) {
+                                    double notesHeight = ((FrameworkElement)updateDetails.Children[updateDetails.Children.Count - 1]).ActualHeight;
+                                    if (Math.Abs(notesHeight - UpdateNotesHeight) > 0.5)
+                                        throw new InvalidOperationException($"Release notes must keep their reading height: {notesHeight}.");
+                                }
                                 capture($"smoke-{language}-{mode.ToLowerInvariant()}-settings-category-{category}");
                             }
+                            // Scrolling by hand to the end of the page reads the last section, even though it never reaches the reading line.
+                            settingsLinks[0].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                            await Task.Delay(80); UpdateLayout();
+                            settingsScroll.ScrollToEnd(); await Task.Delay(80); UpdateLayout();
+                            if (settingsCategory != settingsLinks.Length - 1 || settingsLinks[settingsLinks.Length - 1].IsChecked != true)
+                                throw new InvalidOperationException($"Scrolling to the end of Settings must select its last section, not {settingsCategory}.");
                             availableUpdate = null; SetUpdateStatus("");
                             host.Text = previousHost;
-                            File.AppendAllText(checksPath, $"PASS {language}/{mode}: all eight settings categories replace content, fit without scrolling, keep navigation fixed and preserve unsaved edits.{Environment.NewLine}");
+                            File.AppendAllText(checksPath, $"PASS {language}/{mode}: all eight settings sections scroll into view from fixed jump links, fit their width and preserve unsaved edits; the end of the page selects the last section.{Environment.NewLine}");
                             var selected = (TabItem)tabs.Items[3]; selected.ApplyTemplate();
                             var selectedShell = (Border)selected.Template.FindName("Shell", selected);
-                            var selectedLine = (Border)selected.Template.FindName("SelectedLine", selected);
-                            if (!ReferenceEquals(selectedShell.Background, FindResource("AccentSoft")) || !ReferenceEquals(selected.Foreground, FindResource("Text")) || selectedLine.Visibility != Visibility.Visible)
-                                throw new InvalidOperationException("Selected tab must have a soft fill, readable text and a selection line.");
+                            if (!ReferenceEquals(selectedShell.Background, FindResource("SurfaceRaised")) || !ReferenceEquals(selectedShell.BorderBrush, FindResource("Line")) || !ReferenceEquals(selected.Foreground, FindResource("Text")))
+                                throw new InvalidOperationException("Selected tab must be a raised surface with a hairline and readable text.");
                             NavigateSettings(4);
                             host.Text = "127.0.0.2";
                             tabs.SelectedIndex = 0; await Task.Delay(50); tabs.SelectedIndex = 3; await Task.Delay(80); UpdateLayout();

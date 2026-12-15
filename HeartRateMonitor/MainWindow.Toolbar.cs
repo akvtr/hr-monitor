@@ -84,7 +84,7 @@ namespace HeartRateMonitor
             controls.Children.Add(close); Grid.SetColumn(controls, 3); layout.Children.Add(controls);
             UpdateWindowControls();
             var bar = new Border { Child = layout, BorderThickness = new Thickness(0, 0, 0, 1) };
-            bar.SetResourceReference(Border.BackgroundProperty, "Surface"); bar.SetResourceReference(Border.BorderBrushProperty, "Line");
+            bar.SetResourceReference(Border.BackgroundProperty, "Sidebar"); bar.SetResourceReference(Border.BorderBrushProperty, "Line");
             WindowChrome.SetIsHitTestVisibleInChrome(bar, true);
             ConfigureToolbarDrag(bar);
             AutomationProperties.SetAutomationId(bar, "WindowToolbar");

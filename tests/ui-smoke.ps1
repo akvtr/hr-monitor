@@ -151,7 +151,7 @@ try {
         foreach ($scrollbar in $viewport.FindAll([System.Windows.Automation.TreeScope]::Descendants, $scrollCondition)) {
             if (!$scrollbar.Current.IsOffscreen) { throw 'History contains a visible scrollbar.' }
         }
-        foreach ($id in @('ActivityPreviousMonth','ActivityNextMonth','ActivityThisMonth','HistoryJumpDate','HistoryJumpTime','HistoryJump','HistoryScale0','HistoryScale5','HistorySpanSlider','HistoryVisibleRange','HistorySummary','HistoryPrevious','HistoryNext','HistoryLatest','HistoryExport','HistoryAnalysisExport','HistoryRetentionNotice')) {
+        foreach ($id in @('ActivityPreviousMonth','ActivityNextMonth','ActivityThisMonth','HistoryJumpDate','HistoryJumpTime','HistoryJump','HistoryScale0','HistoryScale5','HistorySpanSlider','HistoryVisibleRange','HistorySummary','HistoryPrevious','HistoryNext','HistoryLatest','HistoryExport','HistoryAnalysisExport','RetentionNotice')) {
             $control = Find-Control $id
             $rect = $control.Current.BoundingRectangle
             if ($rect.IsEmpty -or $rect.Width -le 0 -or $rect.Height -le 0 -or $rect.Left -lt $bounds.Left - 1 -or $rect.Top -lt $bounds.Top - 1 -or $rect.Right -gt $bounds.Right + 1 -or $rect.Bottom -gt $bounds.Bottom + 1) { throw ('History control does not fit: ' + $id + ' ' + $rect + ' within ' + $bounds) }
@@ -250,20 +250,20 @@ try {
         if ((Find-Control 'SettingsCategory0').Current.BoundingRectangle.Top -ne $contentsBounds.Top) { throw 'Settings contents moved with the form.' }
     }
     (Find-Control 'SettingsCategory2').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    Write-Output 'PASS all eight settings categories switch content and stay fixed'
+    Write-Output 'PASS all eight settings sections are reachable from fixed jump links'
     $selectedRetention = (Find-Control 'RetentionChoice').GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
     if ($selectedRetention[0].Current.Name -ne '無期限') { throw 'Retention should default to unlimited.' }
     Select-Retention '7日'
     if ((Find-Control 'RetentionHelp').Current.Name -notmatch '復元') { throw 'Finite retention needs an explicit deletion warning.' }
     (Find-Control 'Tab1').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    if ((Find-Control 'HistoryRetentionNotice').Current.Name -notmatch '無期限') { throw 'Unsaved retention must not change the active policy.' }
+    if ((Find-Control 'RetentionNotice').Current.Name -notmatch '無期限') { throw 'Unsaved retention must not change the active policy.' }
     (Find-Control 'Tab2').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     (Find-Control 'SaveSettings').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Start-Sleep -Milliseconds 250
     if ((Get-Content -Raw -Encoding UTF8 (Join-Path $dataPath 'settings.json') | ConvertFrom-Json).RetentionDays -ne 7) { throw 'Finite retention was not persisted.' }
     if (!(Find-Control 'Tab2').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) { throw 'Save should remain on Settings.' }
     (Find-Control 'Tab1').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    if ((Find-Control 'HistoryRetentionNotice').Current.Name -notmatch '7日') { throw 'History retention notice was not updated.' }
+    if ((Find-Control 'RetentionNotice').Current.Name -notmatch '7日') { throw 'History retention notice was not updated.' }
     (Find-Control 'Tab2').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     Write-Output 'PASS retention defaults to unlimited, warns before deletion, and persists after save'
     (Find-Control 'SettingsCategory6').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -298,7 +298,7 @@ try {
     Start-Sleep -Milliseconds 250
     if ((Get-Content -Raw -Encoding UTF8 (Join-Path $dataPath 'settings.json') | ConvertFrom-Json).RetentionDays -ne 0) { throw 'Unlimited retention was not persisted.' }
     (Find-Control 'Tab1').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    if ((Find-Control 'HistoryRetentionNotice').Current.Name -notmatch 'unlimited') { throw 'English history retention notice was not updated.' }
+    if ((Find-Control 'RetentionNotice').Current.Name -notmatch 'unlimited') { throw 'English history retention notice was not updated.' }
     Write-Output 'PASS retention survives language change and can be returned to unlimited'
     $transform.Resize(1020,760)
     Start-Sleep -Milliseconds 250

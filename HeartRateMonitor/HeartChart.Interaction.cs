@@ -104,13 +104,13 @@ namespace HeartRateMonitor
             var startTime = DateTimeOffset.FromUnixTimeMilliseconds(range.From).LocalDateTime;
             var endTime = DateTimeOffset.FromUnixTimeMilliseconds(range.To).LocalDateTime;
             string format = range.To - range.From < 60000 ? "HH:mm:ss.fff" : "HH:mm:ss";
-            string title = startTime.ToString(format) + "  —  " + endTime.ToString(format);
-            string date = startTime.Date == endTime.Date ? startTime.ToString("MM/dd", Words.DateCulture) : startTime.ToString("MM/dd", Words.DateCulture) + " → " + endTime.ToString("MM/dd", Words.DateCulture);
+            string title = startTime.ToString(format) + DisplayFormat.RangeSeparator + endTime.ToString(format);
+            string date = startTime.Date == endTime.Date ? startTime.ToString("MM/dd", Words.DateCulture) : startTime.ToString("MM/dd", Words.DateCulture) + DisplayFormat.RangeSeparator + endTime.ToString("MM/dd", Words.DateCulture);
             var summary = SelectedSummary;
             string stats = selectionError != null ? Words.T("読込エラー: ", "Read failed: ") + selectionError
                 : summary == null ? Words.T("平均を計算中…", "Calculating average…")
                 : summary.Count == 0 ? Words.T("この区間に有効な心拍データはありません", "No valid heart-rate samples in this interval")
-                : Words.T($"平均 {summary.Average:0.0} bpm · 最小 {summary.Min} · 最大 {summary.Max} · {summary.Count:N0}件", $"Avg {summary.Average:0.0} bpm · Min {summary.Min} · Max {summary.Max} · {summary.Count:N0} samples");
+                : Words.T($"平均 {DisplayFormat.HeartRate(summary.Average)} bpm · 最小 {summary.Min} · 最大 {summary.Max} · {summary.Count:N0}件", $"Avg {DisplayFormat.HeartRate(summary.Average)} bpm · Min {summary.Min} · Max {summary.Max} · {summary.Count:N0} samples");
             return title + "\n" + date + " · " + ChartTime.Duration(range.To - range.From) + "\n" + stats + "\n" + Words.T("Esc・右クリックで解除", "Escape / right-click to clear");
         }
         private void DrawSelection(DrawingContext dc, double left, double top, double width, double height, double min, double max)
@@ -139,7 +139,7 @@ namespace HeartRateMonitor
             if (b - a >= startTag.Width + endTag.Width + 16) {
                 dc.DrawText(startTag, new Point(a, top + height + (ShowDateLabels ? 52 : 34))); dc.DrawText(endTag, new Point(b - endTag.Width, top + height + (ShowDateLabels ? 52 : 34)));
             } else {
-                var pair = new FormattedText(DateTimeOffset.FromUnixTimeMilliseconds(SelectedRange.From).LocalDateTime.ToString("HH:mm:ss") + " — " +
+                var pair = new FormattedText(DateTimeOffset.FromUnixTimeMilliseconds(SelectedRange.From).LocalDateTime.ToString("HH:mm:ss") + DisplayFormat.RangeSeparator +
                     DateTimeOffset.FromUnixTimeMilliseconds(SelectedRange.To).LocalDateTime.ToString("HH:mm:ss"), CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
                     new Typeface("Bahnschrift, Segoe UI"), 13, accent, VisualTreeHelper.GetDpi(this).PixelsPerDip);
                 dc.DrawText(pair, new Point(Math.Max(left, Math.Min(left + width - pair.Width, (a + b - pair.Width) / 2)), top + height + (ShowDateLabels ? 52 : 34)));

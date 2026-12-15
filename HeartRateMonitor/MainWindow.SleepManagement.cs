@@ -23,7 +23,9 @@ namespace HeartRateMonitor
         private SleepAnalysis sleepAnalysis;
         private DateTime? sleepCustomFrom, sleepCustomTo;
         private DateTime sleepRangeFirstDay, sleepRangeLastDay;
-        private int sleepRangeIndex, sleepManagementRevision, sleepDetailRevision, sleepRhythmPageOffset;
+        private int sleepRangeIndex, sleepManagementRevision, sleepDetailRevision, sleepTraceRevision, sleepRhythmPageOffset;
+        // Enough points to show a night's rise and fall inside a bar a few hundred pixels wide.
+        private const int SleepTracePoints = 32;
         private long? sleepSelectedId;
         private bool sleepManagementLoading, sleepManagementDirty = true;
         private DateTime sleepManagementRefreshAt = DateTime.MinValue, sleepManagementNextMinute = DateTime.MinValue;
@@ -48,7 +50,7 @@ namespace HeartRateMonitor
             sleepFromDate.ToolTip = T("集計開始日 yyyy/MM/dd", "First day yyyy/MM/dd"); sleepToDate.ToolTip = T("集計終了日 yyyy/MM/dd", "Last day yyyy/MM/dd");
             var apply = Button(T("表示", "Apply"), async (s, e) => await ApplySleepRange(), id: "SleepApplyRange", width: 70);
             apply.Height = 36; apply.Margin = new Thickness(8, 0, 0, 0); apply.Style = (Style)FindResource("ConnectionAction");
-            var custom = Horizontal(sleepFromDate, Label(" – ", 12), sleepToDate, apply);
+            var custom = Horizontal(sleepFromDate, Label(DisplayFormat.RangeSeparator, 12), sleepToDate, apply);
             custom.Margin = new Thickness(8, 0, 0, 0); custom.VerticalAlignment = VerticalAlignment.Center;
             custom.Visibility = sleepRangeIndex == 2 ? Visibility.Visible : Visibility.Collapsed;
             sleepRangeChoice.SelectionChanged += async (s, e) => {
@@ -59,7 +61,7 @@ namespace HeartRateMonitor
             var filters = Horizontal(sleepRangeChoice, custom); filters.VerticalAlignment = VerticalAlignment.Center;
             var header = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
             DockPanel.SetDock(filters, Dock.Right); header.Children.Add(filters);
-            var title = Heading(T("睡眠", "Sleep")); title.VerticalAlignment = VerticalAlignment.Center; title.Margin = new Thickness(0, 0, 12, 0); header.Children.Add(title);
+            var title = PageTitle(T("睡眠", "Sleep")); title.Margin = new Thickness(0, 0, 12, 0); header.Children.Add(title);
             sleepAverageHeart = SleepMetric("SleepAverageHeart"); sleepAverageDuration = SleepMetric("SleepAverageDuration"); sleepTypicalTime = SleepMetric("SleepTypicalTime");
             var metrics = new Grid();
             for (int i = 0; i < 3; i++) metrics.ColumnDefinitions.Add(new ColumnDefinition());
@@ -73,9 +75,10 @@ namespace HeartRateMonitor
             var overview = Card(Stack(metrics, sleepSampleNotice), new Thickness(14, 10, 14, 10)); overview.Margin = new Thickness(0, 0, 0, 8);
             sleepRhythm = new SleepRhythmChart();
             sleepRhythm.IntervalSelected += async id => { sleepSelectedId = id; CancelSleepLabelDeletion(false); await ShowSleepDetail(); };
-            sleepRhythmPrevious = Button("←", async (s, e) => await ChangeSleepRhythmPage(-1), id: "SleepRhythmPrevious", width: 36);
-            sleepRhythmNext = Button("→", async (s, e) => await ChangeSleepRhythmPage(1), id: "SleepRhythmNext", width: 36);
-            foreach (var action in new[] { sleepRhythmPrevious, sleepRhythmNext }) { action.Height = 28; action.Margin = new Thickness(6, 0, 0, 0); action.Style = (Style)FindResource("ConnectionAction"); }
+            sleepRhythmPrevious = Button(T("前の7日間", "Previous 7 days"), async (s, e) => await ChangeSleepRhythmPage(-1), id: "SleepRhythmPrevious", width: PagingIcon.ButtonSize);
+            sleepRhythmNext = Button(T("次の7日間", "Next 7 days"), async (s, e) => await ChangeSleepRhythmPage(1), id: "SleepRhythmNext", width: PagingIcon.ButtonSize);
+            sleepRhythmPrevious.Content = PagingIcon.Chevron(false); sleepRhythmNext.Content = PagingIcon.Chevron(true);
+            foreach (var action in new[] { sleepRhythmPrevious, sleepRhythmNext }) { action.Height = PagingIcon.ButtonSize; action.Padding = new Thickness(0); action.Margin = new Thickness(4, 0, 0, 0); action.Style = (Style)FindResource("ConnectionAction"); }
             sleepRhythmPrevious.ToolTip = T("前の7日間", "Previous 7 days"); sleepRhythmNext.ToolTip = T("次の7日間", "Next 7 days");
             AutomationProperties.SetName(sleepRhythmPrevious, T("前の7日間", "Previous 7 days")); AutomationProperties.SetName(sleepRhythmNext, T("次の7日間", "Next 7 days"));
             sleepRhythmRange = Label("", 11); sleepRhythmRange.VerticalAlignment = VerticalAlignment.Center;
@@ -113,9 +116,10 @@ namespace HeartRateMonitor
             return sleepPage;
         }
 
+        // Set like the live page's figures, so a number reads the same wherever it appears.
         private static TextBlock SleepMetric(string id)
         {
-            var text = Label("—", 24, "Text"); text.Margin = new Thickness(0, 3, 0, 0); text.FontWeight = FontWeights.SemiBold;
+            var text = Figure(); text.Margin = new Thickness(0, 3, 0, 0);
             AutomationProperties.SetAutomationId(text, id); return text;
         }
 
@@ -145,15 +149,15 @@ namespace HeartRateMonitor
                 UpdateSleepLabelRows();
                 if (sleepRangeFirstDay != first || sleepRangeLastDay != last) sleepRhythmPageOffset = 0;
                 sleepRangeFirstDay = first; sleepRangeLastDay = last;
-                sleepAverageHeart.Text = result.AverageHeartRate.HasValue ? result.AverageHeartRate.Value.ToString("0.0") + " bpm" : "—";
-                sleepAverageDuration.Text = result.AverageDurationMilliseconds.HasValue ? SleepDuration(result.AverageDurationMilliseconds.Value) : "—";
-                sleepTypicalTime.Text = result.TypicalStartMinutes.HasValue && result.TypicalEndMinutes.HasValue ? SleepClock(result.TypicalStartMinutes.Value, boundary) + " – " + SleepClock(result.TypicalEndMinutes.Value, boundary) : "—";
-                sleepSampleNotice.Text = T($"睡眠 {result.RecordedDays}日分 · 心拍 {result.HeartRateDays}日分 · 区切り {boundary:00}:00", $"Sleep: {result.RecordedDays} days · Heart rate: {result.HeartRateDays} days · Day starts at {boundary:00}:00");
+                sleepAverageHeart.Text = result.AverageHeartRate.HasValue ? DisplayFormat.HeartRate(result.AverageHeartRate.Value) + " bpm" : NoReading;
+                sleepAverageDuration.Text = result.AverageDurationMilliseconds.HasValue ? SleepDuration(result.AverageDurationMilliseconds.Value) : NoReading;
+                sleepTypicalTime.Text = result.TypicalStartMinutes.HasValue && result.TypicalEndMinutes.HasValue ? SleepClock(result.TypicalStartMinutes.Value, boundary) + DisplayFormat.RangeSeparator + SleepClock(result.TypicalEndMinutes.Value, boundary) : NoReading;
+                sleepSampleNotice.Text = T($"睡眠 {result.RecordedDays}日分 · 心拍 {result.HeartRateDays}日分 · 1日の開始 {boundary:00}:00", $"Sleep: {result.RecordedDays} days · Heart rate: {result.HeartRateDays} days · Day starts at {boundary:00}:00");
                 sleepSampleNotice.ToolTip = T("記録中・除外済みは平均に含めません。心拍数は有効な実測値の平均、時間帯は一日で最も長い記録の開始・終了の中央値です。", "Ongoing and excluded records are omitted from averages. Heart rate is the mean of valid samples; typical hours are medians for the longest record each day.");
                 await ShowSleepRhythmPage();
                 if (revision != sleepManagementRevision) return;
                 sleepStatus.Text = result.Records.Count == 0 ? T("この期間に睡眠記録はありません。設定のOyasumiVR連携を確認してください。", "No sleep records in this period. Check OyasumiVR integration in Settings.") :
-                    T("睡眠区間をクリック／矢印キーで選択", "Select a sleep interval by clicking or using arrow keys") + " · " + RetentionNotice(settings.RetentionDays);
+                    T("睡眠区間をクリック／矢印キーで選択", "Select a sleep interval by clicking or using arrow keys");
                 sleepStatus.ToolTip = sleepManagementConnection.Text;
                 sleepManagementRefreshAt = DateTime.UtcNow.AddSeconds(10); sleepManagementNextMinute = DateTime.UtcNow.AddMinutes(1);
             } catch (Exception ex) {
@@ -186,10 +190,31 @@ namespace HeartRateMonitor
                 if (SelectedSleepRecord == null) sleepSelectedId = SleepRecordsNewestFirst.FirstOrDefault()?.Interval.Id;
             } else if (!visible.Any(r => r.Interval.Id == sleepSelectedId)) sleepSelectedId = visible.FirstOrDefault()?.Interval.Id;
             sleepRhythm.SelectedId = sleepSelectedId;
-            sleepRhythm.SetData(visible.Select(r => r.Interval).ToList(), first, last, boundary, TimeZoneInfo.Local);
-            sleepRhythmRange.Text = first.ToString("MM/dd", Words.DateCulture) + " – " + last.ToString("MM/dd", Words.DateCulture);
+            var intervals = visible.Select(r => r.Interval).ToList();
+            sleepRhythm.Traces = new Dictionary<long, List<ChartPoint>>();
+            sleepRhythm.SetData(intervals, first, last, boundary, TimeZoneInfo.Local);
+            _ = LoadSleepTraces(intervals);
+            sleepRhythmRange.Text = first.ToString("MM/dd", Words.DateCulture) + DisplayFormat.RangeSeparator + last.ToString("MM/dd", Words.DateCulture);
             sleepRhythmPrevious.IsEnabled = first > sleepRangeFirstDay; sleepRhythmNext.IsEnabled = last < sleepRangeLastDay;
             await ShowSleepDetail();
+        }
+
+        // Each night's bar shows its heart rate; the bars appear first and the traces follow when read.
+        private async Task LoadSleepTraces(List<SleepInterval> intervals)
+        {
+            int revision = ++sleepTraceRevision;
+            try {
+                var traces = await Task.Run(() => {
+                    using (var store = new Store(database))
+                        return store.ReadSnapshot(() => {
+                            var loaded = new Dictionary<long, List<ChartPoint>>();
+                            foreach (var interval in intervals) loaded[interval.Id] = store.Chart(interval.From, interval.To, SleepTracePoints);
+                            return loaded;
+                        });
+                });
+                if (revision != sleepTraceRevision || closing) return;
+                sleepRhythm.Traces = traces; sleepRhythm.Refresh();
+            } catch (Exception ex) { appLog.Add(LogLevel.Warning, LogCategory.Sleep, Words.Log("睡眠中の心拍を読み込めません。", "Could not load heart rate during sleep."), ex); }
         }
 
         private async Task ShowSleepDetail()
@@ -222,8 +247,8 @@ namespace HeartRateMonitor
         private void ShowSleepDetailSummary(SleepRecord record, HistorySummary summary)
         {
             var interval = record.Interval;
-            string time = LocalTime(interval.From) + " → " + LocalTime(interval.To);
-            sleepDetail.Text = time + " · " + (summary.Count > 0 ? T($"平均 {summary.Average:0.0} bpm", $"Avg {summary.Average:0.0} bpm") : T("心拍データなし", "No heart-rate data")) +
+            string time = LocalTime(interval.From) + DisplayFormat.RangeSeparator + LocalTime(interval.To);
+            sleepDetail.Text = time + " · " + (summary.Count > 0 ? T($"平均 {DisplayFormat.HeartRate(summary.Average)} bpm", $"Avg {DisplayFormat.HeartRate(summary.Average)} bpm") : T("心拍データなし", "No heart-rate data")) +
                 (interval.IsOngoing ? T(" · 記録中", " · Recording") : "");
             sleepDetail.ToolTip = time + " · " + SleepDuration(record.DurationMilliseconds) + (summary.Count > 0 ? T($" · 最小 {summary.Min} · 最大 {summary.Max} bpm · {summary.Count:N0}件", $" · Min {summary.Min} · Max {summary.Max} bpm · {summary.Count:N0} samples") : "");
         }

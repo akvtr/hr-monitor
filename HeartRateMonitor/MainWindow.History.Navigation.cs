@@ -49,14 +49,14 @@ namespace HeartRateMonitor
         {
             TimeWindow range; string error;
             if (!HistoryDateNavigation.TryWindow(historyDateInput.Text, historyTimeInput.Text, historyWidth, TimeZoneInfo.Local, out range, out error)) {
-                historyJumpStatus.Text = error; return;
+                ShowOutcome(historyJumpStatus, Outcome.Warning, error); return;
             }
             // Include explicitly requested empty ranges rather than moving to another date.
             calendarDay = range; historyWindow = range;
             var date = DateTimeOffset.FromUnixTimeMilliseconds(range.From).LocalDateTime;
             activityCalendar.SetMonth(date); activityCalendar.SetSelectedDate(date);
             ScheduleHistory();
-            historyJumpStatus.Text = T("指定日時から表示しています。", "Showing the range from the requested date and time.");
+            ShowOutcome(historyJumpStatus, Outcome.Progress, T("指定日時から表示しています。", "Showing the range from the requested date and time."));
         }
     }
 }

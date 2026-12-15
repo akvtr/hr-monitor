@@ -33,7 +33,7 @@ namespace HeartRateMonitor
             // Adding an entry retries the retained ones, so the reported state is current.
             appLog.Add(LogLevel.Info, LogCategory.App, Words.Log("ログフォルダーを開く操作を受け付けました。", "Log folder requested."));
             string error = appLog.WriteError;
-            settingsStatus.Text = error == null ? "" : T("ログを保存できていません: ", "Logs are not being saved: ") + error;
+            ShowOutcome(settingsStatus, Outcome.Failure, error == null ? "" : T("ログを保存できていません: ", "Logs are not being saved: ") + error);
         }
         private void OpenLogFolderClicked(object sender, RoutedEventArgs e)
         {
@@ -43,7 +43,7 @@ namespace HeartRateMonitor
                 using (Process.Start(new ProcessStartInfo(appLog.Folder) { UseShellExecute = true })) { }
             } catch (Exception ex) {
                 appLog.Add(LogLevel.Warning, LogCategory.App, Words.Log("ログフォルダーを開けません。", "Could not open the log folder."), ex);
-                settingsStatus.Text = T("ログフォルダーを開けません: ", "Could not open the log folder: ") + ex.Message;
+                ShowOutcome(settingsStatus, Outcome.Failure, T("ログフォルダーを開けません: ", "Could not open the log folder: ") + ex.Message);
             }
         }
     }

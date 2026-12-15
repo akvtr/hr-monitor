@@ -43,14 +43,14 @@ namespace HeartRateMonitor
                 presets.Children.Add(option); historyPresets.Add(option);
             }
             if (!historyTimerAttached) { historyDebounce.Tick += async (s, e) => { historyDebounce.Stop(); await LoadHistory(); }; historyTimerAttached = true; }
-            var latest = Button(T("最新の記録へ", "Latest recordings"), async (s, e) => await RefreshHistory(true), id: "HistoryLatest", width: 164); latest.Margin = new Thickness(0, 0, 12, 0); latest.Height = 40;
+            var latest = Button(T("最新の記録へ", "Latest recordings"), async (s, e) => await RefreshHistory(true), id: "HistoryLatest", width: 164); latest.Margin = new Thickness(0, 0, 12, 0);
             historySpanPicker = new TimeSpanPicker("HistorySpanSlider") { Width = 300, Margin = new Thickness(16, 0, 0, 0) };
             historySpanPicker.WidthChanged += width => { historyWidth = width; MoveHistoryTo(historyWindow?.To ?? HistoryDomain().To); };
-            var toolbar = new DockPanel { Margin = new Thickness(0, 0, 0, 12) }; DockPanel.SetDock(historySpanPicker, Dock.Right); toolbar.Children.Add(historySpanPicker); toolbar.Children.Add(presets);
+            var toolbar = new DockPanel { Margin = new Thickness(0, 0, 0, 12) }; DockPanel.SetDock(historySpanPicker, Dock.Right); toolbar.Children.Add(historySpanPicker); toolbar.Children.Add(Segmented(presets));
 
-            historyBack = Button(T("← 前の期間", "← Previous"), (s, e) => MoveHistoryTo((historyWindow?.To ?? 0) - historyWidth), id: "HistoryPrevious", width: 112);
-            historyForward = Button(T("次の期間 →", "Next →"), (s, e) => MoveHistoryTo((historyWindow?.To ?? 0) + historyWidth), id: "HistoryNext", width: 112); historyForward.Margin = new Thickness(0);
-            historyBack.Height = historyForward.Height = 40;
+            historyBack = Button(T("前の期間", "Previous"), (s, e) => MoveHistoryTo((historyWindow?.To ?? 0) - historyWidth), id: "HistoryPrevious", width: 112);
+            historyForward = Button(T("次の期間", "Next"), (s, e) => MoveHistoryTo((historyWindow?.To ?? 0) + historyWidth), id: "HistoryNext", width: 112); historyForward.Margin = new Thickness(0);
+            historyBack.Content = PagingIcon.Labelled(T("前の期間", "Previous"), false); historyForward.Content = PagingIcon.Labelled(T("次の期間", "Next"), true);
             historyBack.ToolTip = T("選択した表示幅だけ前へ移動", "Move back by the selected time span"); historyForward.ToolTip = T("選択した表示幅だけ次へ移動", "Move forward by the selected time span");
             var rangeRow = new DockPanel(); var arrows = Horizontal(latest, historyBack, historyForward); arrows.Margin = new Thickness(16, 0, 0, 0); DockPanel.SetDock(arrows, Dock.Right); rangeRow.Children.Add(arrows);
             rangeRow.Children.Add(Stack(historyRange, historyBounds)); historyBounds.Margin = new Thickness(0, 4, 0, 0);
@@ -63,23 +63,22 @@ namespace HeartRateMonitor
 
             exportButton = Button(T("表示期間をCSV出力", "Export range to CSV"), ExportClicked, primary: true, id: "HistoryExport", width: 196); exportButton.Margin = new Thickness(16, 0, 0, 0); exportButton.IsEnabled = false;
             exportButton.ToolTip = T("表示期間に含まれる全測定値を書き出します。", "Exports every sample in the displayed range.");
-            analysisExportButton = Button(T("分析区間をCSV出力", "Export interval to CSV"), AnalysisExportClicked, id: "HistoryAnalysisExport", width: 196);
+            analysisExportButton = Button(T("選択区間をCSV出力", "Export interval to CSV"), AnalysisExportClicked, id: "HistoryAnalysisExport", width: 196);
             analysisExportButton.Margin = new Thickness(12, 0, 0, 0); analysisExportButton.IsEnabled = false;
-            analysisExportButton.ToolTip = T("グラフでドラッグして区間を選択すると、その区間の全測定値を書き出せます。", "Drag on the chart to select an analysis interval, then export every sample in that interval.");
+            analysisExportButton.ToolTip = T("グラフでドラッグして区間を選択すると、その区間の全測定値を書き出せます。", "Drag on the chart to select an interval, then export every sample in that interval.");
             foreach (var action in new[] { latest, historyBack, historyForward, exportButton, analysisExportButton }) {
                 action.Style = (Style)FindResource("ConnectionAction");
-                action.Height = 40;
+                action.Height = 36;
             }
-            var retention = Label(RetentionNotice(settings.RetentionDays), 12); AutomationProperties.SetAutomationId(retention, "HistoryRetentionNotice");
-            sleepHistoryStatus = Label("", 11); sleepHistoryStatus.TextTrimming = TextTrimming.CharacterEllipsis; sleepHistoryStatus.TextWrapping = TextWrapping.NoWrap;
-            AutomationProperties.SetAutomationId(sleepHistoryStatus, "HistorySleepStatus");
-            UpdateSleepStatus();
-            var csvActions = Horizontal(exportButton, analysisExportButton);
-            var footerActions = new DockPanel(); DockPanel.SetDock(csvActions, Dock.Right); footerActions.Children.Add(csvActions); footerActions.Children.Add(Stack(retention, sleepHistoryStatus));
+            // Retention and OyasumiVR state live in the window's status bar.
+            var csvActions = Horizontal(exportButton, analysisExportButton); csvActions.HorizontalAlignment = HorizontalAlignment.Right;
+            var footerActions = csvActions;
             exportStatus.Margin = new Thickness(0, 4, 0, 0);
             var grid = new Grid(); grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); grid.RowDefinitions.Add(new RowDefinition()); grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var navigation = TwoColumns(activityCalendar, HistoryDateControls(), 24);
-            var activityCard = Card(navigation, new Thickness(18)); activityCard.Margin = new Thickness(0, 0, 0, 10); grid.Children.Add(activityCard);
+            var activityCard = Card(navigation, new Thickness(18), first: true); activityCard.Margin = new Thickness(0, 0, 0, 10);
+            var title = PageTitle(T("履歴", "History")); title.Margin = new Thickness(0, 0, 0, 16);
+            grid.Children.Add(Stack(title, activityCard));
             var plotCard = Card(plotGrid, new Thickness(18)); Grid.SetRow(plotCard, 1); grid.Children.Add(plotCard);
             var footer = Stack(footerActions, exportStatus); footer.Margin = new Thickness(2, 8, 2, 0); Grid.SetRow(footer, 2); grid.Children.Add(footer);
             // Grow the plot in ordinary windows. When connection details, display

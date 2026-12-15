@@ -31,7 +31,7 @@ internal static partial class Tests
                 ((TextBox)field("historyDateInput")).Text = "2100/01/01";
                 ((TextBox)field("historyTimeInput")).Text = "23:55";
                 method("JumpHistory").Invoke(window, null);
-                Check(((TextBlock)field("historyBounds")).Text == "2100/01/01  →  2100/01/02",
+                Check(((TextBlock)field("historyBounds")).Text == "2100/01/01 – 2100/01/02",
                     "history date jump beyond the OS calendar range shows Gregorian bounds instead of throwing");
                 WaitForDispatcherTask((Task)method("LoadHistory").Invoke(window, null));
                 var chart = (HeartChart)field("historyChart");

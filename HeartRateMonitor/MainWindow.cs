@@ -194,7 +194,8 @@ namespace HeartRateMonitor
                 await Task.WhenAll(automatic.StopAsync(), bluetooth.StopAsync(), manualSearch);
                 latest = null;
             }
-            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Connection, Words.Log("接続を正常に停止できませんでした。", "Could not stop the connection cleanly."), ex); errorText.Text = ex.Message; }
+            catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Connection, Words.Log("接続を正常に停止できませんでした。", "Could not stop the connection cleanly."), ex);
+                errorText.Text = T("接続を正常に停止できませんでした。センサーがまだ接続されたままなら、アプリを終了して起動し直してください: ", "Could not stop the connection cleanly. If the sensor still appears connected, exit and restart the app: ") + ex.Message; }
             finally { stopping = false; state = new ConnectionUpdate(); RenderConnection(); Tick(); }
         }
         private void Received(Reading row, string saved, string osc)
@@ -224,16 +225,19 @@ namespace HeartRateMonitor
             liveChart.Average = visible.Count > 0 ? (double?)visible.Average(p => p.Bpm) : null;
             liveChart.Points = visible; liveChart.From = now - liveWidth; liveChart.To = now; liveChart.InvalidateVisual();
             if (liveChart.SelectedRange != null && liveChart.SelectedRange.To <= liveChart.From) liveChart.ClearSelection();
-            liveStats.Text = visible.Count > 0 ? T($"最小 {visible.Min(p => p.Bpm):0}   平均 {liveChart.Average:0.0}   最大 {visible.Max(p => p.Bpm):0} bpm", $"Min {visible.Min(p => p.Bpm):0}   Avg {liveChart.Average:0.0}   Max {visible.Max(p => p.Bpm):0} bpm") : T("最小 —   平均 —   最大 —", "Min —   Avg —   Max —");
+            // Heart rates are whole beats per minute, so the average is shown the same way as its neighbours.
+            liveMin.Text = visible.Count > 0 ? visible.Min(p => p.Bpm).ToString("0") : NoReading;
+            liveAverage.Text = visible.Count > 0 ? DisplayFormat.HeartRate(liveChart.Average.Value) : NoReading;
+            liveMax.Text = visible.Count > 0 ? visible.Max(p => p.Bpm).ToString("0") : NoReading;
             bool fresh = latest != null && now - latest.UnixMs <= 5000 && IsConnecting && !stopping;
-            bpmText.Text = fresh && latest.Bpm > 0 && latest.Contact != false ? latest.Bpm.ToString() : "—";
+            bpmText.Text = fresh && latest.Bpm > 0 && latest.Contact != false ? latest.Bpm.ToString() : NoReading;
             lastText.Text = latest == null ? T("受信待ち", "Awaiting samples") : fresh ? DateTimeOffset.FromUnixTimeMilliseconds(latest.UnixMs).LocalDateTime.ToString("HH:mm:ss") + " · " + (latest.Contact == false ? T("未装着", "No contact") : T("受信", "Received")) : T($"最終受信から {(now - latest.UnixMs) / 1000} 秒", $"Last sample {(now - latest.UnixMs) / 1000}s ago");
             if (!fresh && state.Phase == ConnectionPhase.Receiving) SetState(new ConnectionUpdate { Phase = ConnectionPhase.NoSignal, Problem = ConnectionProblem.NoData });
             scanButton.IsEnabled = !closing && !stopping && !scanning && !IsConnecting;
             devices.IsEnabled = scanButton.IsEnabled; connectButton.IsEnabled = scanButton.IsEnabled && devices.SelectedItem != null;
             autoButton.IsEnabled = scanButton.IsEnabled; retryButton.IsEnabled = !closing && !stopping;
             stopButton.IsEnabled = !closing && !stopping && (IsConnecting || scanning);
-            UpdateOsc(); tray?.SetStatus(bpmText.Text == "—" ? ConnectionUpdate.Name(state.Phase) : bpmText.Text + " bpm");
+            UpdateOsc(); tray?.SetStatus(bpmText.Text == NoReading ? ConnectionUpdate.Name(state.Phase) : bpmText.Text + " bpm");
         }
         private void UpdateOsc()
         {
@@ -249,10 +253,10 @@ namespace HeartRateMonitor
         private async void TestOscClicked(object sender, RoutedEventArgs e)
         {
             int value;
-            if (!int.TryParse(testBpm.Text, out value) || value < 1 || value > 65535) { testStatus.Text = T("1〜65535の整数を入力してください。", "Enter an integer from 1 to 65535."); return; }
+            if (!int.TryParse(testBpm.Text, out value) || value < 1 || value > 65535) { ShowOutcome(testStatus, Outcome.Warning, T("1〜65535の整数を入力してください。", "Enter an integer from 1 to 65535.")); return; }
             testingOsc = true; UpdateOsc();
-            try { await engine.TestAsync(value); testStatus.Text = T("テスト送信しました。記録には保存しません。", "Test sent. Nothing was added to recordings."); }
-            catch (Exception ex) { testStatus.Text = ex.Message; }
+            try { await engine.TestAsync(value); ShowOutcome(testStatus, Outcome.Success, T("テスト送信しました。記録には保存しません。", "Test sent. Nothing was added to recordings.")); }
+            catch (Exception ex) { ShowOutcome(testStatus, Outcome.Failure, T("テスト送信できません: ", "Could not send the test: ") + ex.Message); }
             finally { testingOsc = false; UpdateOsc(); }
         }
         private async void OnClosing(object sender, CancelEventArgs e)

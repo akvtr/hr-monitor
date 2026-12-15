@@ -22,9 +22,9 @@ internal static partial class Tests
                 cache.Add(new ChartPoint { UnixMs = now + 300000, Bpm = 200, Min = 200, Max = 200 });
                 typeof(MainWindow).GetMethod("Tick", fields).Invoke(window, null);
                 var chart = (HeartChart)typeof(MainWindow).GetField("liveChart", fields).GetValue(window);
-                var stats = (System.Windows.Controls.TextBlock)typeof(MainWindow).GetField("liveStats", fields).GetValue(window);
+                Func<string, string> figure = name => ((System.Windows.Controls.TextBlock)typeof(MainWindow).GetField(name, fields).GetValue(window)).Text;
                 Check(chart.Points.Count == 1 && chart.Points[0].Bpm == 60 && chart.Average == 60, "live chart excludes a sample left in the future by a clock change");
-                Check(stats.Text.Contains("Min 60") && stats.Text.Contains("Avg 60.0") && stats.Text.Contains("Max 60"), "live statistics match the samples inside the chart window");
+                Check(figure("liveMin") == "60" && figure("liveAverage") == "60" && figure("liveMax") == "60", "live statistics match the samples inside the chart window");
                 Check(cache.Count == 2, "a future sample stays cached so it appears once the clock catches up");
             } finally { window.EndSession(); window.Close(); }
         }, "Live future-sample verification failed");

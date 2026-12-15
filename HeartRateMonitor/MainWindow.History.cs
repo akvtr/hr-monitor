@@ -58,7 +58,7 @@ namespace HeartRateMonitor
                 historyWidth = historyWindow.To - historyWindow.From;
                 ScheduleHistory();
                 await LoadHistory();
-            } catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.History, Words.Log("履歴の範囲を読み込めません。", "Could not load the history range."), ex); if (revision == historyBoundsRevision) historyStats.Text = ex.Message; }
+            } catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.History, Words.Log("履歴の範囲を読み込めません。", "Could not load the history range."), ex); if (revision == historyBoundsRevision) historyStats.Text = T("履歴の範囲を読み込めません: ", "Could not load the history range: ") + ex.Message; }
         }
         private void UpdateHistoryWidth()
         {
@@ -117,13 +117,13 @@ namespace HeartRateMonitor
                 historyTimeInput.Text = start.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
             }
             if (historyJumpStatus != null) historyJumpStatus.Text = "";
-            historyRange.Text = start.ToString("HH:mm:ss") + "  —  " + end.ToString("HH:mm:ss");
-            historyBounds.Text = start.Date == end.Date ? start.ToString("yyyy/MM/dd (ddd)", Words.DateCulture) : start.ToString("yyyy/MM/dd", Words.DateCulture) + "  →  " + end.ToString("yyyy/MM/dd", Words.DateCulture);
-            historyRange.ToolTip = LocalTime(historyWindow.From) + "  →  " + LocalTime(historyWindow.To);
+            historyRange.Text = start.ToString("HH:mm:ss") + DisplayFormat.RangeSeparator + end.ToString("HH:mm:ss");
+            historyBounds.Text = start.Date == end.Date ? start.ToString(DisplayFormat.Date + " (ddd)", Words.DateCulture) : start.ToString(DisplayFormat.Date, Words.DateCulture) + DisplayFormat.RangeSeparator + end.ToString(DisplayFormat.Date, Words.DateCulture);
+            historyRange.ToolTip = LocalTime(historyWindow.From) + DisplayFormat.RangeSeparator + LocalTime(historyWindow.To);
             historyBack.IsEnabled = historyData != null && historyWindow.From > domain.From;
             historyForward.IsEnabled = historyData != null && historyWindow.To < domain.To;
         }
-        private static string LocalTime(long value) => DateTimeOffset.FromUnixTimeMilliseconds(value).LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", Words.DateCulture);
+        private static string LocalTime(long value) => DateTimeOffset.FromUnixTimeMilliseconds(value).LocalDateTime.ToString(DisplayFormat.DateTime, Words.DateCulture);
         private async Task LoadHistory()
         {
             historyDebounce.Stop(); if (historyWindow == null) return;
@@ -133,7 +133,7 @@ namespace HeartRateMonitor
                 if (revision != historyRevision || closing) return;
                 var summary = result.Summary;
                 historyChart.Average = summary.Count > 0 ? (double?)summary.Average : null;
-                historyStats.Text = summary.Count == 0 ? T("この期間に有効な心拍データはありません。", "No valid heart-rate samples in this window.") : T($"{summary.Count:N0} 件 · 最小 {summary.Min}   平均 {summary.Average:0.0}   最大 {summary.Max} bpm", $"{summary.Count:N0} samples · Min {summary.Min}   Avg {summary.Average:0.0}   Max {summary.Max} bpm");
+                historyStats.Text = summary.Count == 0 ? T("この期間に有効な心拍データはありません。", "No valid heart-rate samples in this window.") : T($"{summary.Count:N0} 件 · 最小 {summary.Min}   平均 {DisplayFormat.HeartRate(summary.Average)}   最大 {summary.Max} bpm", $"{summary.Count:N0} samples · Min {summary.Min}   Avg {DisplayFormat.HeartRate(summary.Average)}   Max {summary.Max} bpm");
                 if (deletionRevision == sleepLabelDeletionRevision) historyChart.SleepIntervals = result.SleepIntervals;
                 else sleepHistoryDirty = true;
                 historyChart.Points = result.Points; historyChart.From = range.From; historyChart.To = range.To; historyChart.GapMs = ChartBuckets.GapMilliseconds(range.To - range.From); historyChart.InvalidateVisual();
@@ -155,18 +155,18 @@ namespace HeartRateMonitor
             if (range == null) return;
             try {
                 var dialog = new SaveFileDialog {
-                    Title = analysis ? T("分析区間をCSV出力", "Export analysis interval to CSV") : T("表示期間をCSV出力", "Export displayed range to CSV"),
+                    Title = analysis ? T("選択区間をCSV出力", "Export selected interval to CSV") : T("表示期間をCSV出力", "Export displayed range to CSV"),
                     FileName = (analysis ? "heartrate-interval-" : "heartrate-") + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".csv",
                     Filter = "CSV (*.csv)|*.csv", AddExtension = true, DefaultExt = ".csv"
                 };
                 if (dialog.ShowDialog(this) != true || closing) return;
-                exportingHistory = true; UpdateExportButtons(); exportStatus.Text = T("CSVを書き出し中…", "Exporting CSV…");
+                exportingHistory = true; UpdateExportButtons(); ShowOutcome(exportStatus, Outcome.Progress, T("CSVを書き出し中…", "Exporting CSV…"));
                 var export = Task.Run(() => history.Export(dialog.FileName, range));
                 historyExport = export;
                 var count = await export;
                 appLog.Add(LogLevel.Info, LogCategory.History, Words.Log($"CSV出力が完了しました: {count}件", $"CSV export completed: {count} readings."));
-                exportStatus.Text = T($"{count:N0}件を書き出しました: ", $"Exported {count:N0} samples: ") + dialog.FileName;
-            } catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.History, Words.Log("CSV出力に失敗しました。", "CSV export failed."), ex); exportStatus.Text = T("書き出しエラー: ", "Export failed: ") + ex.Message; }
+                ShowOutcome(exportStatus, Outcome.Success, T($"{count:N0}件を書き出しました: ", $"Exported {count:N0} samples: ") + dialog.FileName);
+            } catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.History, Words.Log("CSV出力に失敗しました。", "CSV export failed."), ex); ShowOutcome(exportStatus, Outcome.Failure, T("書き出しエラー: ", "Export failed: ") + ex.Message); }
             finally { historyExport = Task.CompletedTask; exportingHistory = false; UpdateExportButtons(); }
         }
     }

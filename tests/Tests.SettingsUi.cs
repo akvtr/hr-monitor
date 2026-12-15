@@ -80,6 +80,12 @@ internal static partial class Tests
                     Check(persisted.LastAddress == 5 && persisted.LastDeviceVerified && persisted.Port == (existing ? 9033 : 9000),
                         "connection automatically saves device metadata when settings load succeeds; existing=" + existing);
                     Check(File.Exists(path + ".bak") == existing, "normal connection creates a backup only when replacing an existing settings file; existing=" + existing);
+                    using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+                        connect(new DeviceChoice { Address = 6, Name = "ISOLATED NORMAL SENSOR", DeviceId = "normal-device-locked" });
+                        string error = ((TextBlock)typeof(MainWindow).GetField("errorText", members).GetValue(window)).Text;
+                        Check(error.StartsWith(Words.T("接続したセンサーを設定に保存できません。接続と記録は続いています: ", "Could not save the connected sensor to settings. The connection and recording continue: ")),
+                            "a sensor that cannot be saved is reported with what failed and that recording continues; existing=" + existing);
+                    }
                     window.EndSession(); window.Close(); window = null;
                 }
             } finally {
@@ -117,6 +123,7 @@ internal static partial class Tests
                     save.Invoke(window, new object[] { null, null });
                     var status = (TextBlock)typeof(MainWindow).GetField("settingsStatus", members).GetValue(window);
                     Check(status.Text.StartsWith("保存できません: "), "settings UI reports a locked settings file instead of claiming success");
+                    Check(ReferenceEquals(status.Foreground, window.FindResource("Danger")), "a failed settings save is shown in the failure colour, not the accent");
                     Check(ReferenceEquals(settingsField.GetValue(window), original) && original.RetentionDays == 0 && original.Host == "127.0.0.1" && Words.Language == "ja",
                         "failed settings save preserves the active retention, endpoint and language");
                     Check(File.ReadAllBytes(settingsPath).SequenceEqual(before), "failed settings UI save preserves the persisted file byte for byte");
@@ -136,8 +143,9 @@ internal static partial class Tests
                 Throws<InvalidOperationException>(() => engine.TestAsync(80).GetAwaiter().GetResult(), "disabled OSC provides a writer barrier after successful settings retry");
                 using (var store = new Store(database))
                     Check(store.Query(expired, expired + 1).Count == 0, "retention deletes expired recordings only after settings save succeeds");
-                Check(((TextBlock)typeof(MainWindow).GetField("settingsStatus", members).GetValue(window)).Text == "Settings saved and applied.",
-                    "successful settings retry replaces the old error with localized success feedback");
+                var savedStatus = (TextBlock)typeof(MainWindow).GetField("settingsStatus", members).GetValue(window);
+                Check(savedStatus.Text == "Settings saved and applied.", "successful settings retry replaces the old error with localized success feedback");
+                Check(ReferenceEquals(savedStatus.Foreground, window.FindResource("Success")), "a successful settings save is shown in the success colour");
             } finally {
                 if (window != null) { window.EndSession(); window.Close(); }
                 Words.Language = language;

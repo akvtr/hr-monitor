@@ -3,11 +3,21 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace HeartRateMonitor
 {
     public sealed partial class MainWindow
     {
+        private static T FindDescendant<T>(DependencyObject root) where T : DependencyObject
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++) {
+                var child = VisualTreeHelper.GetChild(root, i);
+                var found = child as T ?? FindDescendant<T>(child);
+                if (found != null) return found;
+            }
+            return null;
+        }
         private async Task VerifyLogViewer(string name)
         {
             const int fillerCount = 60;
@@ -53,7 +63,10 @@ namespace HeartRateMonitor
             var unselected = logRows.First(item => item.Level == LogLevel.Error);
             logList.ScrollIntoView(unselected); UpdateLayout();
             container = (ListBoxItem)logList.ItemContainerGenerator.ContainerFromItem(unselected);
-            require(ReferenceEquals(container.Background, FindResource("DangerSoft")), "errors must use the highlight of the active theme.");
+            var presenter = FindDescendant<ContentPresenter>(container);
+            var levelName = presenter?.ContentTemplate?.FindName("LevelName", presenter) as TextBlock;
+            require(container.Background == null || (container.Background as SolidColorBrush)?.Color.A == 0, "error rows must stay unfilled so the list stays calm.");
+            require(levelName != null && ReferenceEquals(levelName.Foreground, FindResource("Danger")), "errors must use the danger colour of the active theme for their level.");
             logList.ScrollIntoView(logList.SelectedItem); UpdateLayout();
             sleepSmokeCapture(name + "-filtered");
 

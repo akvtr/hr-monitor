@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace HeartRateMonitor
 {
@@ -26,8 +27,8 @@ namespace HeartRateMonitor
             title = Text("", 18); title.FontWeight = FontWeights.SemiBold;
             title.SetResourceReference(TextBlock.ForegroundProperty, "Text");
             AutomationProperties.SetAutomationId(title, "ActivityMonth");
-            previous = Navigation("‹", "ActivityPreviousMonth", Words.T("前の月", "Previous month"), () => SetMonth(Month.AddMonths(-1)));
-            next = Navigation("›", "ActivityNextMonth", Words.T("次の月", "Next month"), () => SetMonth(Month.AddMonths(1)));
+            previous = Navigation(PagingIcon.Chevron(false), "ActivityPreviousMonth", Words.T("前の月", "Previous month"), () => SetMonth(Month.AddMonths(-1)));
+            next = Navigation(PagingIcon.Chevron(true), "ActivityNextMonth", Words.T("次の月", "Next month"), () => SetMonth(Month.AddMonths(1)));
             var today = Navigation(Words.T("今月", "This month"), "ActivityThisMonth", Words.T("今月へ移動", "Go to this month"), () => SetMonth(DateTime.Today));
             today.Width = 100;
             var actions = new StackPanel { Orientation = Orientation.Horizontal };
@@ -44,9 +45,9 @@ namespace HeartRateMonitor
             UpdateMonthTitle();
         }
 
-        private static Button Navigation(string text, string id, string name, Action action)
+        private static Button Navigation(object content, string id, string name, Action action)
         {
-            var button = new Button { Content = text, Width = 32, Height = 32, MinWidth = 0, Padding = new Thickness(4, 0, 4, 0), Margin = new Thickness(4, 0, 0, 0), ToolTip = name };
+            var button = new Button { Content = content, Width = PagingIcon.ButtonSize, Height = PagingIcon.ButtonSize, MinWidth = 0, Padding = new Thickness(4, 0, 4, 0), Margin = new Thickness(4, 0, 0, 0), ToolTip = name };
             AutomationProperties.SetAutomationId(button, id); AutomationProperties.SetName(button, name);
             button.Click += (s, e) => action(); return button;
         }
@@ -81,8 +82,9 @@ namespace HeartRateMonitor
         {
             foreach (var button in days) {
                 bool selected = (DateTime)button.Tag == selectedDate;
+                // Only the selected day is outlined; a border on every cell turns the month into a grid of boxes.
                 button.BorderThickness = new Thickness(selected ? 2 : 1);
-                button.SetResourceReference(Control.BorderBrushProperty, selected ? "Focus" : "Line");
+                if (selected) button.SetResourceReference(Control.BorderBrushProperty, "Focus"); else button.BorderBrush = Brushes.Transparent;
                 AutomationProperties.SetItemStatus(button, selected ? Words.T("選択日", "Selected day") : "");
             }
         }
@@ -110,9 +112,10 @@ namespace HeartRateMonitor
                 string detail = day.Date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture) + Words.T($" · 有効な心拍 {day.Count:N0}件", $" · {day.Count:N0} valid samples");
                 var button = new Button { Content = day.Date.Day.ToString(CultureInfo.InvariantCulture) + (day.Count > 0 ? " •" : ""), Tag = day.Date.Date,
                     Style = (Style)FindResource("ActivityDay"), ToolTip = detail + Words.T(" · 選ぶとその日の履歴へ", " · Select to view this day's history"), IsTabStop = false };
-                button.SetResourceReference(Control.BackgroundProperty, day.Count > 0 ? "AccentSoft" : "SurfaceAlt");
-                button.SetResourceReference(Control.ForegroundProperty, "Text");
-                button.FontWeight = day.Count > 0 ? FontWeights.SemiBold : FontWeights.Normal;
+                // Colour marks only the days that hold recordings; other days are plain numbers.
+                if (day.Count > 0) button.SetResourceReference(Control.BackgroundProperty, "AccentSoft"); else button.Background = Brushes.Transparent;
+                button.SetResourceReference(Control.ForegroundProperty, day.Count > 0 ? "Text" : "TextMuted");
+                button.FontWeight = day.Count > 0 ? FontWeights.Medium : FontWeights.Normal;
                 AutomationProperties.SetName(button, detail); AutomationProperties.SetAutomationId(button, "ActivityDay" + day.Date.ToString("yyyyMMdd", CultureInfo.InvariantCulture));
                 button.Click += (s, e) => { SetSelectedDate(day.Date); DaySelected?.Invoke(day.Date); };
                 button.PreviewKeyDown += (s, e) => {

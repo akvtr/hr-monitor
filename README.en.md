@@ -74,7 +74,7 @@ If it does not connect, see [Troubleshooting](#troubleshooting).
 
 ### Stopping and Resuming the Connection
 
-**Stop** on the connection bar halts discovery, connection, and automatic reconnection. **Connect** resumes them.
+**Stop** in the **Sensor** section at the bottom of the left column halts discovery, connection, and automatic reconnection. **Connect** resumes them.
 
 Open **Details** to choose a sensor yourself, scan again, or reconnect.
 
@@ -181,7 +181,7 @@ If automatic discovery fails, enter the **OSCQuery (HTTP) port** shown in Oyasum
 The **Sleep** screen summarises the last 7 days, 30 days, or a custom range of up to 366 days.
 
 - **Overview**: Average sleeping heart rate, average sleep duration, and typical sleep hours
-- **Rhythm**: Each day's sleep as horizontal bars; use the arrows to move 7 days at a time
+- **Rhythm**: Each day's sleep as horizontal bars. The line inside a bar is the heart rate during that sleep, on one scale for all the nights shown. Use the arrows to move 7 days at a time
 - **Records**: Sleep labels, newest first
 
 Select an interval in **Rhythm** or a row in **Records** to see its heart-rate chart and average below. Sleep labels also appear on the **History** chart as "Sleep · OyasumiVR".
@@ -197,9 +197,9 @@ Select a label in **Records**, press **Delete label…**, and check its date and
 
 ## Settings Overview
 
-Choose a category on the left, make your changes, and press **Save & apply**. Unsaved input is kept when you switch screens.
+All settings are on one page. Use the section names at the top to jump to a section, make your changes, and press **Save & apply**. Unsaved input is kept when you switch screens.
 
-| Category | What you can set |
+| Section | What you can set |
 | --- | --- |
 | General | Theme, display language, and whether the close button keeps the app in the tray |
 | Heart-rate sensor | Automatic connection on startup and reconnection after disconnection |
@@ -229,7 +229,7 @@ Data is stored in `%LOCALAPPDATA%\HeartRateMonitor\`.
 
 ### Retention Period
 
-Data is kept indefinitely by default. Under **Settings → Data storage**, you can change this to 1, 7, 30, 90, or 365 days. The current retention period appears on **Live** and **History**.
+Data is kept indefinitely by default. Under **Settings → Data storage**, you can change this to 1, 7, 30, 90, or 365 days. The current retention period appears in the status bar at the bottom of every page.
 
 > [!WARNING]
 > With a retention period set, heart-rate readings and sleep labels older than that period are deleted automatically, **including existing ones**. **Deleted records cannot be recovered or exported, and returning to Unlimited does not restore them.** Export any readings you need to CSV before changing the period.
@@ -258,7 +258,7 @@ Exit the app from the tray, then delete the data folder. **This cannot be undone
 1. Check the sensor's power, battery, and distance, and that you are wearing it as its instructions describe.
 2. Check that Bluetooth is on in Windows.
 3. Disconnect the sensor from any phone or other app.
-4. Open **Details** on the connection bar, press **Scan**, choose your sensor from the list, and press **Connect selected**.
+4. Open **Details** in the **Sensor** section of the left column, press **Scan**, choose your sensor from the list, and press **Connect selected**.
 
 "Connected · awaiting data" means that the connection succeeded but no heart rate has arrived yet.
 

@@ -18,8 +18,12 @@ namespace HeartRateMonitor
         public int BoundaryHour;
         public TimeZoneInfo Zone = TimeZoneInfo.Local;
         public long? SelectedId;
+        // Bucketed heart rate per interval id, drawn inside each night's bar.
+        public Dictionary<long, List<ChartPoint>> Traces = new Dictionary<long, List<ChartPoint>>();
         public event Action<long> IntervalSelected;
-        private const double RowHeight = 26, Left = 94, Right = 20;
+        private const double RowHeight = 30, Left = 94, Right = 20, MaximumBarHeight = 20, TraceInset = 3, BarRadius = 3, TraceThickness = 1.5;
+        // Unselected nights stay a step quieter than the one shown in detail below.
+        private const double QuietTraceOpacity = 0.7;
         private readonly List<Segment> segments = new List<Segment>();
 
         private sealed class Segment
@@ -160,8 +164,32 @@ namespace HeartRateMonitor
             string state = interval.Excluded ? Words.T(" · 集計から除外", " · Excluded from averages") : "";
             if (interval.IsOngoing) state += Words.T(" · 記録中", " · Recording");
             string format = start.Offset == end.Offset ? "yyyy/MM/dd HH:mm" : "yyyy/MM/dd HH:mm zzz";
-            return start.ToString(format, Words.DateCulture) + " – " + end.ToString(format, Words.DateCulture)
+            return start.ToString(format, Words.DateCulture) + DisplayFormat.RangeSeparator + end.ToString(format, Words.DateCulture)
                 + Words.T($" · {(int)duration.TotalHours}時間{duration.Minutes:00}分", $" · {(int)duration.TotalHours}h {duration.Minutes:00}m") + state;
+        }
+
+        private void DrawTrace(DrawingContext dc, SleepInterval interval, Rect bar, long dayFrom, long dayTo, double width,
+            double traceMin, double traceMax, Brush accent, bool selected)
+        {
+            List<ChartPoint> points;
+            if (!Traces.TryGetValue(interval.Id, out points) || points == null || points.Count < 2 || bar.Width < 8 || bar.Height < 8) return;
+            double span = Math.Max(1, traceMax - traceMin), usable = bar.Height - TraceInset * 2;
+            var geometry = new StreamGeometry();
+            using (var context = geometry.Open()) {
+                bool started = false;
+                foreach (var point in points) {
+                    if (point.UnixMs < dayFrom || point.UnixMs >= dayTo) continue;
+                    double x = Left + (point.UnixMs - dayFrom) / (double)(dayTo - dayFrom) * width;
+                    x = Math.Max(bar.Left + TraceInset, Math.Min(bar.Right - TraceInset, x));
+                    double y = bar.Bottom - TraceInset - (point.Bpm - traceMin) / span * usable;
+                    if (!started) { context.BeginFigure(new Point(x, y), false, false); started = true; } else context.LineTo(new Point(x, y), true, true);
+                }
+            }
+            geometry.Freeze();
+            var stroke = accent.Clone(); stroke.Opacity = selected ? 1 : QuietTraceOpacity;
+            var pen = new Pen(stroke, TraceThickness) { LineJoin = PenLineJoin.Round };
+            pen.Freeze();
+            dc.DrawGeometry(null, pen, geometry);
         }
 
         protected override void OnRender(DrawingContext dc)
@@ -194,6 +222,9 @@ namespace HeartRateMonitor
             }
             dc.DrawText(midnightLabel, new Point(midnightLabelX, secondHeaderLine ? 20 : 5));
             bool visible = false;
+            // One scale for every night on the page, so a higher trace means a higher heart rate.
+            var traced = Traces.Values.Where(points => points != null).SelectMany(points => points).ToList();
+            double traceMin = traced.Count == 0 ? 0 : traced.Min(point => point.Bpm), traceMax = traced.Count == 0 ? 1 : traced.Max(point => point.Bpm);
             double y = headerHeight;
             double naturalHeight = 0;
             for (int i = 0; i < count; i++) naturalHeight += DayHeight(FirstDay.Date.AddDays(i));
@@ -208,7 +239,7 @@ namespace HeartRateMonitor
                 bool showShiftedMidnightLabel = shifted && !MidnightOverlapsEndpoint(shiftedLabelX, shiftedMidnightLabel.Width, width);
                 double rowHeight = (shifted ? RowHeight + 20 : RowHeight) * scale;
                 double labelHeight = shifted ? Math.Min(16, rowHeight * 0.45) : 0;
-                double barHeight = Math.Max(4, Math.Min(14, rowHeight - labelHeight - 4));
+                double barHeight = Math.Max(4, Math.Min(MaximumBarHeight, rowHeight - labelHeight - 4));
                 double barY = y + labelHeight + (rowHeight - labelHeight - barHeight) / 2;
                 Text(dc, day.ToString(Words.Language == "en" ? "MM/dd ddd" : "MM/dd (ddd)", Words.Language == "en" ? CultureInfo.GetCultureInfo("en-US") : CultureInfo.GetCultureInfo("ja-JP")), 0, barY - 1, ink, rowHeight < 20 ? 10 : 11);
                 if (shifted) Text(dc, Words.T($"時刻変更 · {(to - from) / 3600000.0:0.#}時間", $"Clock change · {(to - from) / 3600000.0:0.#}h"), 0, y + 1, ink, 9);
@@ -231,11 +262,17 @@ namespace HeartRateMonitor
                     double x1 = Left + (Math.Max(from, interval.From) - from) / (double)(to - from) * width;
                     double x2 = Left + (Math.Min(to, interval.To) - from) / (double)(to - from) * width;
                     var rect = new Rect(x1, barY, Math.Max(1, x2 - x1), barHeight);
-                    var fill = interval.Excluded ? Brush("SurfaceAlt", Brushes.LightGray) : accent;
-                    var outline = new Pen(interval.Id == SelectedId ? Brush("Focus", accent) : interval.Excluded ? ink : accent,
-                        interval.Id == SelectedId ? 2 : 1);
-                    if (interval.Excluded || interval.IsOngoing) outline.DashStyle = DashStyles.Dash;
-                    dc.DrawRectangle(fill, outline, rect);
+                    // A pale bar carries the night's heart rate as a trace; only the selected night is outlined.
+                    // High-contrast themes can give the bar the page's own colour, so there every bar keeps an edge.
+                    bool selected = interval.Id == SelectedId;
+                    var fill = interval.Excluded ? Brush("SurfaceAlt", Brushes.LightGray) : Brush("SleepBar", Brushes.Honeydew);
+                    Pen outline = null;
+                    if (selected || interval.Excluded || interval.IsOngoing || SystemParameters.HighContrast) {
+                        outline = new Pen(selected ? Brush("Focus", accent) : interval.Excluded || !interval.IsOngoing ? ink : accent, selected ? 2 : 1);
+                        if (interval.Excluded || interval.IsOngoing) outline.DashStyle = DashStyles.Dash;
+                    }
+                    dc.DrawRoundedRectangle(fill, outline, rect, BarRadius, BarRadius);
+                    DrawTrace(dc, interval, rect, from, to, width, traceMin, traceMax, accent, selected);
                     if (interval.IsOngoing) dc.DrawLine(new Pen(Brush("Text", Brushes.Black), 2), new Point(rect.Right, rect.Top + 2), new Point(rect.Right, rect.Bottom - 2));
                     double hitLeft = Math.Max(Left, rect.Left - 3), hitRight = Math.Min(Left + width, rect.Right + 3);
                     var hit = new Rect(hitLeft, y + labelHeight, Math.Max(0, hitRight - hitLeft), Math.Max(0, rowHeight - labelHeight));

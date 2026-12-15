@@ -16,7 +16,8 @@ namespace HeartRateMonitor
     public sealed partial class MainWindow
     {
         private const int SettingsPage = 3, UpdateSettingsCategory = 7;
-        private const double UpdateNotesHeight = 120;
+        // Tall enough for a table or alert to read in place; longer notes scroll inside the box.
+        private const double UpdateNotesHeight = 240;
         private const double NotesCornerRadius = 8, NotesTextSize = 12, NotesHeadingSize = 14, NotesSubheadingSize = 13;
         private const double NotesBlockGap = 4, NotesHeadingGap = 10, NotesListIndent = 16, NotesMarkerWidth = 14, NotesMarkerGap = 4, NotesQuoteBar = 3;
         private const string NotesCodeFont = "Cascadia Mono, Consolas, Yu Gothic UI";
@@ -33,7 +34,7 @@ namespace HeartRateMonitor
         private Button updateCheckButton, updateInstallButton, updateNotice;
         private TextBlock updateStatus, updateTitle;
         private StackPanel updateNotes;
-        private StackPanel updateDetails;
+        private DockPanel updateDetails;
         // App starts the new version after this instance has released its data folder.
         internal bool RestartRequested { get; private set; }
 
@@ -60,10 +61,15 @@ namespace HeartRateMonitor
             var page = Button(T("リリースページを開く", "Open release page"), OpenReleasePageClicked, id: "OpenReleasePage", width: 188);
             var restartNotice = Label(T("再起動が終わるまで、記録とOSC送信が止まります。設定と記録は引き継がれます。", "Recording and OSC output pause until the restart finishes. Settings and recordings are kept."), 12);
             restartNotice.Margin = new Thickness(0, 8, 0, 0);
-            updateDetails = Stack(updateTitle, notesFrame, Horizontal(updateInstallButton, page), restartNotice);
-            updateDetails.Margin = new Thickness(0, 16, 0, 0);
-            return Stack(Heading(T("アップデート", "Updates")), Label(T("現在のバージョン: ", "Current version: ") + AppVersion.Product, 12, "Text"),
-                autoUpdateCheck, privacy, checkRow, updateDetails);
+            var actions = Stack(Horizontal(updateInstallButton, page), restartNotice);
+            updateDetails = new DockPanel { Margin = new Thickness(0, 16, 0, 0) };
+            DockPanel.SetDock(updateTitle, Dock.Top); DockPanel.SetDock(actions, Dock.Bottom);
+            updateDetails.Children.Add(updateTitle); updateDetails.Children.Add(actions); updateDetails.Children.Add(notesFrame);
+            var settingsArea = Stack(Heading(T("アップデート", "Updates")), Label(T("現在のバージョン: ", "Current version: ") + AppVersion.Product, 12, "Text"),
+                autoUpdateCheck, privacy, checkRow);
+            var view = new DockPanel();
+            DockPanel.SetDock(settingsArea, Dock.Top); view.Children.Add(settingsArea); view.Children.Add(updateDetails);
+            return view;
         }
 
         private Button CreateUpdateNotice()
