@@ -43,14 +43,13 @@ namespace HeartRateMonitor
                 presets.Children.Add(option); historyPresets.Add(option);
             }
             if (!historyTimerAttached) { historyDebounce.Tick += async (s, e) => { historyDebounce.Stop(); await LoadHistory(); }; historyTimerAttached = true; }
-            var latest = Button(T("最新の記録へ", "Latest recordings"), async (s, e) => await RefreshHistory(true), id: "HistoryLatest", width: 164); latest.Margin = new Thickness(0, 0, 12, 0); latest.Height = 40;
+            var latest = Button(T("最新の記録へ", "Latest recordings"), async (s, e) => await RefreshHistory(true), id: "HistoryLatest", width: 164); latest.Margin = new Thickness(0, 0, 12, 0);
             historySpanPicker = new TimeSpanPicker("HistorySpanSlider") { Width = 300, Margin = new Thickness(16, 0, 0, 0) };
             historySpanPicker.WidthChanged += width => { historyWidth = width; MoveHistoryTo(historyWindow?.To ?? HistoryDomain().To); };
-            var toolbar = new DockPanel { Margin = new Thickness(0, 0, 0, 12) }; DockPanel.SetDock(historySpanPicker, Dock.Right); toolbar.Children.Add(historySpanPicker); toolbar.Children.Add(presets);
+            var toolbar = new DockPanel { Margin = new Thickness(0, 0, 0, 12) }; DockPanel.SetDock(historySpanPicker, Dock.Right); toolbar.Children.Add(historySpanPicker); toolbar.Children.Add(Segmented(presets));
 
             historyBack = Button(T("← 前の期間", "← Previous"), (s, e) => MoveHistoryTo((historyWindow?.To ?? 0) - historyWidth), id: "HistoryPrevious", width: 112);
             historyForward = Button(T("次の期間 →", "Next →"), (s, e) => MoveHistoryTo((historyWindow?.To ?? 0) + historyWidth), id: "HistoryNext", width: 112); historyForward.Margin = new Thickness(0);
-            historyBack.Height = historyForward.Height = 40;
             historyBack.ToolTip = T("選択した表示幅だけ前へ移動", "Move back by the selected time span"); historyForward.ToolTip = T("選択した表示幅だけ次へ移動", "Move forward by the selected time span");
             var rangeRow = new DockPanel(); var arrows = Horizontal(latest, historyBack, historyForward); arrows.Margin = new Thickness(16, 0, 0, 0); DockPanel.SetDock(arrows, Dock.Right); rangeRow.Children.Add(arrows);
             rangeRow.Children.Add(Stack(historyRange, historyBounds)); historyBounds.Margin = new Thickness(0, 4, 0, 0);
@@ -68,7 +67,7 @@ namespace HeartRateMonitor
             analysisExportButton.ToolTip = T("グラフでドラッグして区間を選択すると、その区間の全測定値を書き出せます。", "Drag on the chart to select an analysis interval, then export every sample in that interval.");
             foreach (var action in new[] { latest, historyBack, historyForward, exportButton, analysisExportButton }) {
                 action.Style = (Style)FindResource("ConnectionAction");
-                action.Height = 40;
+                action.Height = 36;
             }
             var retention = Label(RetentionNotice(settings.RetentionDays), 12); AutomationProperties.SetAutomationId(retention, "HistoryRetentionNotice");
             sleepHistoryStatus = Label("", 11); sleepHistoryStatus.TextTrimming = TextTrimming.CharacterEllipsis; sleepHistoryStatus.TextWrapping = TextWrapping.NoWrap;

@@ -117,9 +117,8 @@ namespace HeartRateMonitor
                             File.AppendAllText(checksPath, $"PASS {language}/{mode}: all eight settings categories replace content, fit without scrolling, keep navigation fixed and preserve unsaved edits.{Environment.NewLine}");
                             var selected = (TabItem)tabs.Items[3]; selected.ApplyTemplate();
                             var selectedShell = (Border)selected.Template.FindName("Shell", selected);
-                            var selectedLine = (Border)selected.Template.FindName("SelectedLine", selected);
-                            if (!ReferenceEquals(selectedShell.Background, FindResource("AccentSoft")) || !ReferenceEquals(selected.Foreground, FindResource("Text")) || selectedLine.Visibility != Visibility.Visible)
-                                throw new InvalidOperationException("Selected tab must have a soft fill, readable text and a selection line.");
+                            if (!ReferenceEquals(selectedShell.Background, FindResource("SurfaceRaised")) || !ReferenceEquals(selectedShell.BorderBrush, FindResource("Line")) || !ReferenceEquals(selected.Foreground, FindResource("Text")))
+                                throw new InvalidOperationException("Selected tab must be a raised surface with a hairline and readable text.");
                             NavigateSettings(4);
                             host.Text = "127.0.0.2";
                             tabs.SelectedIndex = 0; await Task.Delay(50); tabs.SelectedIndex = 3; await Task.Delay(80); UpdateLayout();

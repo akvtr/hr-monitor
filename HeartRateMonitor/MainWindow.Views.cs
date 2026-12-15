@@ -32,15 +32,15 @@ namespace HeartRateMonitor
         }
         private static TextBlock Heading(string text)
         {
-            var label = Label(text, 18, "Text"); label.FontWeight = FontWeights.SemiBold;
+            var label = Label(text, 18, "Text"); label.FontWeight = FontWeights.Medium;
             label.Margin = new Thickness(0, 0, 0, 10); return label;
         }
-        private static TextBlock Eyebrow(string text) { var label = Label(text, 11, "Accent"); label.FontWeight = FontWeights.SemiBold; return label; }
+        private static TextBlock Eyebrow(string text) => Label(text, 12, "TextFaint");
         private static TextBox Input(string text = "") => new TextBox { Text = text, Margin = new Thickness(0, 5, 0, 14), MinWidth = 90 };
         private static Button Button(string text, RoutedEventHandler handler, bool primary = false, string id = null, bool compact = false, double? width = null)
         {
             double standardWidth = compact ? 48 : width ?? 136;
-            var button = new Button { Content = text, Width = standardWidth, MinWidth = standardWidth, Height = 44, Padding = new Thickness(10, 0, 10, 0), VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+            var button = new Button { Content = text, Width = standardWidth, MinWidth = standardWidth, Height = 36, Padding = new Thickness(12, 0, 12, 0), VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
             if (primary) { button.SetResourceReference(Control.BackgroundProperty, "Accent"); button.SetResourceReference(Control.ForegroundProperty, "AccentInk"); button.SetResourceReference(Control.BorderBrushProperty, "Accent"); }
             if (id != null) AutomationProperties.SetAutomationId(button, id);
             AutomationProperties.SetName(button, text);
@@ -71,12 +71,19 @@ namespace HeartRateMonitor
             grid.Children.Add(left); Grid.SetColumn(right, 2); grid.Children.Add(right);
             return grid;
         }
+        // Time-span presets read as one segmented control: raised segment on a recessed track.
+        private static Border Segmented(Panel options)
+        {
+            var track = new Border { Child = options, Padding = new Thickness(2), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+            track.SetResourceReference(Border.BackgroundProperty, "SurfaceAlt"); track.SetResourceReference(Border.BorderBrushProperty, "Line");
+            return track;
+        }
         private static StackPanel Stack(params UIElement[] children) { var stack = new StackPanel(); foreach (var child in children) stack.Children.Add(child); return stack; }
         private static StackPanel Horizontal(params UIElement[] children) { var stack = Stack(children); stack.Orientation = Orientation.Horizontal; return stack; }
-        private static CheckBox Check(string text, bool value) => new CheckBox { Content = text, IsChecked = value, MinHeight = 42, Margin = new Thickness(0, 2, 0, 5), VerticalContentAlignment = VerticalAlignment.Center };
+        private static CheckBox Check(string text, bool value) => new CheckBox { Content = text, IsChecked = value, MinHeight = 36, Margin = new Thickness(0, 0, 0, 4), VerticalContentAlignment = VerticalAlignment.Center };
         private static ComboBox Choice(string[] options, int selected, double width = 150)
         {
-            var combo = new ComboBox { Width = width, Height = 44, HorizontalAlignment = HorizontalAlignment.Left };
+            var combo = new ComboBox { Width = width, Height = 36, HorizontalAlignment = HorizontalAlignment.Left };
             foreach (var option in options) combo.Items.Add(option); combo.SelectedIndex = selected; return combo;
         }
         private static UIElement Field(string name, Control control, string helper = null)
@@ -228,7 +235,7 @@ namespace HeartRateMonitor
             }
             liveSpanPicker = new TimeSpanPicker("LiveSpanSlider") { Margin = new Thickness(0, 6, 4, 0) };
             liveSpanPicker.WidthChanged += width => { liveWidth = width; liveChart.ClearSelection(); Tick(); };
-            var scale = Stack(presets, liveSpanPicker); scale.Margin = new Thickness(24, 0, 0, 0); scale.VerticalAlignment = VerticalAlignment.Center;
+            var scale = Stack(Segmented(presets), liveSpanPicker); scale.Margin = new Thickness(24, 0, 0, 0); scale.VerticalAlignment = VerticalAlignment.Center;
             var chartHeader = new Grid { Margin = new Thickness(0, 0, 0, 12) }; chartHeader.ColumnDefinitions.Add(new ColumnDefinition()); chartHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             chartHeader.Children.Add(current); Grid.SetColumn(scale, 1); chartHeader.Children.Add(scale);
             liveChart.GapMs = ChartBuckets.MinimumGapMilliseconds;
