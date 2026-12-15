@@ -181,7 +181,7 @@ If automatic discovery fails, enter the **OSCQuery (HTTP) port** shown in Oyasum
 The **Sleep** screen summarises the last 7 days, 30 days, or a custom range of up to 366 days.
 
 - **Overview**: Average sleeping heart rate, average sleep duration, and typical sleep hours
-- **Rhythm**: Each day's sleep as horizontal bars; use the arrows to move 7 days at a time
+- **Rhythm**: Each day's sleep as horizontal bars. The line inside a bar is the heart rate during that sleep, on one scale for all the nights shown. Use the arrows to move 7 days at a time
 - **Records**: Sleep labels, newest first
 
 Select an interval in **Rhythm** or a row in **Records** to see its heart-rate chart and average below. Sleep labels also appear on the **History** chart as "Sleep · OyasumiVR".

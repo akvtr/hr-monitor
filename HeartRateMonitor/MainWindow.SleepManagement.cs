@@ -23,7 +23,9 @@ namespace HeartRateMonitor
         private SleepAnalysis sleepAnalysis;
         private DateTime? sleepCustomFrom, sleepCustomTo;
         private DateTime sleepRangeFirstDay, sleepRangeLastDay;
-        private int sleepRangeIndex, sleepManagementRevision, sleepDetailRevision, sleepRhythmPageOffset;
+        private int sleepRangeIndex, sleepManagementRevision, sleepDetailRevision, sleepTraceRevision, sleepRhythmPageOffset;
+        // Enough points to show a night's rise and fall inside a bar a few hundred pixels wide.
+        private const int SleepTracePoints = 32;
         private long? sleepSelectedId;
         private bool sleepManagementLoading, sleepManagementDirty = true;
         private DateTime sleepManagementRefreshAt = DateTime.MinValue, sleepManagementNextMinute = DateTime.MinValue;
@@ -186,10 +188,31 @@ namespace HeartRateMonitor
                 if (SelectedSleepRecord == null) sleepSelectedId = SleepRecordsNewestFirst.FirstOrDefault()?.Interval.Id;
             } else if (!visible.Any(r => r.Interval.Id == sleepSelectedId)) sleepSelectedId = visible.FirstOrDefault()?.Interval.Id;
             sleepRhythm.SelectedId = sleepSelectedId;
-            sleepRhythm.SetData(visible.Select(r => r.Interval).ToList(), first, last, boundary, TimeZoneInfo.Local);
+            var intervals = visible.Select(r => r.Interval).ToList();
+            sleepRhythm.Traces = new Dictionary<long, List<ChartPoint>>();
+            sleepRhythm.SetData(intervals, first, last, boundary, TimeZoneInfo.Local);
+            _ = LoadSleepTraces(intervals);
             sleepRhythmRange.Text = first.ToString("MM/dd", Words.DateCulture) + " – " + last.ToString("MM/dd", Words.DateCulture);
             sleepRhythmPrevious.IsEnabled = first > sleepRangeFirstDay; sleepRhythmNext.IsEnabled = last < sleepRangeLastDay;
             await ShowSleepDetail();
+        }
+
+        // Each night's bar shows its heart rate; the bars appear first and the traces follow when read.
+        private async Task LoadSleepTraces(List<SleepInterval> intervals)
+        {
+            int revision = ++sleepTraceRevision;
+            try {
+                var traces = await Task.Run(() => {
+                    using (var store = new Store(database))
+                        return store.ReadSnapshot(() => {
+                            var loaded = new Dictionary<long, List<ChartPoint>>();
+                            foreach (var interval in intervals) loaded[interval.Id] = store.Chart(interval.From, interval.To, SleepTracePoints);
+                            return loaded;
+                        });
+                });
+                if (revision != sleepTraceRevision || closing) return;
+                sleepRhythm.Traces = traces; sleepRhythm.Refresh();
+            } catch (Exception ex) { appLog.Add(LogLevel.Warning, LogCategory.Sleep, Words.Log("睡眠中の心拍を読み込めません。", "Could not load heart rate during sleep."), ex); }
         }
 
         private async Task ShowSleepDetail()
