@@ -40,10 +40,11 @@ namespace HeartRateMonitor
                         foreach (TabItem item in tabs.Items) {
                             var header = (StackPanel)item.Header;
                             var text = (TextBlock)header.Children[1];
-                            if (item.ActualWidth > 100.5 || text.ActualWidth < new FormattedText(text.Text,
+                            // Tabs fill the sidebar column inside its 12 px margins.
+                            if (item.ActualWidth > SidebarWidth - 24 + 0.5 || text.ActualWidth < new FormattedText(text.Text,
                                 System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                                 new Typeface(text.FontFamily, text.FontStyle, text.FontWeight, text.FontStretch), text.FontSize, Brushes.Black, 1).Width - 0.5)
-                                throw new InvalidOperationException("Compact navigation must fit all translated labels.");
+                                throw new InvalidOperationException("Navigation must fit the sidebar and all translated labels.");
                         }
                         capture($"smoke-{language}-{mode.ToLowerInvariant()}-{i}");
                         double pageWidth = tabs.ActualWidth, pageHeight = tabs.ActualHeight;

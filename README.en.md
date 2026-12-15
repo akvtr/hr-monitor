@@ -74,7 +74,7 @@ If it does not connect, see [Troubleshooting](#troubleshooting).
 
 ### Stopping and Resuming the Connection
 
-**Stop** on the connection bar halts discovery, connection, and automatic reconnection. **Connect** resumes them.
+**Stop** in the **Sensor** section at the bottom of the left column halts discovery, connection, and automatic reconnection. **Connect** resumes them.
 
 Open **Details** to choose a sensor yourself, scan again, or reconnect.
 
@@ -258,7 +258,7 @@ Exit the app from the tray, then delete the data folder. **This cannot be undone
 1. Check the sensor's power, battery, and distance, and that you are wearing it as its instructions describe.
 2. Check that Bluetooth is on in Windows.
 3. Disconnect the sensor from any phone or other app.
-4. Open **Details** on the connection bar, press **Scan**, choose your sensor from the list, and press **Connect selected**.
+4. Open **Details** in the **Sensor** section of the left column, press **Scan**, choose your sensor from the list, and press **Connect selected**.
 
 "Connected · awaiting data" means that the connection succeeded but no heart rate has arrived yet.
 
