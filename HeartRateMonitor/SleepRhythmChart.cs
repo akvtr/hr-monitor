@@ -263,11 +263,12 @@ namespace HeartRateMonitor
                     double x2 = Left + (Math.Min(to, interval.To) - from) / (double)(to - from) * width;
                     var rect = new Rect(x1, barY, Math.Max(1, x2 - x1), barHeight);
                     // A pale bar carries the night's heart rate as a trace; only the selected night is outlined.
+                    // High-contrast themes can give the bar the page's own colour, so there every bar keeps an edge.
                     bool selected = interval.Id == SelectedId;
                     var fill = interval.Excluded ? Brush("SurfaceAlt", Brushes.LightGray) : Brush("SleepBar", Brushes.Honeydew);
                     Pen outline = null;
-                    if (selected || interval.Excluded || interval.IsOngoing) {
-                        outline = new Pen(selected ? Brush("Focus", accent) : interval.Excluded ? ink : accent, selected ? 2 : 1);
+                    if (selected || interval.Excluded || interval.IsOngoing || SystemParameters.HighContrast) {
+                        outline = new Pen(selected ? Brush("Focus", accent) : interval.Excluded || !interval.IsOngoing ? ink : accent, selected ? 2 : 1);
                         if (interval.Excluded || interval.IsOngoing) outline.DashStyle = DashStyles.Dash;
                     }
                     dc.DrawRoundedRectangle(fill, outline, rect, BarRadius, BarRadius);
