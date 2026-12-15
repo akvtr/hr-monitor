@@ -49,6 +49,7 @@ namespace HeartRateMonitor
             settingsCategory = index;
             for (int section = 0; section < settingsSections.Length; section++)
                 settingsSections[section].Visibility = section == index ? Visibility.Visible : Visibility.Collapsed;
+            FitSettingsForm();
             updatingSettingsNavigation = true;
             try { settingsLinks[index].IsChecked = true; }
             finally { updatingSettingsNavigation = false; }

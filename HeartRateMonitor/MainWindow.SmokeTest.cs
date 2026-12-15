@@ -102,6 +102,14 @@ namespace HeartRateMonitor
                                 double footerTop = footer.TranslatePoint(new Point(), tabs).Y;
                                 if (sectionBottom + 24 > footerTop - 11 || section.DesiredSize.Width > section.ActualWidth + 1)
                                     throw new InvalidOperationException($"Settings category {category} must fit without scrolling: bottom {sectionBottom}, footer {footerTop}, desired width {section.DesiredSize.Width}, actual {section.ActualWidth}.");
+                                if ((category == UpdateSettingsCategory) != (settingsForm.VerticalAlignment == VerticalAlignment.Stretch))
+                                    throw new InvalidOperationException($"Settings category {category}: only a shown update may stretch the settings card.");
+                                if (category == UpdateSettingsCategory) {
+                                    // The notes box is the last child of the details, which fills the remaining height.
+                                    double notesHeight = ((FrameworkElement)updateDetails.Children[updateDetails.Children.Count - 1]).ActualHeight;
+                                    if (notesHeight < UpdateNotesMinHeight - 0.5 || !compact && notesHeight <= UpdateNotesMinHeight + 1)
+                                        throw new InvalidOperationException($"Release notes must keep their minimum height and grow when the window has room: {notesHeight}.");
+                                }
                                 capture($"smoke-{language}-{mode.ToLowerInvariant()}-settings-category-{category}");
                             }
                             availableUpdate = null; SetUpdateStatus("");

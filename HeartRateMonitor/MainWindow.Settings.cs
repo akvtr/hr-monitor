@@ -94,7 +94,7 @@ namespace HeartRateMonitor
             var storageSection = Stack(Heading(T("データ保存", "Data storage")), Field(T("保存期間", "Retention period"), retentionChoice), retentionHelp,
                 new Border { Height = 18 }, Label(T("データ保存先", "Data location"), 12, "Text"), storageLocation,
                 new Border { Height = 18 }, LogStorageControls());
-            var sections = new Grid { VerticalAlignment = VerticalAlignment.Top };
+            var sections = new Grid();
             AutomationProperties.SetAutomationId(sections, "SettingsSections");
             settingsSections = new FrameworkElement[] { generalSection, sensorSection, storageSection, oyasumiSection, oscSection, valuesSection, (FrameworkElement)OscTestControls(), (FrameworkElement)UpdateView() };
             for (int index = 0; index < settingsSections.Length; index++) {
@@ -103,8 +103,12 @@ namespace HeartRateMonitor
                 AutomationProperties.SetAutomationId(section, "SettingsSection" + index);
                 sections.Children.Add(section);
             }
-            var form = Card(sections, new Thickness(24));
-            var content = Stack(Heading(T("設定", "Settings")), new Border { Height = 8 }, form);
+            settingsForm = Card(sections, new Thickness(24));
+            // A dock panel, unlike a stack, lets the card take the remaining height when a page needs it.
+            var heading = Heading(T("設定", "Settings")); heading.Margin = new Thickness(0, 0, 0, 18);
+            var content = new DockPanel();
+            DockPanel.SetDock(heading, Dock.Top); content.Children.Add(heading); content.Children.Add(settingsForm);
+            FitSettingsForm();
             content.MaxWidth = 800; content.HorizontalAlignment = HorizontalAlignment.Stretch;
             content.Margin = new Thickness(0, 0, 12, 0);
             var wrapper = new DockPanel(); var footer = new Grid { Margin = new Thickness(0, 12, 0, 0) };
