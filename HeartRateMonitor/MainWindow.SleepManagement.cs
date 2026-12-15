@@ -75,9 +75,10 @@ namespace HeartRateMonitor
             var overview = Card(Stack(metrics, sleepSampleNotice), new Thickness(14, 10, 14, 10)); overview.Margin = new Thickness(0, 0, 0, 8);
             sleepRhythm = new SleepRhythmChart();
             sleepRhythm.IntervalSelected += async id => { sleepSelectedId = id; CancelSleepLabelDeletion(false); await ShowSleepDetail(); };
-            sleepRhythmPrevious = Button("←", async (s, e) => await ChangeSleepRhythmPage(-1), id: "SleepRhythmPrevious", width: 36);
-            sleepRhythmNext = Button("→", async (s, e) => await ChangeSleepRhythmPage(1), id: "SleepRhythmNext", width: 36);
-            foreach (var action in new[] { sleepRhythmPrevious, sleepRhythmNext }) { action.Height = 28; action.Margin = new Thickness(6, 0, 0, 0); action.Style = (Style)FindResource("ConnectionAction"); }
+            sleepRhythmPrevious = Button(T("前の7日間", "Previous 7 days"), async (s, e) => await ChangeSleepRhythmPage(-1), id: "SleepRhythmPrevious", width: PagingIcon.ButtonSize);
+            sleepRhythmNext = Button(T("次の7日間", "Next 7 days"), async (s, e) => await ChangeSleepRhythmPage(1), id: "SleepRhythmNext", width: PagingIcon.ButtonSize);
+            sleepRhythmPrevious.Content = PagingIcon.Chevron(false); sleepRhythmNext.Content = PagingIcon.Chevron(true);
+            foreach (var action in new[] { sleepRhythmPrevious, sleepRhythmNext }) { action.Height = PagingIcon.ButtonSize; action.Padding = new Thickness(0); action.Margin = new Thickness(4, 0, 0, 0); action.Style = (Style)FindResource("ConnectionAction"); }
             sleepRhythmPrevious.ToolTip = T("前の7日間", "Previous 7 days"); sleepRhythmNext.ToolTip = T("次の7日間", "Next 7 days");
             AutomationProperties.SetName(sleepRhythmPrevious, T("前の7日間", "Previous 7 days")); AutomationProperties.SetName(sleepRhythmNext, T("次の7日間", "Next 7 days"));
             sleepRhythmRange = Label("", 11); sleepRhythmRange.VerticalAlignment = VerticalAlignment.Center;

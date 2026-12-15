@@ -27,8 +27,8 @@ namespace HeartRateMonitor
             title = Text("", 18); title.FontWeight = FontWeights.SemiBold;
             title.SetResourceReference(TextBlock.ForegroundProperty, "Text");
             AutomationProperties.SetAutomationId(title, "ActivityMonth");
-            previous = Navigation("‹", "ActivityPreviousMonth", Words.T("前の月", "Previous month"), () => SetMonth(Month.AddMonths(-1)));
-            next = Navigation("›", "ActivityNextMonth", Words.T("次の月", "Next month"), () => SetMonth(Month.AddMonths(1)));
+            previous = Navigation(PagingIcon.Chevron(false), "ActivityPreviousMonth", Words.T("前の月", "Previous month"), () => SetMonth(Month.AddMonths(-1)));
+            next = Navigation(PagingIcon.Chevron(true), "ActivityNextMonth", Words.T("次の月", "Next month"), () => SetMonth(Month.AddMonths(1)));
             var today = Navigation(Words.T("今月", "This month"), "ActivityThisMonth", Words.T("今月へ移動", "Go to this month"), () => SetMonth(DateTime.Today));
             today.Width = 100;
             var actions = new StackPanel { Orientation = Orientation.Horizontal };
@@ -45,9 +45,9 @@ namespace HeartRateMonitor
             UpdateMonthTitle();
         }
 
-        private static Button Navigation(string text, string id, string name, Action action)
+        private static Button Navigation(object content, string id, string name, Action action)
         {
-            var button = new Button { Content = text, Width = 32, Height = 32, MinWidth = 0, Padding = new Thickness(4, 0, 4, 0), Margin = new Thickness(4, 0, 0, 0), ToolTip = name };
+            var button = new Button { Content = content, Width = PagingIcon.ButtonSize, Height = PagingIcon.ButtonSize, MinWidth = 0, Padding = new Thickness(4, 0, 4, 0), Margin = new Thickness(4, 0, 0, 0), ToolTip = name };
             AutomationProperties.SetAutomationId(button, id); AutomationProperties.SetName(button, name);
             button.Click += (s, e) => action(); return button;
         }
