@@ -69,6 +69,67 @@ internal static partial class Tests
             }
             primary.Join();
         }
+
+        // The previous primary releases the mutex before it disposes its events, so the next one can open them still marked closing.
+        key = "ISOLATED-TEST-" + Guid.NewGuid().ToString("N");
+        using (var previous = new InstanceHost(key)) {
+            previous.MarkClosing();
+            using (var next = new InstanceHost(key)) {
+                Check(!next.IsClosing, "a primary taking over from a closing one starts open for restore requests");
+                Task<RestoreResult> pending = Task.Run(() => InstanceNotification.TryRestore(key, 3000));
+                Check(next.RestoreRequested.WaitOne(3000), "the new primary receives restore requests while the old events are still open");
+                next.Acknowledge();
+                Check(pending.Wait(3000) && pending.Result == RestoreResult.Restored, "the new primary restores instead of being reported as closing");
+            }
+        }
+
+        // Two launches during one shutdown: whichever takes over is restored by the other instead of it waiting out its timeout.
+        key = "ISOLATED-TEST-" + Guid.NewGuid().ToString("N");
+        using (var oldOwns = new ManualResetEventSlim())
+        using (var newStarted = new ManualResetEventSlim())
+        using (var restored = new ManualResetEventSlim())
+        using (var launchesWaiting = new CountdownEvent(2)) {
+            var old = new Thread(() => {
+                using (var mutex = new Mutex(true, "Local\\HeartRateMonitor-" + key))
+                using (var host = new InstanceHost(key)) {
+                    host.MarkClosing(); oldOwns.Set();
+                    launchesWaiting.Wait(3000); Thread.Sleep(100);
+                    mutex.ReleaseMutex();
+                    // Keep the old events alive while the next primary starts.
+                    newStarted.Wait(3000);
+                }
+            });
+            old.Start();
+            Check(oldOwns.Wait(3000), "isolated old primary is shutting down while it holds the mutex");
+            var results = new InstanceJoin[2];
+            var waited = new long[2];
+            var launches = new Thread[2];
+            for (int i = 0; i < launches.Length; i++) {
+                int index = i;
+                launches[i] = new Thread(() => {
+                    bool created;
+                    using (var mutex = new Mutex(false, "Local\\HeartRateMonitor-" + key, out created)) {
+                        var elapsed = Stopwatch.StartNew();
+                        launchesWaiting.Signal();
+                        results[index] = InstanceNotification.Join(mutex, key, 5000, 1000);
+                        waited[index] = elapsed.ElapsedMilliseconds;
+                        if (results[index] != InstanceJoin.Acquired) { restored.Set(); return; }
+                        using (var host = new InstanceHost(key)) {
+                            newStarted.Set();
+                            if (host.RestoreRequested.WaitOne(5000)) host.Acknowledge();
+                            restored.Wait(5000);
+                        }
+                        mutex.ReleaseMutex();
+                    }
+                });
+                launches[i].Start();
+            }
+            foreach (var launch in launches) launch.Join();
+            old.Join();
+            Check(Array.IndexOf(results, InstanceJoin.Acquired) >= 0 && Array.IndexOf(results, InstanceJoin.Restored) >= 0,
+                "one launch during shutdown takes over and the other restores it: " + string.Join(", ", results));
+            Check(waited[Array.IndexOf(results, InstanceJoin.Restored)] < 4000, "the restoring launch does not wait out its shutdown timeout");
+        }
     }
 
     private static void TestStartupOptions(string folder)

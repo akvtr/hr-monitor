@@ -13,6 +13,8 @@ namespace HeartRateMonitor
         // The primary must restore its window on its UI thread before it acknowledges, which can be slow while a page loads.
         internal const int RestoreTimeoutMilliseconds = 5000;
         private const int PollMilliseconds = 25;
+        // How often a process waiting for a closing primary checks whether another launch has already taken over.
+        private const int ClosingPollMilliseconds = 250;
 
         internal static string EventName(string key) => "Local\\HeartRateMonitor-Show-" + key;
         internal static string AcknowledgedEventName(string key) => "Local\\HeartRateMonitor-Shown-" + key;
@@ -50,14 +52,24 @@ namespace HeartRateMonitor
         // ignores restore requests, so this process waits for it to exit and then starts itself.
         internal static InstanceJoin Join(Mutex mutex, string key, int shutdownWaitMilliseconds, int restoreTimeoutMilliseconds = RestoreTimeoutMilliseconds)
         {
-            RestoreResult result;
-            try { result = TryRestore(key, restoreTimeoutMilliseconds); }
-            catch (Exception ex) { Console.Error.WriteLine(ex.Message); result = RestoreResult.Unavailable; }
+            var elapsed = Stopwatch.StartNew();
+            RestoreResult result = Restore(key, restoreTimeoutMilliseconds);
+            while (result == RestoreResult.Closing) {
+                int remaining = Remaining(elapsed, shutdownWaitMilliseconds);
+                if (Acquire(mutex, Math.Min(ClosingPollMilliseconds, remaining))) return InstanceJoin.Acquired;
+                if (remaining <= ClosingPollMilliseconds) return InstanceJoin.StillClosing;
+                // Another launch may have taken the mutex and started; ask it to show its window instead.
+                result = Restore(key, restoreTimeoutMilliseconds);
+            }
             if (result == RestoreResult.Restored) return InstanceJoin.Restored;
             // An unresponsive primary may also have exited just now, so try the mutex once without waiting.
-            bool closing = result == RestoreResult.Closing;
-            if (Acquire(mutex, closing ? shutdownWaitMilliseconds : 0)) return InstanceJoin.Acquired;
-            return closing ? InstanceJoin.StillClosing : InstanceJoin.AlreadyRunning;
+            return Acquire(mutex, 0) ? InstanceJoin.Acquired : InstanceJoin.AlreadyRunning;
+        }
+
+        private static RestoreResult Restore(string key, int timeoutMilliseconds)
+        {
+            try { return TryRestore(key, timeoutMilliseconds); }
+            catch (Exception ex) { Console.Error.WriteLine(ex.Message); return RestoreResult.Unavailable; }
         }
 
         private static bool Acquire(Mutex mutex, int timeoutMilliseconds)
@@ -86,6 +98,10 @@ namespace HeartRateMonitor
             closing = new EventWaitHandle(false, EventResetMode.ManualReset, InstanceNotification.ClosingEventName(key));
             acknowledged = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceNotification.AcknowledgedEventName(key));
             show = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceNotification.EventName(key));
+            // A previous primary that released the mutex can still hold these events in their old state.
+            // Only the mutex owner creates a host, so clearing them is safe. Closing is cleared last, so a
+            // request sent once it reads as open is not cleared with the rest.
+            show.Reset(); acknowledged.Reset(); closing.Reset();
         }
 
         internal WaitHandle RestoreRequested => show;
