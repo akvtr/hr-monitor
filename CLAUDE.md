@@ -4,13 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 These instructions apply to the entire repository. Keep this file in English.
 
-`README.en.md` / `README.md` are the detailed behavior specification (thresholds, formulas, CSV schema, retention, sleep metrics).
+`README.md` (Japanese) is the detailed behavior specification (thresholds, formulas, CSV schema, retention, sleep metrics).
 
 ## Working Process
 
 - Before editing, inspect the relevant implementation, tests, documentation, and `git status`. Preserve existing user changes and include only your own changes in each commit.
 - Complete and verify each independent change, then commit it before starting unrelated work. Keep one fix, addition, or removal per commit, together with its supporting tests and documentation. Do not combine independent changes just because they share a commit type.
-- Update Japanese `README.md` and English `README.en.md` together when changing user-facing behavior or instructions.
+- Update `README.md` when changing user-facing behavior or instructions. There is no English README.
 - Implementation, builds, tests, and local commits do not authorize pushing, version finalization, or release creation. Follow the user's instructions for each delivery step.
 
 ## Project Structure and Responsibilities
@@ -185,7 +185,7 @@ There are two shutdown paths: `MainWindow.OnClosing` (async) and `MainWindow.End
 - Read the current product version from `HeartRateMonitor/AppVersion.cs`. Do not finalize or bump it without explicit user instruction.
 - When instructed to change the version, follow SemVer: before 1.0, MINOR for compatible features and PATCH for fixes; afterward, MAJOR for breaking changes, MINOR for compatible features, and PATCH for fixes.
 - Prerelease suffixes such as `-beta.N` and `-rc.N` are allowed.
-- Update `AppVersion.cs`, the identity in `HeartRateMonitor/app.manifest`, the visible title, and both README version references together.
+- Update `AppVersion.cs`, the identity in `HeartRateMonitor/app.manifest`, the visible title, and the README version references together.
 - Product/informational versions use `X.Y.Z` with any prerelease suffix. Assembly/file/manifest versions use numeric `X.Y.Z.0`.
 
 ### Commits and Pull Requests

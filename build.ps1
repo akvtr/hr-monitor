@@ -46,7 +46,7 @@ if ($Diagnostic) {
     & (Join-Path $out 'BluetoothDiagnostic.exe')
     if ($LASTEXITCODE -ne 0) { throw 'Bluetooth diagnostic failed.' }
 }
-Copy-Item -LiteralPath (Join-Path $root 'README.md'),(Join-Path $root 'README.en.md') -Destination $out -Force
-$packageFiles = @('HeartRateMonitor.exe','README.md','README.en.md') | ForEach-Object { Join-Path $out $_ }
+Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination $out -Force
+$packageFiles = @('HeartRateMonitor.exe','README.md') | ForEach-Object { Join-Path $out $_ }
 Compress-Archive -LiteralPath $packageFiles -DestinationPath (Join-Path $out 'HeartRateMonitor-win-x64.zip') -Force
 Write-Host "Built: $out\HeartRateMonitor.exe"

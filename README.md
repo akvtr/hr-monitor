@@ -2,8 +2,6 @@
 
 Bluetoothの心拍センサーから心拍数を受信し、記録・グラフ表示・VRChatへのOSC送信を行うWindowsアプリです。アカウント登録やクラウドサービスは不要で、記録はすべて自分のPCに保存されます。
 
-[English](README.en.md)
-
 はじめかたや基本の使い方は、案内ページ **[alp.al/works/hr-monitor](https://alp.al/works/hr-monitor/)** にまとめています。このREADMEには、案内ページにない画面の操作・設定・詳細仕様を載せています。
 
 | 案内ページ | 内容 |
@@ -489,8 +487,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test
 | ファイル | 内容 |
 | --- | --- |
 | `HeartRateMonitor.exe` | アプリ本体。単体で動作 |
-| `README.md`、`README.en.md` | 同梱する文書 |
-| `HeartRateMonitor-win-x64.zip` | EXEと日英のREADMEをまとめた配布用ZIP |
+| `README.md` | 同梱する文書 |
+| `HeartRateMonitor-win-x64.zip` | EXEとREADMEをまとめた配布用ZIP |
 
 **SDKの選択**
 
