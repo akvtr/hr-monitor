@@ -12,21 +12,63 @@ internal static partial class Tests
     private static void TestInstanceNotification()
     {
         string key = "ISOLATED-TEST-" + Guid.NewGuid().ToString("N");
-        Check(!InstanceNotification.TryRestore(key, 0), "restore notification reports a missing event without an unbounded wait");
+        Check(InstanceNotification.TryRestore(key, 0) == RestoreResult.Unavailable, "restore notification reports a missing primary without an unbounded wait");
         Throws<ArgumentOutOfRangeException>(() => InstanceNotification.TryRestore(key, -1), "restore notification rejects a negative wait timeout");
         using (var ready = new ManualResetEventSlim())
         {
-            Task<bool> pending = Task.Run(() => { ready.Set(); return InstanceNotification.TryRestore(key, 2000); });
-            Check(ready.Wait(1000), "second-instance notification starts before the primary creates its event");
+            Task<RestoreResult> pending = Task.Run(() => { ready.Set(); return InstanceNotification.TryRestore(key, 3000); });
+            Check(ready.Wait(1000), "second-instance notification starts before the primary creates its events");
             Thread.Sleep(50);
-            Check(!pending.IsCompleted, "restore request waits while the primary event is not available yet");
-            using (var signal = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceNotification.EventName(key))) {
-                Check(pending.Wait(3000) && pending.Result && signal.WaitOne(1000), "restore notification reaches an event created during primary startup");
-                Check(!signal.WaitOne(0), "restore notification is consumed once by the primary");
-                Check(InstanceNotification.TryRestore(key, 0) && signal.WaitOne(1000), "ready primary receives a restore request without waiting");
+            Check(!pending.IsCompleted, "restore request waits while the primary events are not available yet");
+            using (var host = new InstanceHost(key)) {
+                Check(host.RestoreRequested.WaitOne(3000), "restore notification reaches events created during primary startup");
+                Check(!pending.IsCompleted, "restore request waits for the primary to answer");
+                host.Acknowledge();
+                Check(pending.Wait(3000) && pending.Result == RestoreResult.Restored, "restore request reports a window the primary restored");
+                Check(!host.RestoreRequested.WaitOne(0), "restore notification is consumed once by the primary");
+
+                // A request that arrives while the window is open but is handled after shutdown began.
+                pending = Task.Run(() => InstanceNotification.TryRestore(key, 3000));
+                Check(host.RestoreRequested.WaitOne(3000), "restore request reaches a primary that is about to close");
+                host.MarkClosing(); host.Acknowledge();
+                Check(pending.Wait(3000) && pending.Result == RestoreResult.Closing, "a request queued before shutdown is answered as closing rather than restored");
+                Check(InstanceNotification.TryRestore(key, 3000) == RestoreResult.Closing && !host.RestoreRequested.WaitOne(0),
+                    "a closing primary is reported at once without being sent a restore request it would ignore");
             }
         }
-        Check(!InstanceNotification.TryRestore(key, 25), "restore notification times out when the primary event has been disposed");
+        Check(InstanceNotification.TryRestore(key, 25) == RestoreResult.Unavailable, "restore notification times out when the primary events have been disposed");
+
+        key = "ISOLATED-TEST-" + Guid.NewGuid().ToString("N");
+        Check(InstanceNotification.TryRestore(key, 0) == RestoreResult.Unavailable, "a fresh key has no primary");
+        using (var primaryOwns = new ManualResetEventSlim())
+        using (var beginClosing = new ManualResetEventSlim())
+        using (var primaryClosing = new ManualResetEventSlim()) {
+            // A mutex belongs to the thread that acquired it, so the isolated primary runs on its own thread.
+            var primary = new Thread(() => {
+                using (var mutex = new Mutex(true, "Local\\HeartRateMonitor-" + key))
+                using (var host = new InstanceHost(key)) {
+                    primaryOwns.Set(); beginClosing.Wait();
+                    host.MarkClosing(); primaryClosing.Set();
+                    Thread.Sleep(200);
+                    mutex.ReleaseMutex();
+                }
+            });
+            primary.Start();
+            Check(primaryOwns.Wait(3000), "isolated primary holds the instance mutex");
+            bool created;
+            using (var second = new Mutex(true, "Local\\HeartRateMonitor-" + key, out created)) {
+                Check(!created, "second process finds the instance mutex taken");
+                Check(InstanceNotification.Join(second, key, 5000, 100) == InstanceJoin.AlreadyRunning, "second process reports a running primary that does not answer");
+                beginClosing.Set();
+                Check(primaryClosing.Wait(3000), "isolated primary starts shutting down");
+                Check(InstanceNotification.Join(second, key, 0, 1000) == InstanceJoin.StillClosing, "second process reports a primary that is still shutting down after its wait");
+                var waited = Stopwatch.StartNew();
+                Check(InstanceNotification.Join(second, key, 5000, 1000) == InstanceJoin.Acquired && waited.ElapsedMilliseconds >= 100,
+                    "second process waits for the closing primary to release the mutex and then starts itself");
+                second.ReleaseMutex();
+            }
+            primary.Join();
+        }
     }
 
     private static void TestStartupOptions(string folder)

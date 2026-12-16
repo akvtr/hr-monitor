@@ -105,9 +105,11 @@ namespace HeartRateMonitor
         }
         internal static WindowState RestoredWindowState(WindowState current) => current == WindowState.Minimized ? WindowState.Normal : current;
         public void ExitApplication() { exitRequested = true; Close(); }
+        // Raised on the UI thread when shutdown begins; a later restore request is then ignored.
+        public event Action ShutdownStarted;
         private void BeginShutdown()
         {
-            closing = true; closingToken.Cancel(); scanCancellation?.Cancel(); timer.Stop(); logTimer.Stop(); historyDebounce.Stop(); updateTimer.Stop();
+            closing = true; ShutdownStarted?.Invoke(); closingToken.Cancel(); scanCancellation?.Cancel(); timer.Stop(); logTimer.Stop(); historyDebounce.Stop(); updateTimer.Stop();
             _ = sleepMonitor.StopAsync();
             SystemEvents.UserPreferenceChanged -= SystemThemeChanged;
         }
