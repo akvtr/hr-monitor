@@ -58,7 +58,7 @@ internal static partial class Tests
             bool created;
             using (var second = new Mutex(true, "Local\\HeartRateMonitor-" + key, out created)) {
                 Check(!created, "second process finds the instance mutex taken");
-                Check(InstanceNotification.Join(second, key, 5000, 100) == InstanceJoin.AlreadyRunning, "second process reports a running primary that does not answer");
+                Check(InstanceNotification.Join(second, key, 5000, 100) == InstanceJoin.Restored, "a request to an open primary that has not answered yet stays queued and counts as restored");
                 beginClosing.Set();
                 Check(primaryClosing.Wait(3000), "isolated primary starts shutting down");
                 Check(InstanceNotification.Join(second, key, 0, 1000) == InstanceJoin.StillClosing, "second process reports a primary that is still shutting down after its wait");
@@ -69,6 +69,32 @@ internal static partial class Tests
             }
             primary.Join();
         }
+
+        // A primary that holds the mutex but has not published its events yet.
+        key = "ISOLATED-TEST-" + Guid.NewGuid().ToString("N");
+        using (var starting = new Mutex(true, "Local\\HeartRateMonitor-" + key)) {
+            InstanceJoin result = Task.Run(() => {
+                using (var mutex = new Mutex(false, "Local\\HeartRateMonitor-" + key)) return InstanceNotification.Join(mutex, key, 5000, 100);
+            }).Result;
+            Check(result == InstanceJoin.AlreadyRunning, "second process reports a running primary whose events cannot be found");
+            starting.ReleaseMutex();
+        }
+
+        // Requests sent together reach the primary as one, which acknowledges once.
+        key = "ISOLATED-TEST-" + Guid.NewGuid().ToString("N");
+        using (var host = new InstanceHost(key)) {
+            var together = new[] { Task.Run(() => InstanceNotification.TryRestore(key, 500)), Task.Run(() => InstanceNotification.TryRestore(key, 500)) };
+            Check(host.RestoreRequested.WaitOne(3000), "the primary receives requests sent together");
+            Thread.Sleep(100);
+            host.Acknowledge();
+            Check(Task.WaitAll(together, 3000) && together[0].Result == RestoreResult.Restored && together[1].Result == RestoreResult.Restored,
+                "every request sent together counts as restored even though only one is acknowledged");
+        }
+
+        // A version before the closing event creates only the show event.
+        key = "ISOLATED-TEST-" + Guid.NewGuid().ToString("N");
+        using (var legacy = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceNotification.EventName(key)))
+            Check(InstanceNotification.TryRestore(key, 1000) == RestoreResult.Restored && legacy.WaitOne(1000), "an earlier version's primary is still asked to restore its window");
 
         // The previous primary releases the mutex before it disposes its events, so the next one can open them still marked closing.
         key = "ISOLATED-TEST-" + Guid.NewGuid().ToString("N");

@@ -34,13 +34,15 @@ namespace HeartRateMonitor
                         if (TryOpen(AcknowledgedEventName(key), out acknowledged) && TryOpen(EventName(key), out show)) {
                             show.Set();
                             // Holding the closing handle keeps it readable even if the primary disposes its own copy.
-                            switch (WaitHandle.WaitAny(new WaitHandle[] { acknowledged, closing }, Remaining(elapsed, timeoutMilliseconds))) {
-                                case 0: return RestoreResult.Restored;
-                                case 1: return RestoreResult.Closing;
-                                default: return RestoreResult.Unavailable;
-                            }
+                            // No answer is not a failure: the primary acknowledges only once its window runs, and
+                            // requests sent together are restored once and acknowledged once. The request stays queued.
+                            return WaitHandle.WaitAny(new WaitHandle[] { acknowledged, closing }, Remaining(elapsed, timeoutMilliseconds)) == 1
+                                ? RestoreResult.Closing : RestoreResult.Restored;
                         }
                     }
+                    // A version before the closing event publishes only the show event, and a current primary
+                    // creates closing before show and disposes it after, so show alone means an earlier version.
+                    else if (TryOpen(EventName(key), out show)) { show.Set(); return RestoreResult.Restored; }
                 } finally { show?.Dispose(); acknowledged?.Dispose(); closing?.Dispose(); }
                 int remaining = Remaining(elapsed, timeoutMilliseconds);
                 if (remaining <= 0) return RestoreResult.Unavailable;
