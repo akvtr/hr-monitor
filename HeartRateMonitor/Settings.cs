@@ -102,9 +102,11 @@ namespace HeartRateMonitor
                 throw;
             }
             if (value == null) throw Words.Error(message => new FormatException(message), "設定ファイルが空です。", "The settings file is empty.");
-            if (!IsValidHost(value.Host)) {
+            IPAddress legacy;
+            if (IPAddress.TryParse(value.Host, out legacy) && !IsValidHost(value.Host)) {
                 // Older versions saved shorthand IPv4 such as "10.1". Keep the other settings, but never send to a guessed destination.
-                value.RejectedHost = value.Host ?? ""; value.Host = DefaultHost; value.OscEnabled = false;
+                // Any other invalid host still fails Validate, as before.
+                value.RejectedHost = value.Host; value.Host = DefaultHost; value.OscEnabled = false;
             }
             value.Validate(); return value;
         }

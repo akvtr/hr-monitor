@@ -173,6 +173,15 @@ internal static partial class Tests
                     "a rejected saved destination keeps the other settings instead of entering safe mode");
                 Check(!settings.OscEnabled && settings.Host == Settings.DefaultHost, "a rejected saved destination disables OSC instead of sending to a guessed host");
                 Check(error.Text.Contains("\"10.1\"") && error.Text.Contains("Settings"), "startup tells the user which saved destination was rejected and where to fix it");
+                string settingsPath = Path.Combine(directory, "settings.json");
+                byte[] original = File.ReadAllBytes(settingsPath);
+                typeof(MainWindow).GetMethod("ToggleThemeClicked", members).Invoke(window, new object[] { null, null });
+                Check(File.ReadAllBytes(settingsPath).SequenceEqual(original), "an automatic save keeps the rejected destination on disk until an explicit save");
+                ((TextBox)typeof(MainWindow).GetField("host", members).GetValue(window)).Text = "10.0.0.1";
+                typeof(MainWindow).GetMethod("SaveClicked", members).Invoke(window, new object[] { null, null });
+                Check(Settings.Load(settingsPath).Host == "10.0.0.1" && File.ReadAllBytes(settingsPath + ".bak").SequenceEqual(original),
+                    "an explicit save applies the corrected destination and keeps the original file as the backup");
+                Check(!(bool)typeof(MainWindow).GetField("savedHostRejected", members).GetValue(window), "an explicit save resumes automatic saves");
             } finally {
                 if (window != null) { window.EndSession(); window.Close(); }
                 Words.Language = language;

@@ -19,6 +19,9 @@ namespace HeartRateMonitor
         private readonly HistoryRepository history;
         private Settings settings;
         private bool settingsLoadFailed;
+        // A rejected saved destination keeps the original file on disk until an explicit save, like a load failure.
+        private bool savedHostRejected;
+        private bool AutomaticSavesSuspended => settingsLoadFailed || savedHostRejected;
         private readonly BluetoothMonitor bluetooth = new BluetoothMonitor();
         private readonly AutoConnector automatic;
         private readonly AppLog appLog;
@@ -53,6 +56,7 @@ namespace HeartRateMonitor
             Words.Language = settings.Language;
             if (warning != null) appLog.Add(LogLevel.Error, LogCategory.Settings, Words.Log("設定を読み込めないため、OSC送信を無効にしました。", "Settings could not be loaded. OSC disabled. ") + LogText.Message(settingsFailure), settingsFailure);
             if (settings.RejectedHost != null) {
+                savedHostRejected = true;
                 string ja = $"保存されていた送信先「{settings.RejectedHost}」は使えない形式のため、OSC送信を無効にし、送信先を{Settings.DefaultHost}に戻しました。設定で正しいIPアドレスを入力し、OSC送信を有効にしてください。";
                 string en = $"The saved destination \"{settings.RejectedHost}\" is not a valid address, so OSC was disabled and the destination was reset to {Settings.DefaultHost}. Enter the correct IP address in Settings and enable OSC.";
                 appLog.Add(LogLevel.Warning, LogCategory.Settings, Words.Log(ja, en));

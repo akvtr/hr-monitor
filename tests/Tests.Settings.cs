@@ -43,6 +43,10 @@ internal static partial class Tests
         Check(loaded.Port == 9010 && loaded.Language == "en" && loaded.Theme == "Dark", "a saved shorthand destination keeps the other settings");
         loaded.Save(legacy);
         Check(!File.ReadAllText(legacy).Contains("RejectedHost") && Settings.Load(legacy).RejectedHost == null, "the rejected destination is reported once and never saved");
+        foreach (var invalid in new[] { "{\"Host\":\"not-an-ip\"}", "{\"Host\":null}" }) {
+            File.WriteAllText(legacy, invalid);
+            Throws<ArgumentException>(() => Settings.Load(legacy), "a saved destination that is not an address still fails to load: " + invalid);
+        }
     }
 
     private static void TestSettingsDeviceMetadata(string folder)
