@@ -78,6 +78,7 @@ internal static partial class Tests
             TestSettingsPersistence(folder);
             TestSettingsApplyAfterSave(folder);
             TestSettingsRecoveryAfterConnection(folder);
+            TestRejectedHostAtStartup(folder);
             TestAtomicFileWrites(folder);
             TestAtomicFileCleanupFailure(folder);
             TestAppLog(folder);

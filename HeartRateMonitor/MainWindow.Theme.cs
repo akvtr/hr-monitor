@@ -34,7 +34,7 @@ namespace HeartRateMonitor
                 var next = settings.Copy();
                 next.Theme = ThemeManager.IsDark(settings.Theme) ? "Light" : "Dark";
                 // Persist only the theme; preserve unapplied edits in the Settings page.
-                if (!settingsLoadFailed) next.Save(settingsPath);
+                if (!AutomaticSavesSuspended) next.Save(settingsPath);
                 settings = next;
                 themeChoice.SelectedIndex = next.Theme == "Dark" ? 1 : 2;
                 ApplyThemeTransition(true);

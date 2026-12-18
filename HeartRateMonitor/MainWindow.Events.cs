@@ -19,7 +19,7 @@ namespace HeartRateMonitor
                 settings.LastDeviceVerified = true; settings.LastDeviceId = choice.DeviceId;
                 settings.LastAddressType = choice.AddressType.HasValue ? (int)choice.AddressType.Value : -1;
                 // Keep the original settings and recovery backup until an explicit save succeeds.
-                if (!settingsLoadFailed) {
+                if (!AutomaticSavesSuspended) {
                     try { settings.Save(settingsPath); }
                     catch (Exception ex) { appLog.Add(LogLevel.Error, LogCategory.Settings, Words.Log("接続したセンサーを保存できません。", "Could not save the connected sensor."), ex);
                         errorText.Text = T("接続したセンサーを設定に保存できません。接続と記録は続いています: ", "Could not save the connected sensor to settings. The connection and recording continue: ") + ex.Message; }

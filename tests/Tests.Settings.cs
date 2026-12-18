@@ -25,8 +25,28 @@ internal static partial class Tests
         custom = settings.Copy(); custom.FloatParameter = custom.IntParameter; Throws(custom.Validate, "conflicting OSC parameters");
         custom = settings.Copy(); custom.Port = 0; Throws(custom.Validate, "invalid UDP port");
         custom = settings.Copy(); custom.Host = "not-an-ip"; Throws(custom.Validate, "invalid destination");
+        foreach (var shorthand in new[] { "192.168.1", "10.1", "9000", "192.168.001.010", "017.0.0.1", "0x7f.0.0.1", " 127.0.0.1" }) {
+            custom = settings.Copy(); custom.Host = shorthand; Throws(custom.Validate, "non-canonical IPv4 destination rejected: " + shorthand);
+        }
+        foreach (var accepted in new[] { "192.168.1.10", "0.0.0.0", "255.255.255.255", "::1", "fe80::1" }) {
+            custom = settings.Copy(); custom.Host = accepted; custom.Validate();
+        }
         string config = Path.Combine(folder, "settings.json"); settings.Save(config); settings.Port = 9010; settings.Save(config);
         Check(Settings.Load(config).Port == 9010 && File.Exists(config + ".bak"), "atomic settings replacement and backup");
+        Check(Settings.Load(config).RejectedHost == null, "a valid saved destination is not reported as rejected");
+        string legacy = Path.Combine(folder, "legacy-host.json");
+        // Older versions saved shorthand IPv4; Save now refuses it, so write the file directly.
+        File.WriteAllText(legacy, "{\"Host\":\"192.168.001.010\",\"Port\":9010,\"Language\":\"en\",\"Theme\":\"Dark\"}");
+        var loaded = Settings.Load(legacy);
+        Check(loaded.RejectedHost == "192.168.001.010" && loaded.Host == Settings.DefaultHost && !loaded.OscEnabled,
+            "a saved shorthand destination is reset and OSC disabled instead of sending to a guessed host");
+        Check(loaded.Port == 9010 && loaded.Language == "en" && loaded.Theme == "Dark", "a saved shorthand destination keeps the other settings");
+        loaded.Save(legacy);
+        Check(!File.ReadAllText(legacy).Contains("RejectedHost") && Settings.Load(legacy).RejectedHost == null, "the rejected destination is reported once and never saved");
+        foreach (var invalid in new[] { "{\"Host\":\"not-an-ip\"}", "{\"Host\":null}" }) {
+            File.WriteAllText(legacy, invalid);
+            Throws<ArgumentException>(() => Settings.Load(legacy), "a saved destination that is not an address still fails to load: " + invalid);
+        }
     }
 
     private static void TestSettingsDeviceMetadata(string folder)
