@@ -152,4 +152,31 @@ internal static partial class Tests
             }
         }, "Settings save-before-apply verification failed");
     }
+
+    private static void TestRejectedHostAtStartup(string folder)
+    {
+        RunOnSta(() => {
+            string language = Words.Language;
+            MainWindow window = null;
+            try {
+                string directory = Path.Combine(folder, "rejected-host-startup");
+                Directory.CreateDirectory(directory);
+                // Written as JSON because Save now refuses this destination, as an older version would have saved it.
+                File.WriteAllText(Path.Combine(directory, "settings.json"),
+                    "{\"Host\":\"10.1\",\"Port\":9010,\"AutoConnect\":false,\"CloseToTray\":false,\"OyasumiEnabled\":false,\"Language\":\"en\",\"Theme\":\"Dark\"}");
+                window = new MainWindow(directory);
+                const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic;
+                var settings = (Settings)typeof(MainWindow).GetField("settings", members).GetValue(window);
+                var error = (TextBlock)typeof(MainWindow).GetField("errorText", members).GetValue(window);
+                Check(!(bool)typeof(MainWindow).GetField("settingsLoadFailed", members).GetValue(window) &&
+                    settings.Port == 9010 && settings.Language == "en" && settings.Theme == "Dark",
+                    "a rejected saved destination keeps the other settings instead of entering safe mode");
+                Check(!settings.OscEnabled && settings.Host == Settings.DefaultHost, "a rejected saved destination disables OSC instead of sending to a guessed host");
+                Check(error.Text.Contains("\"10.1\"") && error.Text.Contains("Settings"), "startup tells the user which saved destination was rejected and where to fix it");
+            } finally {
+                if (window != null) { window.EndSession(); window.Close(); }
+                Words.Language = language;
+            }
+        }, "Rejected destination startup verification failed");
+    }
 }

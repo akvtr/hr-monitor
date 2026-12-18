@@ -33,6 +33,16 @@ internal static partial class Tests
         }
         string config = Path.Combine(folder, "settings.json"); settings.Save(config); settings.Port = 9010; settings.Save(config);
         Check(Settings.Load(config).Port == 9010 && File.Exists(config + ".bak"), "atomic settings replacement and backup");
+        Check(Settings.Load(config).RejectedHost == null, "a valid saved destination is not reported as rejected");
+        string legacy = Path.Combine(folder, "legacy-host.json");
+        // Older versions saved shorthand IPv4; Save now refuses it, so write the file directly.
+        File.WriteAllText(legacy, "{\"Host\":\"192.168.001.010\",\"Port\":9010,\"Language\":\"en\",\"Theme\":\"Dark\"}");
+        var loaded = Settings.Load(legacy);
+        Check(loaded.RejectedHost == "192.168.001.010" && loaded.Host == Settings.DefaultHost && !loaded.OscEnabled,
+            "a saved shorthand destination is reset and OSC disabled instead of sending to a guessed host");
+        Check(loaded.Port == 9010 && loaded.Language == "en" && loaded.Theme == "Dark", "a saved shorthand destination keeps the other settings");
+        loaded.Save(legacy);
+        Check(!File.ReadAllText(legacy).Contains("RejectedHost") && Settings.Load(legacy).RejectedHost == null, "the rejected destination is reported once and never saved");
     }
 
     private static void TestSettingsDeviceMetadata(string folder)

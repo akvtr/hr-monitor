@@ -11,7 +11,10 @@ namespace HeartRateMonitor
 {
     public sealed class Settings
     {
-        public string Host { get; set; } = "127.0.0.1";
+        internal const string DefaultHost = "127.0.0.1";
+        public string Host { get; set; } = DefaultHost;
+        // Not saved. Set by Load when a saved destination is unusable, so startup can report the original value.
+        [ScriptIgnore] public string RejectedHost { get; private set; }
         public int Port { get; set; } = 9000;
         public string IntParameter { get; set; } = "VRCOSC/Heartrate/Value";
         public string FloatParameter { get; set; } = "HRPercent";
@@ -69,15 +72,19 @@ namespace HeartRateMonitor
             if (!RetentionDayOptions.Contains(RetentionDays)) throw Words.Error(message => new ArgumentException(message), "保存期間を選択してください。", "Choose a retention period.");
             if (Language != "ja" && Language != "en") throw new ArgumentException("Language must be ja or en.");
             if (Theme != "System" && Theme != "Dark" && Theme != "Light") throw Words.Error(message => new ArgumentException(message), "テーマを選択してください。", "Choose a theme.");
-            IPAddress ip;
-            // TryParse also accepts inet_aton forms such as "10.1" or "017.0.0.1", which send to a different host than the one shown.
-            if (!IPAddress.TryParse(Host, out ip) || (ip.AddressFamily == AddressFamily.InterNetwork && ip.ToString() != Host))
+            if (!IsValidHost(Host))
                 throw Words.Error(message => new ArgumentException(message),
                     "送信先にはIPアドレスを入力してください（例: 127.0.0.1）。IPv4は0〜255の4つの数字をドットで区切り、省略や先頭の0は使えません。",
                     "Enter a destination IP address, such as 127.0.0.1. IPv4 needs four dot-separated numbers from 0 to 255, without omitted parts or leading zeros.");
             if (Port < 1 || Port > 65535) throw Words.Error(message => new ArgumentException(message), "ポートは1〜65535です。", "Port must be between 1 and 65535.");
             if (PercentMin < 0 || PercentMax > 65535 || PercentMax <= PercentMin) throw Words.Error(message => new ArgumentException(message), "変換範囲は 0 ≦ 最小 < 最大 ≦ 65535 にしてください。", "Use a conversion range of 0 <= minimum < maximum <= 65535.");
             if (Address(IntParameter) == Address(FloatParameter)) throw Words.Error(message => new ArgumentException(message), "IntとFloatには別のパラメーター名を指定してください。", "Use distinct names for the Int and Float parameters.");
+        }
+        private static bool IsValidHost(string host)
+        {
+            IPAddress ip;
+            // TryParse also accepts inet_aton forms such as "10.1" or "017.0.0.1", which send to a different host than the one shown.
+            return IPAddress.TryParse(host, out ip) && (ip.AddressFamily != AddressFamily.InterNetwork || ip.ToString() == host);
         }
         public float Percent(int bpm) => (float)Math.Max(0, Math.Min(1, ((double)bpm - PercentMin) / (PercentMax - PercentMin)));
         public Settings Copy() => (Settings)MemberwiseClone();
@@ -95,6 +102,10 @@ namespace HeartRateMonitor
                 throw;
             }
             if (value == null) throw Words.Error(message => new FormatException(message), "設定ファイルが空です。", "The settings file is empty.");
+            if (!IsValidHost(value.Host)) {
+                // Older versions saved shorthand IPv4 such as "10.1". Keep the other settings, but never send to a guessed destination.
+                value.RejectedHost = value.Host ?? ""; value.Host = DefaultHost; value.OscEnabled = false;
+            }
             value.Validate(); return value;
         }
         private static string ReadJson(string path)

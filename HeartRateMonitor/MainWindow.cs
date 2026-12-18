@@ -52,6 +52,12 @@ namespace HeartRateMonitor
             catch (Exception ex) { settings = new Settings { OscEnabled = false }; settingsLoadFailed = true; settingsFailure = ex; warning = "Settings could not be loaded. OSC disabled. " + ex.Message; }
             Words.Language = settings.Language;
             if (warning != null) appLog.Add(LogLevel.Error, LogCategory.Settings, Words.Log("設定を読み込めないため、OSC送信を無効にしました。", "Settings could not be loaded. OSC disabled. ") + LogText.Message(settingsFailure), settingsFailure);
+            if (settings.RejectedHost != null) {
+                string ja = $"保存されていた送信先「{settings.RejectedHost}」は使えない形式のため、OSC送信を無効にし、送信先を{Settings.DefaultHost}に戻しました。設定で正しいIPアドレスを入力し、OSC送信を有効にしてください。";
+                string en = $"The saved destination \"{settings.RejectedHost}\" is not a valid address, so OSC was disabled and the destination was reset to {Settings.DefaultHost}. Enter the correct IP address in Settings and enable OSC.";
+                appLog.Add(LogLevel.Warning, LogCategory.Settings, Words.Log(ja, en));
+                warning = T(ja, en);
+            }
             appLog.Add(LogLevel.Debug, LogCategory.Settings, DescribeSettings(settings));
             automatic = new AutoConnector(bluetooth);
             Title = "Heart Rate Monitor " + AppVersion.Product + " · BLE / VRChat";
