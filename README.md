@@ -275,7 +275,7 @@ utc_time,local_time,bpm,contact,rr_ms,energy_kj,device,session
 
 | 項目 | 指定できる値 | 初期値 |
 | --- | --- | --- |
-| 送信先 | IPv4またはIPv6アドレス（ホスト名は不可） | `127.0.0.1` |
+| 送信先 | IPv4またはIPv6アドレス（ホスト名は不可）。IPv4は `192.168.1.10` のように0〜255の4つの数字をドットで区切り、`10.1` のような省略や `192.168.001.010` のような先頭の0は使えません | `127.0.0.1` |
 | ポート | 1〜65535 | `9000` |
 | Intパラメーター | 下記の命名規則に従う名前 | `/avatar/parameters/VRCOSC/Heartrate/Value` |
 | Floatパラメーター | 下記の命名規則に従う名前 | `/avatar/parameters/HRPercent` |

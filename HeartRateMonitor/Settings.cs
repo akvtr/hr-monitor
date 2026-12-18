@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Web.Script.Serialization;
 using Windows.Devices.Bluetooth;
@@ -69,7 +70,11 @@ namespace HeartRateMonitor
             if (Language != "ja" && Language != "en") throw new ArgumentException("Language must be ja or en.");
             if (Theme != "System" && Theme != "Dark" && Theme != "Light") throw Words.Error(message => new ArgumentException(message), "テーマを選択してください。", "Choose a theme.");
             IPAddress ip;
-            if (!IPAddress.TryParse(Host, out ip)) throw Words.Error(message => new ArgumentException(message), "送信先にはIPアドレスを入力してください（例: 127.0.0.1）。", "Enter a destination IP address, such as 127.0.0.1.");
+            // TryParse also accepts inet_aton forms such as "10.1" or "017.0.0.1", which send to a different host than the one shown.
+            if (!IPAddress.TryParse(Host, out ip) || (ip.AddressFamily == AddressFamily.InterNetwork && ip.ToString() != Host))
+                throw Words.Error(message => new ArgumentException(message),
+                    "送信先にはIPアドレスを入力してください（例: 127.0.0.1）。IPv4は0〜255の4つの数字をドットで区切り、省略や先頭の0は使えません。",
+                    "Enter a destination IP address, such as 127.0.0.1. IPv4 needs four dot-separated numbers from 0 to 255, without omitted parts or leading zeros.");
             if (Port < 1 || Port > 65535) throw Words.Error(message => new ArgumentException(message), "ポートは1〜65535です。", "Port must be between 1 and 65535.");
             if (PercentMin < 0 || PercentMax > 65535 || PercentMax <= PercentMin) throw Words.Error(message => new ArgumentException(message), "変換範囲は 0 ≦ 最小 < 最大 ≦ 65535 にしてください。", "Use a conversion range of 0 <= minimum < maximum <= 65535.");
             if (Address(IntParameter) == Address(FloatParameter)) throw Words.Error(message => new ArgumentException(message), "IntとFloatには別のパラメーター名を指定してください。", "Use distinct names for the Int and Float parameters.");

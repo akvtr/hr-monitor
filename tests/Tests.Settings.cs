@@ -25,6 +25,12 @@ internal static partial class Tests
         custom = settings.Copy(); custom.FloatParameter = custom.IntParameter; Throws(custom.Validate, "conflicting OSC parameters");
         custom = settings.Copy(); custom.Port = 0; Throws(custom.Validate, "invalid UDP port");
         custom = settings.Copy(); custom.Host = "not-an-ip"; Throws(custom.Validate, "invalid destination");
+        foreach (var shorthand in new[] { "192.168.1", "10.1", "9000", "192.168.001.010", "017.0.0.1", "0x7f.0.0.1", " 127.0.0.1" }) {
+            custom = settings.Copy(); custom.Host = shorthand; Throws(custom.Validate, "non-canonical IPv4 destination rejected: " + shorthand);
+        }
+        foreach (var accepted in new[] { "192.168.1.10", "0.0.0.0", "255.255.255.255", "::1", "fe80::1" }) {
+            custom = settings.Copy(); custom.Host = accepted; custom.Validate();
+        }
         string config = Path.Combine(folder, "settings.json"); settings.Save(config); settings.Port = 9010; settings.Save(config);
         Check(Settings.Load(config).Port == 9010 && File.Exists(config + ".bak"), "atomic settings replacement and backup");
     }
