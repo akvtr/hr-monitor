@@ -15,6 +15,9 @@ internal static partial class Tests
         Check(ConnectionUpdate.Classify(new Exception("Unreachable")) == ConnectionProblem.Unreachable, "unreachable category");
         Check(ConnectionUpdate.Classify(new OperationCanceledException()) == ConnectionProblem.Timeout, "timeout category");
         Check(ConnectionUpdate.Classify(new TimeoutException("ISOLATED TIMEOUT")) == ConnectionProblem.Timeout, "timeout exceptions are classified by type independently of localized message text");
+        Check(ConnectionUpdate.Classify(new InvalidOperationException("機器を開けません。電源とBluetoothの利用許可を確認してください。")) == ConnectionProblem.OpenFailed, "a device that Windows cannot open has its own category");
+        Check(ConnectionUpdate.Classify(new InvalidOperationException("登録済み心拍サービスを開けません。")) == ConnectionProblem.OpenFailed, "a registered service that Windows cannot open has the same category");
+        Check(ConnectionUpdate.Classify(new InvalidOperationException("心拍サービスを共有モードで開けません: Unknown")) == ConnectionProblem.Other, "a service that opened but refused shared mode is not an open failure");
         Words.Language = "en";
         Check(ConnectionUpdate.Name(ConnectionPhase.AwaitingData).Contains("awaiting") && ConnectionUpdate.Name(ConnectionPhase.Receiving).Contains("Receiving"), "service connection differs from actual samples in English");
         Check(ConnectionUpdate.Advice(ConnectionProblem.Permission).Contains("permissions"), "English recovery advice");
