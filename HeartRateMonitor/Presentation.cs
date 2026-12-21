@@ -18,6 +18,7 @@ namespace HeartRateMonitor
     public enum ConnectionProblem { None, NotFound, Adapter, Permission, Busy, Unreachable, Timeout, NoData, OpenFailed, Other }
     public sealed class ConnectionUpdate
     {
+        internal const string TroubleshootingUrl = "https://alp.al/works/hr-monitor/troubleshooting";
         public ConnectionPhase Phase;
         public ConnectionProblem Problem;
         public string Detail;

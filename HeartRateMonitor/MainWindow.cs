@@ -34,6 +34,7 @@ namespace HeartRateMonitor
         private readonly List<ChartPoint> livePoints = new List<ChartPoint>();
         private TrayHost tray;
         private ConnectionUpdate state = new ConnectionUpdate();
+        private readonly ConnectionFailureStreak connectionFailures = new ConnectionFailureStreak();
         private OscTransmission transmission;
         private string oscFailure;
         private Reading latest;
@@ -146,6 +147,7 @@ namespace HeartRateMonitor
             if (value.Problem == ConnectionProblem.None && (value.Phase == ConnectionPhase.Searching || value.Phase == ConnectionPhase.Detected || value.Phase == ConnectionPhase.Connecting || value.Phase == ConnectionPhase.Retrying))
                 value = new ConnectionUpdate { Phase = value.Phase, Problem = state.Problem, Detail = state.Detail };
             if (value.Phase != state.Phase || value.Problem != state.Problem) appLog.Add(LogLevel.Debug, LogCategory.Connection, Words.Log("状態: " + ConnectionUpdate.LogName(value.Phase).Japanese, "State: " + value.Phase) + " / " + ConnectionUpdate.LogName(value.Problem));
+            connectionFailures.Observe(value);
             state = value; RenderConnection();
         }
         private void RenderConnection()
@@ -159,14 +161,32 @@ namespace HeartRateMonitor
             if (connectionDot != null) connectionDot.SetResourceReference(System.Windows.Shapes.Ellipse.FillProperty, statusColor);
             advice.SetResourceReference(TextBlock.ForegroundProperty, state.Phase == ConnectionPhase.Error ? "Danger" :
                 state.Phase == ConnectionPhase.NoSignal || state.Problem != ConnectionProblem.None ? "Warning" : "TextMuted");
-            advice.Text = state.Problem != ConnectionProblem.None ? ConnectionUpdate.Advice(state.Problem) :
+            if (connectionFailures.Escalated && ConnectionFailureStreak.Persistent(state.Problem)) ShowTroubleshootingLink();
+            else advice.Text = state.Problem != ConnectionProblem.None ? ConnectionUpdate.Advice(state.Problem) :
                 state.Phase == ConnectionPhase.NoSignal ? T("装着状態とセンサーの電源を確認してください。", "Check skin contact and sensor power.") : "";
             connection.ToolTip = state.Detail;
+        }
+        // The fixes for a lasting failure (other BLE tools on the adapter, pairing, reinstalling the adapter)
+        // change with Windows and drivers, so the guide page holds them rather than the app.
+        private void ShowTroubleshootingLink()
+        {
+            var link = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(T("困ったときは", "Troubleshooting"))) { ToolTip = ConnectionUpdate.TroubleshootingUrl };
+            link.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Accent");
+            link.Click += OpenTroubleshootingClicked;
+            advice.Inlines.Clear();
+            advice.Inlines.Add(T("接続の失敗が続いています。案内ページの「", "Connection keeps failing. See "));
+            advice.Inlines.Add(link);
+            advice.Inlines.Add(T("」を確認してください。", " on the guide page."));
+        }
+        private void OpenTroubleshootingClicked(object sender, RoutedEventArgs e)
+        {
+            try { using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ConnectionUpdate.TroubleshootingUrl) { UseShellExecute = true })) { } }
+            catch (Exception ex) { appLog.Add(LogLevel.Warning, LogCategory.Connection, Words.Log("案内ページを開けません。", "Could not open the guide page."), ex); }
         }
         private void StartAutomatic()
         {
             if (closing || stopping || scanning || IsConnecting) return;
-            latest = null; state = new ConnectionUpdate();
+            latest = null; state = new ConnectionUpdate(); connectionFailures.Reset();
             SetState(new ConnectionUpdate { Phase = ConnectionPhase.Searching });
             automatic.Start(() => settings.Copy()); Tick();
         }
@@ -193,7 +213,7 @@ namespace HeartRateMonitor
         private void ConnectClicked(object sender, RoutedEventArgs e)
         {
             var choice = devices.SelectedItem as DeviceChoice; if (choice == null) return;
-            latest = null; deviceTitle.Text = choice.Name; bluetooth.Start(choice, () => settings.AutoReconnect); Tick();
+            latest = null; connectionFailures.Reset(); deviceTitle.Text = choice.Name; bluetooth.Start(choice, () => settings.AutoReconnect); Tick();
         }
         private async void StopClicked(object sender, RoutedEventArgs e) { await StopConnection(); }
         private async Task StopConnection()
