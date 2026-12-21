@@ -74,9 +74,13 @@ namespace HeartRateMonitor
                                 if (service == null) throw new InvalidOperationException("登録済み心拍サービスを開けません。").WithEnglishLogText("Could not open the registered heart-rate service.");
                                 device = await BluetoothLEDevice.FromIdAsync(service.Session.DeviceId.Id).AsTask(timeout.Token);
                             } else if (!string.IsNullOrEmpty(choice.DeviceId)) {
-                                device = await BluetoothLEDevice.FromIdAsync(choice.DeviceId).AsTask(timeout.Token);
                                 // A device ID also names the local adapter and pairing, so a saved one stops resolving
                                 // after the pairing is removed or the adapter is reinstalled; the address still does.
+                                // Windows reports that as null or, for some IDs, as an exception.
+                                try { device = await BluetoothLEDevice.FromIdAsync(choice.DeviceId).AsTask(timeout.Token); }
+                                catch (Exception ex) when (choice.Address != 0 && !(ex is OperationCanceledException) && !(ex is UnauthorizedAccessException)) {
+                                    Log(LogLevel.Debug, Words.Log("機器IDで機器を開けません: ", "Could not open the device by its device ID: ") + LogText.Message(ex), ex);
+                                }
                                 if (device == null && choice.Address != 0) {
                                     enter("機器IDで開けないため、アドレスで機器を開く", "Opening the device by address because its device ID did not resolve");
                                     device = await OpenByAddressAsync(choice, timeout.Token);
