@@ -104,10 +104,8 @@ namespace HeartRateMonitor
             DeviceChoice connected = null;
             int failedRounds = 0;
             bool connectedThisRound = false;
-            Action<DeviceChoice> remember = choice => {
-                connected = choice; connectedThisRound = true;
-                if (failedRounds != 0) { failedRounds = 0; FailedRoundsChanged?.Invoke(0); }
-            };
+            Action endFailedRounds = () => { if (failedRounds != 0) { failedRounds = 0; FailedRoundsChanged?.Invoke(0); } };
+            Action<DeviceChoice> remember = choice => { connected = choice; connectedThisRound = true; endFailedRounds(); };
             transport.Connected += remember;
             try {
                 while (!token.IsCancellationRequested) {
@@ -136,12 +134,14 @@ namespace HeartRateMonitor
                         }
                         // A round counts once however many candidates failed, and only if one was advertising:
                         // a switched-off saved sensor fails too, but that is not a fault of the PC.
+                        // Any other round breaks the run, so only consecutive failures reach the threshold.
                         if (!connectedThisRound && choices.Any(choice => choice.Advertised)) FailedRoundsChanged?.Invoke(++failedRounds);
+                        else endFailedRounds();
                     // Windows can finish an outstanding operation with a transport/permission
                     // error after cancellation. That result belongs to the stopped operation.
                     } catch (Exception) when (token.IsCancellationRequested) { break; }
                     catch (UnauthorizedAccessException ex) { Log(LogLevel.Error, Words.Log("自動接続を停止しました: ", "Automatic connection stopped: ") + LogText.Message(ex), ex); StateChanged?.Invoke(new ConnectionUpdate { Phase = ConnectionPhase.Error, Problem = ConnectionUpdate.Classify(ex), Detail = ex.Message }); return; }
-                    catch (Exception ex) { Log(LogLevel.Warning, Words.Log("自動接続に失敗しました: ", "Automatic connection failed: ") + LogText.Message(ex) + Words.Log(" · 5秒後に再試行します", " · Retrying in 5 seconds"), ex); StateChanged?.Invoke(new ConnectionUpdate { Phase = ConnectionPhase.Retrying, Problem = ConnectionUpdate.Classify(ex), Detail = ex.Message }); }
+                    catch (Exception ex) { endFailedRounds(); Log(LogLevel.Warning, Words.Log("自動接続に失敗しました: ", "Automatic connection failed: ") + LogText.Message(ex) + Words.Log(" · 5秒後に再試行します", " · Retrying in 5 seconds"), ex); StateChanged?.Invoke(new ConnectionUpdate { Phase = ConnectionPhase.Retrying, Problem = ConnectionUpdate.Classify(ex), Detail = ex.Message }); }
                     await delay(TimeSpan.FromSeconds(5), token);
                 }
             } catch (OperationCanceledException) when (token.IsCancellationRequested) { }

@@ -32,6 +32,18 @@ internal static partial class Tests
         Check(snapshot(counts).Take(AutoConnector.EscalationRounds).SequenceEqual(Enumerable.Range(1, AutoConnector.EscalationRounds)),
             "each round that reaches an advertising sensor without connecting adds one failed round");
 
+        int quietRound = AutoConnector.EscalationRounds;
+        fake = new FakeDiscovery();
+        fake.Search = (n, token) => n == quietRound ? Task.FromResult(new List<DeviceChoice>())
+            : n == quietRound + 1 ? Task.FromException<List<DeviceChoice>>(new Exception("Radio off"))
+            : Task.FromResult(new List<DeviceChoice> { advertising(10) });
+        fake.Connect = (d, n, token) => Task.FromException(new TimeoutException("timed out"));
+        auto = new AutoConnector(fake, quickDelay); counts = record(auto);
+        auto.Start(() => config);
+        WaitUntil(() => snapshot(counts).Length >= AutoConnector.EscalationRounds + 1); Stop(auto);
+        Check(snapshot(counts).Take(AutoConnector.EscalationRounds + 1).SequenceEqual(Enumerable.Range(1, AutoConnector.EscalationRounds - 1).Concat(new[] { 0, 1 })),
+            "a round without an advertising sensor or with a failed scan ends the run, so only consecutive failed rounds count");
+
         fake = new FakeDiscovery();
         fake.Search = (n, token) => Task.FromResult(Enumerable.Range(1, AutoConnector.EscalationRounds).Select(advertising).ToList());
         fake.Connect = (d, n, token) => Task.FromException(new TimeoutException("timed out"));
