@@ -73,9 +73,15 @@ namespace HeartRateMonitor
                                 service = await GattDeviceService.FromIdAsync(choice.ServiceId, GattSharingMode.SharedReadAndWrite).AsTask(timeout.Token);
                                 if (service == null) throw new InvalidOperationException("登録済み心拍サービスを開けません。").WithEnglishLogText("Could not open the registered heart-rate service.");
                                 device = await BluetoothLEDevice.FromIdAsync(service.Session.DeviceId.Id).AsTask(timeout.Token);
-                            } else if (!string.IsNullOrEmpty(choice.DeviceId)) device = await BluetoothLEDevice.FromIdAsync(choice.DeviceId).AsTask(timeout.Token);
-                            else if (choice.AddressType.HasValue) device = await BluetoothLEDevice.FromBluetoothAddressAsync(choice.Address, choice.AddressType.Value).AsTask(timeout.Token);
-                            else device = await BluetoothLEDevice.FromBluetoothAddressAsync(choice.Address).AsTask(timeout.Token);
+                            } else if (!string.IsNullOrEmpty(choice.DeviceId)) {
+                                device = await BluetoothLEDevice.FromIdAsync(choice.DeviceId).AsTask(timeout.Token);
+                                // A device ID also names the local adapter and pairing, so a saved one stops resolving
+                                // after the pairing is removed or the adapter is reinstalled; the address still does.
+                                if (device == null && choice.Address != 0) {
+                                    enter("機器IDで開けないため、アドレスで機器を開く", "Opening the device by address because its device ID did not resolve");
+                                    device = await OpenByAddressAsync(choice, timeout.Token);
+                                }
+                            } else device = await OpenByAddressAsync(choice, timeout.Token);
                             if (device == null) throw new InvalidOperationException("機器を開けません。電源とBluetoothの利用許可を確認してください。").WithEnglishLogText("Could not open the device. Check its power and the Bluetooth permission.");
                             choice.Address = device.BluetoothAddress; choice.DeviceId = device.DeviceId;
                             if (!string.IsNullOrWhiteSpace(device.Name)) choice.Name = device.Name;
@@ -147,6 +153,8 @@ namespace HeartRateMonitor
             } catch (OperationCanceledException) { }
             finally { Status?.Invoke(token.IsCancellationRequested || lastLogError == null ? Words.Log("停止しました", "Stopped") : Words.Log("停止しました · ", "Stopped · ") + lastLogError); }
         }
+        private static Task<BluetoothLEDevice> OpenByAddressAsync(DeviceChoice choice, CancellationToken token) =>
+            (choice.AddressType.HasValue ? BluetoothLEDevice.FromBluetoothAddressAsync(choice.Address, choice.AddressType.Value) : BluetoothLEDevice.FromBluetoothAddressAsync(choice.Address)).AsTask(token);
         private void HandleNotification(GattValueChangedEventArgs value, DeviceChoice choice, string sessionId, CancellationToken token)
         {
             if (token.IsCancellationRequested) return;
