@@ -45,7 +45,9 @@ Run from the repository root. Always include `-Test` when building.
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test
 ```
 
-For UI changes, also run UI automation on an interactive desktop.
+`build.ps1 -Test` shows no windows: tests construct `MainWindow` without showing it. Verify UI changes there first, by reading controls and invoking private members through reflection as `tests/Tests.DeviceSelection.cs` does.
+
+**Never run windowed checks without the user's explicit request.** `tests/ui-smoke.ps1` and `--smoke-test` start the real EXE and show its window on the user's desktop, taking over the screen while they work; WPF ignores `-WindowStyle Hidden`, and UI Automation needs a rendered window. `ui-smoke.ps1` also runs real Bluetooth discovery. When a UI change would benefit from them, say so in the report and let the user decide.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\ui-smoke.ps1
@@ -57,7 +59,7 @@ Other commands:
 # Re-run the already-built tests without recompiling
 .\artifacts\HeartRateMonitor.Tests.exe
 
-# Rendering checks across languages and themes; writes PNGs and smoke-checks.txt to the data directory
+# Rendering checks across languages and themes; writes PNGs and smoke-checks.txt to the data directory (shows the window: only on request)
 .\artifacts\HeartRateMonitor.exe --data-dir .\artifacts\logs\verification\render --smoke-test
 
 # Also build and run the Bluetooth diagnostic (touches the real adapter)
