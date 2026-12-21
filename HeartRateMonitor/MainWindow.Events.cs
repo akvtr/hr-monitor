@@ -13,6 +13,7 @@ namespace HeartRateMonitor
             bluetooth.StateChanged += value => Ui(() => SetState(value));
             automatic.StateChanged += value => Ui(() => SetState(value));
             automatic.Discovered += found => Ui(() => UpdateDevices(found));
+            automatic.FailedRoundsChanged += count => Ui(() => { failedConnectionRounds = count; RenderConnection(); });
             bluetooth.Connected += choice => Ui(() => {
                 deviceTitle.Text = choice.Name;
                 settings.LastAddress = choice.Address; settings.LastName = choice.Name;

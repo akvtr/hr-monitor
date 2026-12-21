@@ -18,6 +18,8 @@ namespace HeartRateMonitor
         public BluetoothAddressType? AddressType { get; set; }
         // Windows device container shared by a paired sensor's endpoint and its service interfaces.
         internal Guid? ContainerId { get; set; }
+        // Received in the current scan, so the sensor is on and nearby; a paired or saved entry alone says neither.
+        internal bool Advertised { get; set; }
         internal bool Matches(DeviceChoice other)
         {
             return other != null && ((Address != 0 && Address == other.Address) ||

@@ -15,9 +15,10 @@ namespace HeartRateMonitor
         public static CultureInfo DateCulture => CultureInfo.GetCultureInfo(Language == "en" ? "en-US" : "ja-JP");
     }
     public enum ConnectionPhase { Stopped, Searching, Detected, Connecting, AwaitingData, Receiving, NoSignal, Retrying, Error }
-    public enum ConnectionProblem { None, NotFound, Adapter, Permission, Busy, Unreachable, Timeout, NoData, Other }
+    public enum ConnectionProblem { None, NotFound, Adapter, Permission, Busy, Unreachable, Timeout, NoData, OpenFailed, Other }
     public sealed class ConnectionUpdate
     {
+        internal const string TroubleshootingUrl = "https://alp.al/works/hr-monitor/troubleshooting";
         public ConnectionPhase Phase;
         public ConnectionProblem Problem;
         public string Detail;
@@ -30,6 +31,7 @@ namespace HeartRateMonitor
             if (error is OperationCanceledException || error is TimeoutException || text.Contains("タイムアウト")) return ConnectionProblem.Timeout;
             if (text.Contains("アダプター")) return ConnectionProblem.Adapter;
             if (text.Contains("20秒")) return ConnectionProblem.NoData;
+            if (text.Contains("機器を開けません") || text.Contains("登録済み心拍サービスを開けません")) return ConnectionProblem.OpenFailed;
             return ConnectionProblem.Other;
         }
         public static string Name(ConnectionPhase phase) => LogName(phase).Text;
@@ -58,6 +60,7 @@ namespace HeartRateMonitor
                 case ConnectionProblem.Unreachable: return Words.Log("センサーに通信できない", "Unreachable");
                 case ConnectionProblem.Timeout: return Words.Log("時間切れ", "Timeout");
                 case ConnectionProblem.NoData: return Words.Log("心拍通知なし", "NoData");
+                case ConnectionProblem.OpenFailed: return Words.Log("機器を開けない", "OpenFailed");
                 default: return Words.Log("その他", "Other");
             }
         }
@@ -71,6 +74,7 @@ namespace HeartRateMonitor
                 case ConnectionProblem.Unreachable: return Words.T("機器に通信できません。電源・距離を確認し、スマホなど別の接続を切ってください。", "The sensor is unreachable. Check power and range, and disconnect it from other devices.");
                 case ConnectionProblem.Timeout: return Words.T("接続が時間切れになりました。センサーを近づけ、別アプリの接続を終了してください。", "The connection timed out. Move the sensor closer and disconnect other apps.");
                 case ConnectionProblem.NoData: return Words.T("心拍通知が途絶えました。装着とセンサーの電源を確認してください。", "Heart-rate notifications stopped. Check skin contact and sensor power.");
+                case ConnectionProblem.OpenFailed: return Words.T("Windowsが機器を開けませんでした。センサーの電源を入れたまま、検索で見つかるまで待ってください。", "Windows could not open the sensor. Keep it on and wait until a scan finds it.");
                 case ConnectionProblem.Other: return Words.T("接続ログで失敗した段階を確認できます。再接続を試してください。", "The connection log contains the failed step. Try reconnecting.");
                 default: return Words.T("センサーの電源を入れると自動で接続します。", "Turn on your sensor to connect automatically.");
             }
