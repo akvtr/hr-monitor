@@ -24,6 +24,11 @@ namespace HeartRateMonitor
         public event Action<LogEntry> Logged;
         public event Action<List<DeviceChoice>> Discovered;
         public event Action<ConnectionUpdate> StateChanged;
+        // A sensor that advertises but cannot be connected to round after round points at the PC's adapter or
+        // BLE stack rather than range or power, so the UI switches to the troubleshooting guide at this count.
+        internal const int EscalationRounds = 5;
+        // Raised with the number of consecutive rounds that reached an advertising sensor without connecting; 0 after a connection.
+        internal event Action<int> FailedRoundsChanged;
         public bool Active => !running.IsCompleted;
         public AutoConnector(IHeartRateDiscovery transport, Func<TimeSpan, CancellationToken, Task> delay = null)
         {
@@ -48,7 +53,11 @@ namespace HeartRateMonitor
         private static List<DeviceChoice> SelectCandidates(List<DeviceChoice> found, Settings config, DeviceChoice connected)
         {
             // Once connected, stay on that device until the user stops or chooses another.
-            if (connected != null) return new List<DeviceChoice> { connected };
+            if (connected != null) {
+                // The connected choice was found in an earlier scan; only this scan tells whether it still advertises.
+                connected.Advertised = found.Any(d => d.Advertised && d.Matches(connected));
+                return new List<DeviceChoice> { connected };
+            }
             var choices = Candidates(found, config.LastAddress);
             if (!config.LastDeviceVerified || (config.LastAddress == 0 && string.IsNullOrEmpty(config.LastDeviceId))) return choices;
 
@@ -93,11 +102,17 @@ namespace HeartRateMonitor
         private async Task RunAsync(Func<Settings> settings, CancellationToken token)
         {
             DeviceChoice connected = null;
-            Action<DeviceChoice> remember = choice => connected = choice;
+            int failedRounds = 0;
+            bool connectedThisRound = false;
+            Action<DeviceChoice> remember = choice => {
+                connected = choice; connectedThisRound = true;
+                if (failedRounds != 0) { failedRounds = 0; FailedRoundsChanged?.Invoke(0); }
+            };
             transport.Connected += remember;
             try {
                 while (!token.IsCancellationRequested) {
                     try {
+                        connectedThisRound = false;
                         Status?.Invoke(connected == null ? Words.Log("心拍センサーを検索しています", "Searching for heart-rate sensors") : Words.Log("センサーを再検索しています: ", "Searching again for ") + connected.LogName);
                         StateChanged?.Invoke(new ConnectionUpdate { Phase = ConnectionPhase.Searching });
                         var choices = await DiscoverCandidatesAsync(settings, connected, token);
@@ -119,6 +134,9 @@ namespace HeartRateMonitor
                                 break;
                             }
                         }
+                        // A round counts once however many candidates failed, and only if one was advertising:
+                        // a switched-off saved sensor fails too, but that is not a fault of the PC.
+                        if (!connectedThisRound && choices.Any(choice => choice.Advertised)) FailedRoundsChanged?.Invoke(++failedRounds);
                     // Windows can finish an outstanding operation with a transport/permission
                     // error after cancellation. That result belongs to the stopped operation.
                     } catch (Exception) when (token.IsCancellationRequested) { break; }

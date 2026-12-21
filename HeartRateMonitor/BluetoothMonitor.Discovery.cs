@@ -34,7 +34,8 @@ namespace HeartRateMonitor
                         Address = e.BluetoothAddress,
                         Name = string.IsNullOrWhiteSpace(name) ? (existing?.Name ?? DeviceChoice.UnnamedSensor) : name,
                         HasHeartRateService = heart || existing?.HasHeartRateService == true,
-                        AddressType = e.BluetoothAddressType
+                        AddressType = e.BluetoothAddressType,
+                        Advertised = true
                     };
                 }
             };
@@ -56,6 +57,7 @@ namespace HeartRateMonitor
                     if (found.TryGetValue(entry.Address, out advertisement)) {
                         entry.HasHeartRateService |= advertisement.HasHeartRateService;
                         entry.AddressType = advertisement.AddressType;
+                        entry.Advertised = true;
                         if (string.IsNullOrWhiteSpace(entry.Name)) entry.Name = advertisement.Name;
                     }
                     found[entry.Address] = entry;

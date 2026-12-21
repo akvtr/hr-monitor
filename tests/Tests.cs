@@ -39,7 +39,7 @@ internal static partial class Tests
             TestBluetoothConnectionReentrancy();
             TestBluetoothRetryClassification();
             TestDeviceSelectionIdentity(folder);
-            TestConnectionFailureStreak();
+            TestFailedConnectionRounds();
             TestTroubleshootingLink(folder);
             TestStartupOptions(folder);
             TestInstanceNotification();

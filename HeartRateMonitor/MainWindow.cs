@@ -34,7 +34,7 @@ namespace HeartRateMonitor
         private readonly List<ChartPoint> livePoints = new List<ChartPoint>();
         private TrayHost tray;
         private ConnectionUpdate state = new ConnectionUpdate();
-        private readonly ConnectionFailureStreak connectionFailures = new ConnectionFailureStreak();
+        private int failedConnectionRounds;
         private OscTransmission transmission;
         private string oscFailure;
         private Reading latest;
@@ -147,7 +147,6 @@ namespace HeartRateMonitor
             if (value.Problem == ConnectionProblem.None && (value.Phase == ConnectionPhase.Searching || value.Phase == ConnectionPhase.Detected || value.Phase == ConnectionPhase.Connecting || value.Phase == ConnectionPhase.Retrying))
                 value = new ConnectionUpdate { Phase = value.Phase, Problem = state.Problem, Detail = state.Detail };
             if (value.Phase != state.Phase || value.Problem != state.Problem) appLog.Add(LogLevel.Debug, LogCategory.Connection, Words.Log("状態: " + ConnectionUpdate.LogName(value.Phase).Japanese, "State: " + value.Phase) + " / " + ConnectionUpdate.LogName(value.Problem));
-            connectionFailures.Observe(value);
             state = value; RenderConnection();
         }
         private void RenderConnection()
@@ -161,7 +160,8 @@ namespace HeartRateMonitor
             if (connectionDot != null) connectionDot.SetResourceReference(System.Windows.Shapes.Ellipse.FillProperty, statusColor);
             advice.SetResourceReference(TextBlock.ForegroundProperty, state.Phase == ConnectionPhase.Error ? "Danger" :
                 state.Phase == ConnectionPhase.NoSignal || state.Problem != ConnectionProblem.None ? "Warning" : "TextMuted");
-            if (connectionFailures.Escalated && ConnectionFailureStreak.Persistent(state.Problem)) ShowTroubleshootingLink();
+            // NotFound means the sensor stopped advertising, which its own advice covers better than the guide.
+            if (failedConnectionRounds >= AutoConnector.EscalationRounds && state.Problem != ConnectionProblem.None && state.Problem != ConnectionProblem.NotFound) ShowTroubleshootingLink();
             else advice.Text = state.Problem != ConnectionProblem.None ? ConnectionUpdate.Advice(state.Problem) :
                 state.Phase == ConnectionPhase.NoSignal ? T("装着状態とセンサーの電源を確認してください。", "Check skin contact and sensor power.") : "";
             connection.ToolTip = state.Detail;
@@ -186,7 +186,7 @@ namespace HeartRateMonitor
         private void StartAutomatic()
         {
             if (closing || stopping || scanning || IsConnecting) return;
-            latest = null; state = new ConnectionUpdate(); connectionFailures.Reset();
+            latest = null; state = new ConnectionUpdate(); failedConnectionRounds = 0;
             SetState(new ConnectionUpdate { Phase = ConnectionPhase.Searching });
             automatic.Start(() => settings.Copy()); Tick();
         }
@@ -213,7 +213,7 @@ namespace HeartRateMonitor
         private void ConnectClicked(object sender, RoutedEventArgs e)
         {
             var choice = devices.SelectedItem as DeviceChoice; if (choice == null) return;
-            latest = null; connectionFailures.Reset(); deviceTitle.Text = choice.Name; bluetooth.Start(choice, () => settings.AutoReconnect); Tick();
+            latest = null; failedConnectionRounds = 0; deviceTitle.Text = choice.Name; bluetooth.Start(choice, () => settings.AutoReconnect); Tick();
         }
         private async void StopClicked(object sender, RoutedEventArgs e) { await StopConnection(); }
         private async Task StopConnection()
