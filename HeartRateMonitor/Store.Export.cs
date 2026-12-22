@@ -24,12 +24,14 @@ namespace HeartRateMonitor
                 using (var s = new Statement(this, "SELECT " + ReadingColumns + " FROM readings WHERE utc_ms>=? AND utc_ms<? ORDER BY utc_ms,id;", from, to))
                 using (var writer = new StreamWriter(stream, new UTF8Encoding(true), 1024, true)) {
                     long count = 0;
+                    // The Windows time zone can change during a long export; one file must not mix two zones.
+                    var zone = TimeZoneInfo.Local;
                     writer.WriteLine("utc_time,local_time,bpm,contact,rr_ms,energy_kj,device,session");
                     while (s.Read()) {
                         var reading = Row(s);
                         writer.WriteLine(string.Join(",",
                             Csv(DateTimeOffset.FromUnixTimeMilliseconds(reading.UnixMs).ToString("O", CultureInfo.InvariantCulture)),
-                            Csv(reading.Time),
+                            Csv(reading.TimeIn(zone)),
                             reading.Bpm.ToString(CultureInfo.InvariantCulture),
                             reading.Contact.HasValue ? (reading.Contact.Value ? "1" : "0") : "",
                             Csv(reading.Rr),

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Controls;
 using HeartRateMonitor;
@@ -58,6 +59,32 @@ internal static partial class Tests
                 if (window != null) { window.EndSession(); window.Close(); }
             }
         }, "Time zone change verification failed");
+    }
+
+    private static void TestTimeZoneChangeDuringExport(string folder)
+    {
+        // Enough rows to pass the writer's buffer, so the zone changes while rows remain.
+        const int rows = 200;
+        var zone = TimeZoneInfo.CreateCustomTimeZone("Export start", TimeSpan.FromHours(3), "Export start", "Export start");
+        var changed = TimeZoneInfo.CreateCustomTimeZone("Export change", TimeSpan.FromHours(-3), "Export change", "Export change");
+        using (var store = new Store(Path.Combine(folder, "time-zone-export.db")))
+        using (var stream = new ZoneChangingStream(changed)) {
+            for (int i = 0; i < rows; i++) store.Add(new Reading { UnixMs = i, Bpm = 70 });
+            try {
+                CacheLocalTimeZone(zone);
+                typeof(Store).GetMethod("WriteCsv", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(store, new object[] { stream, 0L, (long)rows });
+                Check(TimeZoneInfo.Local.Id == changed.Id, "export regression changes the time zone while rows are written");
+            } finally { TimeZoneInfo.ClearCachedData(); }
+            var lines = Encoding.UTF8.GetString(stream.ToArray()).Split(new[] { Environment.NewLine }, StringSplitOptions.RemoveEmptyEntries).Skip(1).ToList();
+            Check(lines.Count == rows && lines.All(line => line.Contains(",\"1970-01-01 03:00:00.")), "a CSV export keeps one time zone when Windows changes it part way through");
+        }
+    }
+
+    private sealed class ZoneChangingStream : MemoryStream
+    {
+        private readonly TimeZoneInfo zone;
+        internal ZoneChangingStream(TimeZoneInfo zone) { this.zone = zone; }
+        public override void Write(byte[] buffer, int offset, int count) { CacheLocalTimeZone(zone); base.Write(buffer, offset, count); }
     }
 
     private static DateTime? RecordedDay(ActivityCalendar calendar) =>
