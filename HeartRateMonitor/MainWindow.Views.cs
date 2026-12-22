@@ -77,6 +77,21 @@ namespace HeartRateMonitor
             AutomationProperties.SetName(button, text);
             button.Click += handler; return button;
         }
+        // A quieter button for an action that belongs to one section or row.
+        private Button ActionButton(string text, RoutedEventHandler handler, string id, double width, double height, Thickness margin = default(Thickness))
+        {
+            var button = Button(text, handler, id: id, width: width);
+            button.Height = height; button.Margin = margin; button.Style = (Style)FindResource("ConnectionAction");
+            return button;
+        }
+        private RadioButton SegmentOption(string text, string group, bool selected) =>
+            new RadioButton { Content = text, GroupName = group, IsChecked = selected, Style = (Style)FindResource("TimeRangeOption") };
+        private RadioButton TimeSpanOption(string text, string group, bool selected, string id)
+        {
+            var option = SegmentOption(text, group, selected);
+            AutomationProperties.SetAutomationId(option, id); AutomationProperties.SetName(option, T("表示幅 ", "Time span ") + text);
+            return option;
+        }
         // Page sections sit on the page itself, divided by a hairline, instead of a grid of boxed cards.
         // Only the vertical padding is kept, so section content lines up with the page edge.
         // A page's first section has nothing above it to divide from, so it takes no hairline.
@@ -97,6 +112,21 @@ namespace HeartRateMonitor
             var grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition()); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(gap) }); grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.Children.Add(left); Grid.SetColumn(right, 2); grid.Children.Add(right);
+            return grid;
+        }
+        // The right element keeps its size; the other one fills the remaining width.
+        private static DockPanel RightDocked(UIElement right, UIElement rest, Thickness margin = default(Thickness))
+        {
+            var row = new DockPanel { Margin = margin };
+            DockPanel.SetDock(right, Dock.Right); row.Children.Add(right); row.Children.Add(rest);
+            return row;
+        }
+        // The body takes the height left by the header.
+        private static Grid HeaderOverBody(UIElement header, UIElement body, double minimumBodyHeight = 0)
+        {
+            var grid = new Grid();
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); grid.RowDefinitions.Add(new RowDefinition { MinHeight = minimumBodyHeight });
+            grid.Children.Add(header); Grid.SetRow(body, 1); grid.Children.Add(body);
             return grid;
         }
         // Time-span presets read as one segmented control: raised segment on a recessed track.
@@ -134,7 +164,7 @@ namespace HeartRateMonitor
             advice = Label("", 12); errorText = Label("", 12, "Danger");
             bpmText = Label(NoReading, 56, "Text"); lastText = Label("", 12);
             oscText = Label("", 14, "Text"); oscText.FontWeight = FontWeights.SemiBold;
-            oscDetail = Label("", 12); oscDetail.FontFamily = new FontFamily("Cascadia Mono, Consolas, Yu Gothic UI");
+            oscDetail = Label("", 12); oscDetail.FontFamily = new FontFamily(MetaFont);
             testStatus = Label("", 12); settingsStatus = Label("", 13);
             liveChart = new HeartChart { MinHeight = 210 }; historyChart = new HeartChart { MinHeight = 260 };
             ConfigureChartInteraction(liveChart, false); ConfigureChartInteraction(historyChart, true);
@@ -182,12 +212,8 @@ namespace HeartRateMonitor
             sensorPanel.SetResourceReference(Border.BorderBrushProperty, "Line");
             AutomationProperties.SetAutomationId(sensorPanel, "SensorPanel"); AutomationProperties.SetName(sensorPanel, T("センサー", "Sensor"));
             Grid.SetRowSpan(sensorPanel, 2); root.Children.Add(sensorPanel);
-            var closeDetails = Button(T("閉じる", "Close"), (s, e) => { connectionPopup.IsOpen = false; choose.Focus(); }, id: "CloseConnectionDetails", width: 88);
-            closeDetails.Height = 36; closeDetails.Margin = new Thickness(16, 0, 0, 0);
-            closeDetails.Style = (Style)FindResource("ConnectionAction");
-            var detailHeader = new DockPanel { Margin = new Thickness(0, 0, 0, 16) };
-            DockPanel.SetDock(closeDetails, Dock.Right); detailHeader.Children.Add(closeDetails);
-            detailHeader.Children.Add(Label(T("接続の詳細", "Connection details"), 16, "Text"));
+            var closeDetails = ActionButton(T("閉じる", "Close"), (s, e) => { connectionPopup.IsOpen = false; choose.Focus(); }, "CloseConnectionDetails", 88, 36, new Thickness(16, 0, 0, 0));
+            var detailHeader = RightDocked(closeDetails, Label(T("接続の詳細", "Connection details"), 16, "Text"), new Thickness(0, 0, 0, 16));
             devices.MaxWidth = double.PositiveInfinity; devices.HorizontalAlignment = HorizontalAlignment.Stretch;
             devices.Margin = new Thickness(0, 5, 0, 12);
             var manualControls = Horizontal(scanButton, connectButton);
@@ -281,6 +307,7 @@ namespace HeartRateMonitor
             UpdateSleepStatus();
             return bar;
         }
+        private void ChangeLiveWidth(long width) { liveWidth = width; liveChart.ClearSelection(); Tick(); }
         private UIElement LiveView()
         {
             livePresets.Clear();
@@ -306,32 +333,25 @@ namespace HeartRateMonitor
                 Grid.SetColumn(cell, i); stats.Children.Add(cell);
             }
             AutomationProperties.SetAutomationId(stats, "LiveStatistics");
-            var figureRow = new DockPanel { Margin = new Thickness(0, 0, 0, 24) };
-            DockPanel.SetDock(stats, Dock.Right); figureRow.Children.Add(stats); figureRow.Children.Add(current);
+            var figureRow = RightDocked(stats, current, new Thickness(0, 0, 0, 24));
             var title = PageTitle(T("ライブ", "Live")); title.VerticalAlignment = VerticalAlignment.Top;
 
             var presets = new StackPanel { Orientation = Orientation.Horizontal };
             var labels = new[] { T("10分", "10 min"), T("30分", "30 min"), T("1時間", "1 hour") };
             for (int i = 0; i < livePresetWidths.Length; i++) {
                 long width = livePresetWidths[i];
-                var option = new RadioButton { Content = labels[i], GroupName = "LiveTimeSpan", IsChecked = liveWidth == width, Style = (Style)FindResource("TimeRangeOption") };
-                AutomationProperties.SetAutomationId(option, "LiveScale" + i);
-                AutomationProperties.SetName(option, T("表示幅 ", "Time span ") + labels[i]);
-                option.Checked += (s, e) => { liveWidth = width; liveChart.ClearSelection(); Tick(); };
+                var option = TimeSpanOption(labels[i], "LiveTimeSpan", liveWidth == width, "LiveScale" + i);
+                option.Checked += (s, e) => ChangeLiveWidth(width);
                 presets.Children.Add(option); livePresets.Add(option);
             }
-            liveSpanPicker = new TimeSpanPicker("LiveSpanSlider") { Margin = new Thickness(0, 6, 4, 0) };
-            liveSpanPicker.WidthChanged += width => { liveWidth = width; liveChart.ClearSelection(); Tick(); };
-            liveSpanPicker.Margin = new Thickness(16, 0, 0, 0); liveSpanPicker.Width = LiveSpanPickerWidth; liveSpanPicker.VerticalAlignment = VerticalAlignment.Center;
+            liveSpanPicker = new TimeSpanPicker("LiveSpanSlider") { Width = LiveSpanPickerWidth, Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            liveSpanPicker.WidthChanged += ChangeLiveWidth;
             var scale = Horizontal(Segmented(presets), liveSpanPicker); scale.Margin = new Thickness(24, 0, 0, 0); scale.VerticalAlignment = VerticalAlignment.Top;
-            var titleRow = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-            DockPanel.SetDock(scale, Dock.Right); titleRow.Children.Add(scale); titleRow.Children.Add(title);
-            var chartHeader = Stack(titleRow, figureRow);
+            var chartHeader = Stack(RightDocked(scale, title, new Thickness(0, 0, 0, 8)), figureRow);
             liveChart.GapMs = ChartBuckets.MinimumGapMilliseconds;
             liveChart.MinHeight = 180; AutomationProperties.SetAutomationId(liveChart, "LiveChart");
-            var chartContent = new Grid(); chartContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); chartContent.RowDefinitions.Add(new RowDefinition { MinHeight = 180 }); chartContent.Children.Add(chartHeader); Grid.SetRow(liveChart, 1); chartContent.Children.Add(liveChart);
             var grid = new Grid { MinHeight = 360 }; grid.RowDefinitions.Add(new RowDefinition()); grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            grid.Children.Add(Card(chartContent, new Thickness(20), first: true));
+            grid.Children.Add(Card(HeaderOverBody(chartHeader, liveChart, 180), new Thickness(20), first: true));
             var scroll = new ScrollViewer { Content = grid, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
             scroll.SizeChanged += (s, e) => grid.MinHeight = Math.Max(360, scroll.ActualHeight);
             return scroll;

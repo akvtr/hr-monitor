@@ -33,6 +33,7 @@ namespace HeartRateMonitor
         private TextBox logSearch;
         private ComboBox logLevelChoice, logCategoryChoice;
         private TextBlock logCount, logEmpty, logWriteError, logDetailHeader, logDetail, logActionStatus;
+        private const double LogActionHeight = 32;
         private Button logLatest, logCopyShown, logCopySelected;
 
         private UIElement LogView()
@@ -59,7 +60,7 @@ namespace HeartRateMonitor
         }
         private UIElement LogHeader()
         {
-            logCopyShown = LogButton(T("表示中をコピー", "Copy shown"), async (s, e) => await CopyLogs(logRows), "LogCopyShown", 130);
+            logCopyShown = ActionButton(T("表示中をコピー", "Copy shown"), async (s, e) => await CopyLogs(logRows), "LogCopyShown", 130, LogActionHeight);
             DescribeLogCopy(logCopyShown);
             logCount = Label("", 12); AutomationProperties.SetAutomationId(logCount, "LogCount");
             logActionStatus = Label("", 12); logActionStatus.Margin = new Thickness(16, 0, 12, 0); logActionStatus.HorizontalAlignment = HorizontalAlignment.Right;
@@ -90,11 +91,9 @@ namespace HeartRateMonitor
             logCategoryChoice.SelectionChanged += (s, e) => { logFilter.Category = logCategoryOptions[logCategoryChoice.SelectedIndex]; ApplyLogFilter(); };
             var filters = Horizontal(Field(T("キーワード検索", "Search"), logSearch), Field(T("重要度", "Severity"), logLevelChoice), Field(T("種類", "Category"), logCategoryChoice));
             foreach (FrameworkElement field in filters.Children) field.Margin = new Thickness(0, 0, 12, 0);
-            logLatest = LogButton(T("最新のログへ", "Latest entries"), (s, e) => ShowLatestLogs(), "LogLatest", 130);
+            logLatest = ActionButton(T("最新のログへ", "Latest entries"), (s, e) => ShowLatestLogs(), "LogLatest", 130, LogActionHeight);
             logLatest.VerticalAlignment = VerticalAlignment.Bottom;
-            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-            DockPanel.SetDock(logLatest, Dock.Right); row.Children.Add(logLatest); row.Children.Add(filters);
-            return row;
+            return RightDocked(logLatest, filters, new Thickness(0, 0, 0, 8));
         }
         private UIElement LogWriteErrorNotice()
         {
@@ -128,19 +127,15 @@ namespace HeartRateMonitor
         }
         private UIElement LogDetailCard()
         {
-            logCopySelected = LogButton(T("この項目をコピー", "Copy this entry"), async (s, e) => await CopyLogs(new[] { (LogRow)logList.SelectedItem }), "LogCopySelected", 140);
+            logCopySelected = ActionButton(T("この項目をコピー", "Copy this entry"), async (s, e) => await CopyLogs(new[] { (LogRow)logList.SelectedItem }), "LogCopySelected", 140, LogActionHeight);
             DescribeLogCopy(logCopySelected);
             logDetailHeader = Label("", 12); AutomationProperties.SetAutomationId(logDetailHeader, "LogDetailHeader");
             logDetail = Label("", 12, "Text"); logDetail.VerticalAlignment = VerticalAlignment.Top;
-            logDetail.FontFamily = new FontFamily("Cascadia Mono, Consolas, Yu Gothic UI");
+            logDetail.FontFamily = new FontFamily(MetaFont);
             AutomationProperties.SetAutomationId(logDetail, "LogDetail");
-            var header = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-            DockPanel.SetDock(logCopySelected, Dock.Right); header.Children.Add(logCopySelected); header.Children.Add(logDetailHeader);
+            var header = RightDocked(logCopySelected, logDetailHeader, new Thickness(0, 0, 0, 6));
             var scroll = new ScrollViewer { Content = logDetail, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-            var content = new Grid();
-            content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); content.RowDefinitions.Add(new RowDefinition());
-            content.Children.Add(header); Grid.SetRow(scroll, 1); content.Children.Add(scroll);
-            return Card(content, new Thickness(14, 10, 14, 10));
+            return Card(HeaderOverBody(header, scroll), new Thickness(14, 10, 14, 10));
         }
         private static UIElement LogScopeNotice()
         {
@@ -148,12 +143,6 @@ namespace HeartRateMonitor
                 $"Shows the latest {AppLog.MaximumRecentRecords} entries since startup. For earlier logs, use Settings → Data storage → Open log folder."), 11);
             notice.Margin = new Thickness(2, 8, 0, 0);
             return notice;
-        }
-        private Button LogButton(string text, RoutedEventHandler handler, string id, double width)
-        {
-            var button = Button(text, handler, id: id, width: width);
-            button.Height = 32; button.Margin = new Thickness(0); button.Style = (Style)FindResource("ConnectionAction");
-            return button;
         }
         private static void DescribeLogCopy(Button button)
         {
