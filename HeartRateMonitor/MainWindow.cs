@@ -180,7 +180,7 @@ namespace HeartRateMonitor
         }
         private void OpenTroubleshootingClicked(object sender, RoutedEventArgs e)
         {
-            try { using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ConnectionUpdate.TroubleshootingUrl) { UseShellExecute = true })) { } }
+            try { OpenInShell(ConnectionUpdate.TroubleshootingUrl); }
             catch (Exception ex) { appLog.Add(LogLevel.Warning, LogCategory.Connection, Words.Log("案内ページを開けません。", "Could not open the guide page."), ex); }
         }
         private void StartAutomatic()

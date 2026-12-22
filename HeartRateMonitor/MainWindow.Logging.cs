@@ -35,12 +35,14 @@ namespace HeartRateMonitor
             string error = appLog.WriteError;
             ShowOutcome(settingsStatus, Outcome.Failure, error == null ? "" : T("ログを保存できていません: ", "Logs are not being saved: ") + error);
         }
+        // Opens a folder or web page with the application Windows associates with it.
+        private static void OpenInShell(string target) { using (Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })) { } }
         private void OpenLogFolderClicked(object sender, RoutedEventArgs e)
         {
             ReportLogStorage();
             try {
                 Directory.CreateDirectory(appLog.Folder);
-                using (Process.Start(new ProcessStartInfo(appLog.Folder) { UseShellExecute = true })) { }
+                OpenInShell(appLog.Folder);
             } catch (Exception ex) {
                 appLog.Add(LogLevel.Warning, LogCategory.App, Words.Log("ログフォルダーを開けません。", "Could not open the log folder."), ex);
                 ShowOutcome(settingsStatus, Outcome.Failure, T("ログフォルダーを開けません: ", "Could not open the log folder: ") + ex.Message);
