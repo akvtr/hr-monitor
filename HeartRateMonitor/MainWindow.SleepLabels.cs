@@ -210,7 +210,7 @@ namespace HeartRateMonitor
             sleepLabelDeleting = true; sleepPage.IsEnabled = false;
             bool deleted = false; string message;
             try {
-                sleepLabelWrite = Task.Run(() => { using (var store = new Store(database)) return store.DeleteSleepInterval(id); });
+                sleepLabelWrite = Task.Run(() => history.DeleteSleepInterval(id));
                 deleted = await sleepLabelWrite;
                 appLog.Add(deleted ? LogLevel.Info : LogLevel.Warning, LogCategory.Sleep, deleted ? Words.Log("睡眠ラベルを削除しました。", "Sleep label deleted.") : Words.Log("睡眠ラベルを削除しませんでした。記録中か、すでに削除されています。", "Sleep label was not deleted: it is recording or already removed."));
                 message = deleted ? T("ラベルを削除しました。心拍記録は残っています。", "Label deleted. Heart-rate readings were kept.") :

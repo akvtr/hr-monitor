@@ -143,7 +143,7 @@ namespace HeartRateMonitor
             if (sleepRangeIndex == 2) { first = sleepCustomFrom ?? first; last = sleepCustomTo ?? last; }
             sleepStatus.Text = T("読み込み中…", "Loading…");
             try {
-                var result = await Task.Run(() => { using (var store = new Store(database)) return store.LoadSleepAnalysis(first, last, TimeZoneInfo.Local, boundary); });
+                var result = await Task.Run(() => history.LoadSleepAnalysis(first, last, TimeZoneInfo.Local, boundary));
                 if (closing || revision != sleepManagementRevision) return;
                 sleepAnalysis = result;
                 UpdateSleepLabelRows();
@@ -204,14 +204,7 @@ namespace HeartRateMonitor
         {
             int revision = ++sleepTraceRevision;
             try {
-                var traces = await Task.Run(() => {
-                    using (var store = new Store(database))
-                        return store.ReadSnapshot(() => {
-                            var loaded = new Dictionary<long, List<ChartPoint>>();
-                            foreach (var interval in intervals) loaded[interval.Id] = store.Chart(interval.From, interval.To, SleepTracePoints);
-                            return loaded;
-                        });
-                });
+                var traces = await Task.Run(() => history.LoadSleepTraces(intervals, SleepTracePoints));
                 if (revision != sleepTraceRevision || closing) return;
                 sleepRhythm.Traces = traces; sleepRhythm.Refresh();
             } catch (Exception ex) { appLog.Add(LogLevel.Warning, LogCategory.Sleep, Words.Log("睡眠中の心拍を読み込めません。", "Could not load heart rate during sleep."), ex); }
