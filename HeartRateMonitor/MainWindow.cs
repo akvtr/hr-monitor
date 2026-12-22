@@ -277,7 +277,7 @@ namespace HeartRateMonitor
                 transmission == null ? T("送信待ち", "Waiting to send") : (transmission.Timeout ? T("無受信のため代替値をUDP送信済み", "Timeout fallback sent via UDP") : transmission.Test ? T("テストUDP送信済み", "Test UDP sent") : T("UDP送信済み", "UDP sent")) + " · " + transmission.Time.ToString("HH:mm:ss");
             oscText.Text = status;
             oscText.SetResourceReference(TextBlock.ForegroundProperty, !settings.OscEnabled ? "TextMuted" : oscFailure != null ? "Danger" : transmission != null ? "Success" : "Accent");
-            oscDetail.Text = settings.Host + ":" + settings.Port + "\nInt   " + Settings.Address(settings.IntParameter) + "\nFloat " + Settings.Address(settings.FloatParameter);
+            oscDetail.Text = settings.Endpoint + "\nInt   " + Settings.Address(settings.IntParameter) + "\nFloat " + Settings.Address(settings.FloatParameter);
             if (transmission != null) oscDetail.Text += "\n" + T("最後の送信: ", "Last sent: ") + $"Int {transmission.Integer} / Float {transmission.Percent:0.000} → {transmission.Endpoint}";
             testButton.IsEnabled = settings.OscEnabled && !closing && !testingOsc;
         }

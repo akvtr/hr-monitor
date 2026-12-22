@@ -16,6 +16,8 @@ namespace HeartRateMonitor
         // Not saved. Set by Load when a saved destination is unusable, so startup can report the original value.
         [ScriptIgnore] public string RejectedHost { get; private set; }
         public int Port { get; set; } = 9000;
+        // Internal, so it is never saved.
+        internal string Endpoint => Host + ":" + Port;
         public string IntParameter { get; set; } = "VRCOSC/Heartrate/Value";
         public string FloatParameter { get; set; } = "HRPercent";
         public int PercentMin { get; set; } = 0;

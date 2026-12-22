@@ -151,14 +151,19 @@ namespace HeartRateMonitor
                 return "saved";
             }
             catch (Exception ex) {
-                if (storageFailures.Record(ex)) Log(LogLevel.Error, LogCategory.Recording, Words.Log("測定値を保存できません: ", "Could not save a reading: ") + LogText.Message(ex), ex);
-                NotifyObservers(Error, handler => handler(ex.Message), reportErrors: false); return ex.Message;
+                LogNewFailure(storageFailures, LogCategory.Recording, Words.Log("測定値を保存できません: ", "Could not save a reading: "), ex);
+                NotifyObservers(Error, handler => handler(ex.Message), reportErrors: false);
+                return ex.Message;
             }
         }
         private void ReportOscFailure(Exception ex)
         {
-            if (oscFailures.Record(ex)) Log(LogLevel.Error, LogCategory.Osc, Words.Log("OSC送信に失敗しました: ", "OSC transmission failed: ") + LogText.Message(ex), ex);
+            LogNewFailure(oscFailures, LogCategory.Osc, Words.Log("OSC送信に失敗しました: ", "OSC transmission failed: "), ex);
             NotifyObservers(OscFailed, handler => handler(ex.Message));
+        }
+        private void LogNewFailure(FailureStreak failures, LogCategory category, LogMessage description, Exception ex)
+        {
+            if (failures.Record(ex)) Log(LogLevel.Error, category, description + LogText.Message(ex), ex);
         }
         private void Log(LogLevel level, LogCategory category, LogMessage message, Exception exception = null)
         {
@@ -179,7 +184,7 @@ namespace HeartRateMonitor
         private bool PruneExpiredBatch(Store store)
         {
             try {
-                var cutoff = settings.RetentionCutoff(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                var cutoff = CurrentRetentionCutoff();
                 if (cutoff.HasValue) {
                     int deleted = store.DeleteBefore(cutoff.Value, retentionBatchRows);
                     retentionDeletedReadings += deleted;
@@ -189,7 +194,7 @@ namespace HeartRateMonitor
                 if (retentionFailures.Reset() > 0) Log(LogLevel.Info, LogCategory.Recording, Words.Log("期限切れの記録の削除を再開しました", "Deleting expired recordings resumed"));
             }
             catch (Exception ex) {
-                if (retentionFailures.Record(ex)) Log(LogLevel.Error, LogCategory.Recording, Words.Log("期限切れの記録を削除できません: ", "Could not delete expired recordings: ") + LogText.Message(ex), ex);
+                LogNewFailure(retentionFailures, LogCategory.Recording, Words.Log("期限切れの記録を削除できません: ", "Could not delete expired recordings: "), ex);
                 NotifyObservers(Error, handler => handler(Words.T("古い記録の削除に失敗しました: ", "Could not delete expired recordings: ") + ex.Message), reportErrors: false);
             }
             // Observers reload history, so notify once per cleanup rather than once per batch.
@@ -200,9 +205,10 @@ namespace HeartRateMonitor
             }
             return false;
         }
+        private long? CurrentRetentionCutoff() => settings.RetentionCutoff(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         private int DeleteExpired(Store store)
         {
-            var cutoff = settings.RetentionCutoff(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            var cutoff = CurrentRetentionCutoff();
             return cutoff.HasValue ? store.DeleteBefore(cutoff.Value) : 0;
         }
         private void CheckOscTimeout(OscSender osc)
@@ -252,9 +258,8 @@ namespace HeartRateMonitor
             if (!config.OscEnabled) throw Words.Error(message => new InvalidOperationException(message), "設定でOSC送信を有効にして保存してください。", "Enable OSC in Settings and save first.");
             var values = new OscValues(config, bpm, timeout);
             transmit(sender, config, values);
-            string endpoint = config.Host + ":" + config.Port;
-            LogTransmission(endpoint, test, timeout);
-            var transmission = new OscTransmission { Endpoint = endpoint, IntAddress = values.IntAddress, FloatAddress = values.FloatAddress, Integer = values.Integer, Percent = values.Percent, Test = test, Timeout = timeout };
+            LogTransmission(config.Endpoint, test, timeout);
+            var transmission = new OscTransmission { Endpoint = config.Endpoint, IntAddress = values.IntAddress, FloatAddress = values.FloatAddress, Integer = values.Integer, Percent = values.Percent, Test = test, Timeout = timeout };
             NotifyObservers(Transmitted, handler => handler(transmission));
         }
         // Log changes of transmission state rather than every packet.
@@ -288,7 +293,8 @@ namespace HeartRateMonitor
         {
             if (bpm < 1 || bpm > 65535) throw new ArgumentOutOfRangeException(nameof(bpm));
             var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            try { if (!queue.TryAdd(new Work { Kind = WorkKind.OscTest, TestBpm = bpm, Completion = completion, Configuration = settings.Copy() })) completion.SetException(new InvalidOperationException("Queue is full.")); }
+            var work = new Work { Kind = WorkKind.OscTest, TestBpm = bpm, Completion = completion, Configuration = settings.Copy() };
+            try { if (!queue.TryAdd(work)) completion.SetException(new InvalidOperationException("Queue is full.")); }
             catch (InvalidOperationException ex) { completion.SetException(ex); }
             return completion.Task;
         }
