@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Input;
@@ -23,8 +22,12 @@ namespace HeartRateMonitor
         private double PlotBottom => ActualHeight - (ShowDateLabels ? 72 : 52);
         private Point pointer;
         private bool pointerInside;
-        private Brush ink => TryFindResource("TextMuted") as Brush ?? Brushes.Gray;
-        private Brush accent => TryFindResource("Accent") as Brush ?? Brushes.Teal;
+        private Brush ink => ThemeBrush("TextMuted", Brushes.Gray);
+        private Brush faint => ThemeBrush("TextFaint", Brushes.Gray);
+        private Brush accent => ThemeBrush("Accent", Brushes.Teal);
+        private Brush textBrush => ThemeBrush("Text", Brushes.Black);
+        private Brush surface => ThemeBrush("Surface", Brushes.White);
+        private Brush ThemeBrush(string key, Brush fallback) => TryFindResource(key) as Brush ?? fallback;
         public HeartChart()
         {
             MinHeight = 200; ClipToBounds = true; Cursor = Cursors.Cross;
@@ -36,14 +39,11 @@ namespace HeartRateMonitor
         private const double PaperMinor = 8;
         private const int PaperMinorPerMajor = 5;
         private static readonly Typeface AxisFace = new Typeface("Cascadia Mono, Consolas, Segoe UI");
-        private Brush faint => TryFindResource("TextFaint") as Brush ?? Brushes.Gray;
-        private static readonly Typeface MessageFace = new Typeface("Segoe UI, Yu Gothic UI");
-        private FormattedText AxisText(string text, double size = 12, Typeface face = null) =>
-            new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, face ?? AxisFace, size, faint, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        private FormattedText AxisText(string text) => ChartText.Create(this, text, 12, faint, AxisFace);
         private void DrawPaper(DrawingContext dc, double left, double top, double width, double height)
         {
-            var minor = FrozenPen(TryFindResource("ChartPaper") as Brush ?? Brushes.LightGray, 1);
-            var major = FrozenPen(TryFindResource("ChartPaperMajor") as Brush ?? Brushes.Gray, 1);
+            var minor = FrozenPen(ThemeBrush("ChartPaper", Brushes.LightGray), 1);
+            var major = FrozenPen(ThemeBrush("ChartPaperMajor", Brushes.Gray), 1);
             for (int i = 0; i * PaperMinor <= width; i++) {
                 double x = Math.Round(left + i * PaperMinor) + 0.5;
                 dc.DrawLine(i % PaperMinorPerMajor == 0 ? major : minor, new Point(x, top), new Point(x, top + height));
@@ -89,7 +89,7 @@ namespace HeartRateMonitor
             }
             if (valid.Count == 0) {
                 DrawMidnightSeparators(dc, left, top, width, height);
-                var empty = AxisText(Words.T("この期間にデータはありません", "No samples in this window"), 13, MessageFace);
+                var empty = ChartText.Create(this, Words.T("この期間にデータはありません", "No samples in this window"), 13, faint);
                 dc.DrawText(empty, new Point(left + (width - empty.Width) / 2, top + (height - empty.Height) / 2));
                 DrawSelection(dc, left, top, width, height, min, max); return;
             }
@@ -116,54 +116,54 @@ namespace HeartRateMonitor
 
             DrawMidnightSeparators(dc, left, top, width, height);
             if (showAverage) {
-                var label = new FormattedText(Words.T($"平均 {DisplayFormat.HeartRate(Average.Value)} bpm", $"Avg {DisplayFormat.HeartRate(Average.Value)} bpm"), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI, Yu Gothic UI"), 12, ink, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                var label = ChartText.Create(this, Words.T($"平均 {DisplayFormat.HeartRate(Average.Value)} bpm", $"Avg {DisplayFormat.HeartRate(Average.Value)} bpm"), 12, ink);
                 double boxX = Math.Max(left, left + width - label.Width - 8);
                 double boxY = Math.Max(top, averageY - label.Height - 8);
-                dc.DrawRoundedRectangle(TryFindResource("Surface") as Brush ?? Brushes.White, null, new Rect(boxX, boxY, label.Width + 8, label.Height + 4), 3, 3);
+                dc.DrawRoundedRectangle(surface, null, new Rect(boxX, boxY, label.Width + 8, label.Height + 4), 3, 3);
                 dc.DrawText(label, new Point(boxX + 4, boxY + 2));
             }
 
-            // Snap to the nearest recorded/bucketed point and show its real timestamp and value.
-            // This makes the aggregate history buckets and individual live samples behave alike.
             DrawSelection(dc, left, top, width, height, min, max);
-            if (!selecting && SelectedRange == null && pointerInside && pointer.X >= 0 && pointer.X <= ActualWidth && pointer.Y >= 0 && pointer.Y <= ActualHeight) {
-                double pointerX = Math.Max(left, Math.Min(left + width, pointer.X));
-                long hoveredTime = From + (long)((pointerX - left) / width * (To - From));
-                ChartPoint selected = null;
-                long nearestDistance = long.MaxValue;
-                foreach (var point in valid) {
-                    long distance = Math.Abs(point.UnixMs - hoveredTime);
-                    if (distance < nearestDistance) { selected = point; nearestDistance = distance; }
-                }
-                if (selected != null) {
-                    double selectedX = x(selected.UnixMs), selectedY = y(selected.Bpm);
-                    var crosshair = new Pen(accent.Clone(), 1) { DashStyle = DashStyles.Dash };
-                    crosshair.Brush.Opacity = 0.8;
-                    crosshair.Freeze();
-                    dc.DrawLine(crosshair, new Point(selectedX, top), new Point(selectedX, top + height));
-                    dc.DrawEllipse(TryFindResource("Surface") as Brush ?? Brushes.White, pen, new Point(selectedX, selectedY), 5, 5);
-
-                    var hovered = DateTimeOffset.FromUnixTimeMilliseconds(selected.UnixMs).LocalDateTime;
-                    string stamp = hovered.ToString("HH:mm:ss.fff");
-                    bool isSample = selected.Min == selected.Max && selected.Bpm == selected.Min;
-                    string values = isSample
-                        ? (Words.Language == "en" ? $"{stamp}\n{hovered:MM/dd} · Heart rate {selected.Bpm:0} bpm" : $"{stamp}\n{hovered:MM/dd} · 心拍数 {selected.Bpm:0} bpm")
-                        : Words.Language == "en"
-                            ? $"{stamp}\n{hovered:MM/dd} · Avg {DisplayFormat.HeartRate(selected.Bpm)} bpm   Min {selected.Min:0}   Max {selected.Max:0}"
-                            : $"{stamp}\n{hovered:MM/dd} · 平均 {DisplayFormat.HeartRate(selected.Bpm)} bpm   最小 {selected.Min:0}   最大 {selected.Max:0}";
-                    var label = new FormattedText(values, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI, Yu Gothic UI"), 12, TryFindResource("Text") as Brush ?? Brushes.Black, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-                    label.SetFontSize(17, 0, stamp.Length); label.SetFontWeight(FontWeights.SemiBold, 0, stamp.Length);
-                    var padding = 10.0;
-                    double boxWidth = label.Width + padding * 2, boxHeight = label.Height + padding * 2;
-                    double boxX = selectedX + 14;
-                    if (boxX + boxWidth > left + width) boxX = selectedX - boxWidth - 14;
-                    boxX = Math.Max(left, Math.Min(left + width - boxWidth, boxX));
-                    double boxY = Math.Max(top, Math.Min(top + height - boxHeight, selectedY - boxHeight - 12));
-                    var box = new Rect(boxX, boxY, boxWidth, boxHeight);
-                    dc.DrawRoundedRectangle(TryFindResource("Surface") as Brush ?? Brushes.White, FrozenPen(TryFindResource("Line") as Brush ?? Brushes.Gray, 1), box, 6, 6);
-                    dc.DrawText(label, new Point(boxX + padding, boxY + padding));
-                }
+            if (!selecting && SelectedRange == null && pointerInside && pointer.X >= 0 && pointer.X <= ActualWidth && pointer.Y >= 0 && pointer.Y <= ActualHeight)
+                DrawHover(dc, valid, x, y, pen);
+        }
+        // Snap to the nearest recorded/bucketed point and show its real timestamp and value.
+        // This makes the aggregate history buckets and individual live samples behave alike.
+        private void DrawHover(DrawingContext dc, List<ChartPoint> points, Func<long, double> x, Func<double, double> y, Pen ring)
+        {
+            double left = PlotLeft, top = PlotTop, right = left + PlotWidth, bottom = PlotBottom;
+            double pointerX = Math.Max(left, Math.Min(right, pointer.X));
+            long hoveredTime = From + (long)((pointerX - left) / PlotWidth * (To - From));
+            ChartPoint selected = null;
+            long nearestDistance = long.MaxValue;
+            foreach (var point in points) {
+                long distance = Math.Abs(point.UnixMs - hoveredTime);
+                if (distance < nearestDistance) { selected = point; nearestDistance = distance; }
             }
+            if (selected == null) return;
+            double selectedX = x(selected.UnixMs), selectedY = y(selected.Bpm);
+            var crosshair = new Pen(accent.Clone(), 1) { DashStyle = DashStyles.Dash };
+            crosshair.Brush.Opacity = 0.8;
+            crosshair.Freeze();
+            dc.DrawLine(crosshair, new Point(selectedX, top), new Point(selectedX, bottom));
+            dc.DrawEllipse(surface, ring, new Point(selectedX, selectedY), 5, 5);
+
+            var hovered = DateTimeOffset.FromUnixTimeMilliseconds(selected.UnixMs).LocalDateTime;
+            string stamp = hovered.ToString("HH:mm:ss.fff");
+            bool isSample = selected.Min == selected.Max && selected.Bpm == selected.Min;
+            string average = DisplayFormat.HeartRate(selected.Bpm);
+            string values = isSample ? Words.T($"心拍数 {selected.Bpm:0} bpm", $"Heart rate {selected.Bpm:0} bpm")
+                : Words.T($"平均 {average} bpm   最小 {selected.Min:0}   最大 {selected.Max:0}", $"Avg {average} bpm   Min {selected.Min:0}   Max {selected.Max:0}");
+            var label = ChartText.Create(this, $"{stamp}\n{hovered:MM/dd} · {values}", 12, textBrush);
+            label.SetFontSize(17, 0, stamp.Length); label.SetFontWeight(FontWeights.SemiBold, 0, stamp.Length);
+            const double padding = 10;
+            double boxWidth = label.Width + padding * 2, boxHeight = label.Height + padding * 2;
+            double boxX = selectedX + 14;
+            if (boxX + boxWidth > right) boxX = selectedX - boxWidth - 14;
+            boxX = Math.Max(left, Math.Min(right - boxWidth, boxX));
+            double boxY = Math.Max(top, Math.Min(bottom - boxHeight, selectedY - boxHeight - 12));
+            dc.DrawRoundedRectangle(surface, FrozenPen(ThemeBrush("Line", Brushes.Gray), 1), new Rect(boxX, boxY, boxWidth, boxHeight), 6, 6);
+            dc.DrawText(label, new Point(boxX + padding, boxY + padding));
         }
     }
 }

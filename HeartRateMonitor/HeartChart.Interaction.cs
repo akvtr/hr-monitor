@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Input;
@@ -24,6 +23,7 @@ namespace HeartRateMonitor
         private bool selecting, selectionMoved;
         private string selectionError;
         private double Fraction(double x) => Math.Max(0, Math.Min(1, (x - PlotLeft) / Math.Max(1, PlotWidth)));
+        private static readonly Typeface TagFace = new Typeface("Bahnschrift, Segoe UI");
         private void InitializeInteraction()
         {
             Focusable = true;
@@ -70,10 +70,9 @@ namespace HeartRateMonitor
             SelectedRange = range; SelectedSummary = null; selectionError = null; SelectionRevision++;
             SelectionChanged?.Invoke();
             analysisDebounce.Stop(); if (range != null) analysisDebounce.Start();
-            AutomationProperties.SetHelpText(this, range == null
-                ? Words.T("Ctrl＋ホイールで拡大・縮小。ドラッグで区間を選択。Esc・右クリックで選択解除。", "Ctrl+wheel to zoom. Drag to select an interval. Escape or right-click clears it.")
-                : SelectionText());
-            if (range == null && PanRequested != null) AutomationProperties.SetHelpText(this, Words.T("ホイールで前後に移動。", "Wheel to move through time. ") + AutomationProperties.GetHelpText(this));
+            AutomationProperties.SetHelpText(this, range != null ? SelectionText()
+                : (PanRequested == null ? "" : Words.T("ホイールで前後に移動。", "Wheel to move through time. "))
+                    + Words.T("Ctrl＋ホイールで拡大・縮小。ドラッグで区間を選択。Esc・右クリックで選択解除。", "Ctrl+wheel to zoom. Drag to select an interval. Escape or right-click clears it."));
             InvalidateVisual();
         }
         private void FinishSelection()
@@ -126,24 +125,25 @@ namespace HeartRateMonitor
                 double y = top + (max - SelectedSummary.Average) / (max - min) * height;
                 dc.DrawLine(FrozenPen(accent, 1.5, DashStyles.Dash), new Point(a, y), new Point(b, y));
             }
-            var label = new FormattedText(SelectionText(), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI, Yu Gothic UI"), 12,
-                TryFindResource("Text") as Brush ?? Brushes.Black, VisualTreeHelper.GetDpi(this).PixelsPerDip) { MaxTextWidth = Math.Max(40, Math.Min(520, width - 24)) };
-            int headline = SelectionText().IndexOf('\n');
+            string text = SelectionText();
+            var label = ChartText.Create(this, text, 12, textBrush);
+            label.MaxTextWidth = Math.Max(40, Math.Min(520, width - 24));
+            int headline = text.IndexOf('\n');
             if (headline > 0) { label.SetFontSize(18, 0, headline); label.SetFontWeight(FontWeights.SemiBold, 0, headline); }
             double boxWidth = Math.Min(width - 12, label.Width + 20), boxX = Math.Max(left + 6, Math.Min(left + width - boxWidth - 6, a + 8));
-            dc.DrawRoundedRectangle(TryFindResource("SurfaceRaised") as Brush ?? Brushes.White, FrozenPen(accent, 1), new Rect(boxX, top + 6, boxWidth, label.Height + 16), 5, 5);
+            dc.DrawRoundedRectangle(ThemeBrush("SurfaceRaised", Brushes.White), FrozenPen(accent, 1), new Rect(boxX, top + 6, boxWidth, label.Height + 16), 5, 5);
             dc.DrawText(label, new Point(boxX + 10, top + 14));
-            Func<long, FormattedText> timeTag = value => new FormattedText(DateTimeOffset.FromUnixTimeMilliseconds(value).LocalDateTime.ToString("HH:mm:ss"),
-                CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Bahnschrift, Segoe UI"), 13, accent, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-            var startTag = timeTag(SelectedRange.From); var endTag = timeTag(SelectedRange.To);
+            Func<string, FormattedText> tag = value => ChartText.Create(this, value, 13, accent, TagFace);
+            string startTime = ClockTime(SelectedRange.From), endTime = ClockTime(SelectedRange.To);
+            double tagY = top + height + (ShowDateLabels ? 52 : 34);
+            var startTag = tag(startTime); var endTag = tag(endTime);
             if (b - a >= startTag.Width + endTag.Width + 16) {
-                dc.DrawText(startTag, new Point(a, top + height + (ShowDateLabels ? 52 : 34))); dc.DrawText(endTag, new Point(b - endTag.Width, top + height + (ShowDateLabels ? 52 : 34)));
+                dc.DrawText(startTag, new Point(a, tagY)); dc.DrawText(endTag, new Point(b - endTag.Width, tagY));
             } else {
-                var pair = new FormattedText(DateTimeOffset.FromUnixTimeMilliseconds(SelectedRange.From).LocalDateTime.ToString("HH:mm:ss") + DisplayFormat.RangeSeparator +
-                    DateTimeOffset.FromUnixTimeMilliseconds(SelectedRange.To).LocalDateTime.ToString("HH:mm:ss"), CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-                    new Typeface("Bahnschrift, Segoe UI"), 13, accent, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-                dc.DrawText(pair, new Point(Math.Max(left, Math.Min(left + width - pair.Width, (a + b - pair.Width) / 2)), top + height + (ShowDateLabels ? 52 : 34)));
+                var pair = tag(startTime + DisplayFormat.RangeSeparator + endTime);
+                dc.DrawText(pair, new Point(Math.Max(left, Math.Min(left + width - pair.Width, (a + b - pair.Width) / 2)), tagY));
             }
         }
+        private static string ClockTime(long time) => DateTimeOffset.FromUnixTimeMilliseconds(time).LocalDateTime.ToString("HH:mm:ss");
     }
 }
