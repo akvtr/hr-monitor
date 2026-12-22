@@ -67,7 +67,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test -Diagnosti
 ```
 
 - UI verification code lives in `HeartRateMonitor/MainWindow.SmokeTest.cs`, other `*SmokeTest.cs` files, and `tests/ui-smoke.ps1`.
-- Launch manually with `.\artifacts\HeartRateMonitor.exe`. For isolated rendering checks, pass `--data-dir <isolated-directory> --smoke-test`.
+- Only on the user's explicit request: launch manually with `.\artifacts\HeartRateMonitor.exe`, or run isolated rendering checks with `--data-dir <isolated-directory> --smoke-test`.
 - Use temporary or isolated test data, never the normal user database.
 - Documentation-only changes do not require builds or UI automation. Check referenced paths, commands, and consistency with the implementation instead.
 - Review the diff and run `git diff --check` before committing. Report completed verification and any physical-sensor or VRChat verification limitations accurately.
