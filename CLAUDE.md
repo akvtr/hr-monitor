@@ -85,7 +85,7 @@ There is no `.csproj` or NuGet. `build.ps1` invokes Roslyn directly, so these th
 
 - Every `HeartRateMonitor/**/*.cs` file is compiled automatically. New assembly references and embedded resources must be added to `build.ps1`.
 - WPF XAML is not compiled, and windows have no markup. The UI is built in C# (`MainWindow.BuildUi` and the `MainWindow.*` partials). `Theme.xaml` is embedded and loaded at runtime with `XamlReader`; `AppIcon.xaml` is consumed at build time by `tools/generate-app-icon.ps1`.
-- Tests compile from `tests/Tests*.cs` and reference the built EXE, reaching internals through `InternalsVisibleTo("HeartRateMonitor.Tests")`. **A new `Test...` method only runs once it is called from `Tests.Main`**; nothing discovers tests automatically.
+- Tests compile from `tests/Tests*.cs` and `tests/BluetoothDiagnostic.Queries.cs` and reference the built EXE, reaching internals through `InternalsVisibleTo("HeartRateMonitor.Tests")`. **A new `Test...` method only runs once it is called from `Tests.Main`**; nothing discovers tests automatically.
 - `*SmokeTest.cs` partials ship inside the main EXE and are activated by `--smoke-test`. `tests/ui-smoke.ps1` loads the EXE by reflection and uses `Store` and `Reading` to seed data, so those types must stay public.
 
 ## Build Artifacts
