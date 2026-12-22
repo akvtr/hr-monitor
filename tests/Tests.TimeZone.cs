@@ -50,6 +50,12 @@ internal static partial class Tests
                 Check(((TextBlock)field("historyRange")).Text != previousLabel && ((TextBox)field("historyDateInput")).Text == DisplayFormat.DateInput(start),
                     "a time zone change rewrites the history times and date input");
 
+                var dateInput = (TextBox)field("historyDateInput");
+                dateInput.Text = "2020/02/29";
+                RaiseSystemTimeChanged();
+                WaitForDispatcherTask(window.Dispatcher.InvokeAsync(() => { }).Task);
+                Check(dateInput.Text == "2020/02/29", "a clock correction in the same time zone keeps a date being entered");
+
                 window.EndSession();
                 CacheLocalTimeZone(previousZone);
                 RaiseSystemTimeChanged();

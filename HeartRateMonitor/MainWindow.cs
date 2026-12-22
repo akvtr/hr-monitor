@@ -145,8 +145,13 @@ namespace HeartRateMonitor
         private void SystemThemeChanged(object sender, UserPreferenceChangedEventArgs e) { Ui(ApplyTheme); }
         // Windows raises this for time-zone changes as well as clock changes. .NET keeps using the zone it
         // first read until the cache is cleared, which would otherwise last as long as the app stays in the tray.
-        private void SystemTimeChanged(object sender, EventArgs e) { TimeZoneInfo.ClearCachedData(); Ui(RefreshLocalTimes); }
-        // Clock corrections arrive here too, so the visible range, browsed month and selection are kept.
+        private void SystemTimeChanged(object sender, EventArgs e)
+        {
+            var previous = TimeZoneInfo.Local;
+            TimeZoneInfo.ClearCachedData();
+            // A clock correction must not overwrite a date being entered on the history page.
+            if (!previous.Equals(TimeZoneInfo.Local)) Ui(RefreshLocalTimes);
+        }
         private void RefreshLocalTimes()
         {
             if (historyWindow != null) UpdateHistoryLabels(HistoryDomain());
