@@ -20,7 +20,7 @@ namespace HeartRateMonitor
             try { options = StartupOptions.Parse(args); }
             catch (Exception ex) {
                 if (args != null && args.Contains("--smoke-test")) Console.Error.WriteLine(ex.Message);
-                else MessageBox.Show(Words.T("起動できませんでした。\n", "Could not start.\n") + ex.Message, "Heart Rate Monitor", MessageBoxButton.OK, MessageBoxImage.Error);
+                else ShowError(Words.T("起動できませんでした。\n", "Could not start.\n") + ex.Message);
                 return 1;
             }
             bool restart;
@@ -28,6 +28,8 @@ namespace HeartRateMonitor
             // The new process must find the instance mutex gone, so it starts only after Run has disposed it.
             return restart ? Restart(options) : exitCode;
         }
+
+        private static void ShowError(string message) => MessageBox.Show(message, AppVersion.Name, MessageBoxButton.OK, MessageBoxImage.Error);
 
         private static int Restart(StartupOptions options)
         {
@@ -48,7 +50,7 @@ namespace HeartRateMonitor
                     advice = Words.T($"元のバージョンに戻すには、アプリのフォルダーで「{name}」を削除し、「{backup}」の名前を「{name}」に変更してください。",
                         $"To return to the previous version, delete \"{name}\" in the app folder and rename \"{backup}\" to \"{name}\".");
                 }
-                MessageBox.Show(Words.T("更新後のバージョンを起動できませんでした。\n", "The updated version could not be started.\n") + ex.Message + "\n\n" + advice, "Heart Rate Monitor", MessageBoxButton.OK, MessageBoxImage.Error);
+                ShowError(Words.T("更新後のバージョンを起動できませんでした。\n", "The updated version could not be started.\n") + ex.Message + "\n\n" + advice);
                 return 1;
             }
         }
@@ -63,10 +65,10 @@ namespace HeartRateMonitor
                     switch (InstanceNotification.Join(mutex, hash, ShutdownWaitMilliseconds)) {
                         case InstanceJoin.Restored: return 0;
                         case InstanceJoin.StillClosing:
-                            MessageBox.Show(Words.T("Heart Rate Monitorは終了処理中です。しばらくしてからもう一度起動してください。", "Heart Rate Monitor is still shutting down. Wait a moment and start it again."), "Heart Rate Monitor");
+                            MessageBox.Show(Words.T("Heart Rate Monitorは終了処理中です。しばらくしてからもう一度起動してください。", "Heart Rate Monitor is still shutting down. Wait a moment and start it again."), AppVersion.Name);
                             return 1;
                         case InstanceJoin.AlreadyRunning:
-                            MessageBox.Show(Words.T("Heart Rate Monitorは起動済みです。タスクトレイから開いてください。", "Heart Rate Monitor is already running. Open it from the system tray."), "Heart Rate Monitor");
+                            MessageBox.Show(Words.T("Heart Rate Monitorは起動済みです。タスクトレイから開いてください。", "Heart Rate Monitor is already running. Open it from the system tray."), AppVersion.Name);
                             return 1;
                     }
                 }
@@ -98,7 +100,7 @@ namespace HeartRateMonitor
                         try { File.WriteAllText(Path.Combine(data, "error.txt"), ex.ToString()); }
                         catch (Exception reportError) { Console.Error.WriteLine(reportError.Message); }
                     }
-                    else MessageBox.Show(Words.T("起動できませんでした。\n", "Could not start.\n") + ex.Message, "Heart Rate Monitor", MessageBoxButton.OK, MessageBoxImage.Error);
+                    else ShowError(Words.T("起動できませんでした。\n", "Could not start.\n") + ex.Message);
                     return 1;
                 } finally { mutex.ReleaseMutex(); host?.Dispose(); }
             }

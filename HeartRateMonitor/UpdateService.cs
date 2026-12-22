@@ -15,7 +15,6 @@ namespace HeartRateMonitor
         internal const string BackupSuffix = ".old";
         private const string StagedSuffix = ".new";
         private const string PackagedExecutable = "HeartRateMonitor.exe";
-        private const string ProductName = "Heart Rate Monitor";
         private const int MaximumReleaseBytes = 1024 * 1024;
         internal const int MaximumExecutableBytes = 64 * 1024 * 1024;
 
@@ -120,7 +119,7 @@ namespace HeartRateMonitor
         private static string ReadVersion(string path)
         {
             var info = FileVersionInfo.GetVersionInfo(path);
-            return info.ProductName == ProductName ? info.ProductVersion : null;
+            return info.ProductName == AppVersion.Name ? info.ProductVersion : null;
         }
 
         private static IOException InvalidPackage(Exception inner = null) => Words.Error(message => new IOException(message, inner),

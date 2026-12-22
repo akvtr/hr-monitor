@@ -50,7 +50,7 @@ namespace HeartRateMonitor
             this.appLog = appLog; this.updates = updates ?? new UpdateService();
             folder = dataFolder; database = Path.Combine(folder, "heartrate.db"); settingsPath = Path.Combine(folder, "settings.json");
             history = new HistoryRepository(database);
-            appLog.Add(LogLevel.Info, LogCategory.App, "Heart Rate Monitor " + AppVersion.Product + Words.Log(" / 起動 · ", " / startup · ") + Environment.OSVersion.ToString());
+            appLog.Add(LogLevel.Info, LogCategory.App, AppVersion.Name + " " + AppVersion.Product + Words.Log(" / 起動 · ", " / startup · ") + Environment.OSVersion.ToString());
             string warning = null; Exception settingsFailure = null;
             try { settings = Settings.Load(settingsPath); }
             catch (Exception ex) { settings = new Settings { OscEnabled = false }; settingsLoadFailed = true; settingsFailure = ex; warning = "Settings could not be loaded. OSC disabled. " + ex.Message; }
@@ -65,7 +65,7 @@ namespace HeartRateMonitor
             }
             appLog.Add(LogLevel.Debug, LogCategory.Settings, DescribeSettings(settings));
             automatic = new AutoConnector(bluetooth);
-            Title = "Heart Rate Monitor " + AppVersion.Product + " · BLE / VRChat";
+            Title = AppVersion.Name + " " + AppVersion.Product + " · BLE / VRChat";
             Icon = ProductIcon.CreateWindowIcon();
             Width = 1200; Height = 880; MinWidth = 1020; MinHeight = 760;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;

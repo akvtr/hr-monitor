@@ -67,7 +67,7 @@ namespace HeartRateMonitor
             layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             layout.ColumnDefinitions.Add(new ColumnDefinition());
             layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var title = Label("Heart Rate Monitor " + AppVersion.Product, 12, "TextMuted");
+            var title = Label(AppVersion.Name + " " + AppVersion.Product, 12, "TextMuted");
             title.Margin = new Thickness(12, 0, 0, 0); title.TextWrapping = TextWrapping.NoWrap;
             layout.Children.Add(title);
             var theme = CreateThemeButton(); WindowChrome.SetIsHitTestVisibleInChrome(theme, true);
