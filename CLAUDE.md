@@ -67,7 +67,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test -Diagnosti
 ```
 
 - UI verification code lives in `HeartRateMonitor/MainWindow.SmokeTest.cs`, other `*SmokeTest.cs` files, and `tests/ui-smoke.ps1`.
-- Launch manually with `.\artifacts\HeartRateMonitor.exe`. For isolated rendering checks, pass `--data-dir <isolated-directory> --smoke-test`.
+- Only on the user's explicit request: launch manually with `.\artifacts\HeartRateMonitor.exe`, or run isolated rendering checks with `--data-dir <isolated-directory> --smoke-test`.
 - Use temporary or isolated test data, never the normal user database.
 - Documentation-only changes do not require builds or UI automation. Check referenced paths, commands, and consistency with the implementation instead.
 - Review the diff and run `git diff --check` before committing. Report completed verification and any physical-sensor or VRChat verification limitations accurately.
@@ -85,7 +85,7 @@ There is no `.csproj` or NuGet. `build.ps1` invokes Roslyn directly, so these th
 
 - Every `HeartRateMonitor/**/*.cs` file is compiled automatically. New assembly references and embedded resources must be added to `build.ps1`.
 - WPF XAML is not compiled, and windows have no markup. The UI is built in C# (`MainWindow.BuildUi` and the `MainWindow.*` partials). `Theme.xaml` is embedded and loaded at runtime with `XamlReader`; `AppIcon.xaml` is consumed at build time by `tools/generate-app-icon.ps1`.
-- Tests compile from `tests/Tests*.cs` and reference the built EXE, reaching internals through `InternalsVisibleTo("HeartRateMonitor.Tests")`. **A new `Test...` method only runs once it is called from `Tests.Main`**; nothing discovers tests automatically.
+- Tests compile from `tests/Tests*.cs` and `tests/BluetoothDiagnostic.Queries.cs` and reference the built EXE, reaching internals through `InternalsVisibleTo("HeartRateMonitor.Tests")`. **A new `Test...` method only runs once it is called from `Tests.Main`**; nothing discovers tests automatically.
 - `*SmokeTest.cs` partials ship inside the main EXE and are activated by `--smoke-test`. `tests/ui-smoke.ps1` loads the EXE by reflection and uses `Store` and `Reading` to seed data, so those types must stay public.
 
 ## Build Artifacts
