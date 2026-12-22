@@ -34,7 +34,7 @@ namespace HeartRateMonitor
                 if (x - lastLineX < 4) continue;
                 dc.DrawLine(pen, new Point(x, top), new Point(x, top + height));
                 lastLineX = x;
-                var label = ChartText.Create(this, DateTimeOffset.FromUnixTimeMilliseconds(midnight).LocalDateTime.ToString(DisplayFormat.Date, Words.DateCulture) + " 00:00", 10, ink);
+                var label = ChartText.Create(this, LocalClock.FromUnixMilliseconds(midnight).ToString(DisplayFormat.Date, Words.DateCulture) + " 00:00", 10, ink);
                 double labelX = Math.Max(left, Math.Min(left + width - label.Width - 8, x + 4));
                 if (labelX < lastLabelRight + 8) continue;
                 dc.DrawRectangle(surface, null, new Rect(labelX, top + 2, label.Width + 8, label.Height + 4));

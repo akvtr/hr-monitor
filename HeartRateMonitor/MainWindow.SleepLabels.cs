@@ -164,9 +164,7 @@ namespace HeartRateMonitor
             sleepLabelEmpty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private static string SleepLabelRange(SleepInterval interval) =>
-            DateTimeOffset.FromUnixTimeMilliseconds(interval.From).LocalDateTime.ToString(DisplayFormat.DateTime, Words.DateCulture) + DisplayFormat.RangeSeparator +
-            DateTimeOffset.FromUnixTimeMilliseconds(interval.To).LocalDateTime.ToString(DisplayFormat.DateTime, Words.DateCulture);
+        private static string SleepLabelRange(SleepInterval interval) => LocalTimeRange(interval.From, interval.To);
 
         private void SynchronizeSleepLabelSelection(SleepRecord record)
         {

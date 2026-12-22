@@ -148,7 +148,7 @@ namespace HeartRateMonitor
             dc.DrawLine(crosshair, new Point(selectedX, top), new Point(selectedX, bottom));
             dc.DrawEllipse(surface, ring, new Point(selectedX, selectedY), 5, 5);
 
-            var hovered = DateTimeOffset.FromUnixTimeMilliseconds(selected.UnixMs).LocalDateTime;
+            var hovered = LocalClock.FromUnixMilliseconds(selected.UnixMs);
             string stamp = hovered.ToString("HH:mm:ss.fff");
             bool isSample = selected.Min == selected.Max && selected.Bpm == selected.Min;
             string average = DisplayFormat.HeartRate(selected.Bpm);

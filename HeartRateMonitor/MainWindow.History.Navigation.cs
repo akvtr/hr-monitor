@@ -15,8 +15,8 @@ namespace HeartRateMonitor
         private UIElement HistoryDateControls()
         {
             var initial = DateTimeOffset.FromUnixTimeMilliseconds((historyWindow ?? CurrentHistory()).From).LocalDateTime;
-            historyDateInput = Input(initial.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture));
-            historyTimeInput = Input(initial.ToString("HH:mm:ss", CultureInfo.InvariantCulture));
+            historyDateInput = Input(DisplayFormat.DateInput(initial));
+            historyTimeInput = Input(initial.ToString(DisplayFormat.Time, CultureInfo.InvariantCulture));
             historyDateInput.Margin = historyTimeInput.Margin = new Thickness(0, 4, 0, 8);
             AutomationProperties.SetAutomationId(historyDateInput, "HistoryJumpDate");
             AutomationProperties.SetAutomationId(historyTimeInput, "HistoryJumpTime");
@@ -53,7 +53,7 @@ namespace HeartRateMonitor
             }
             // Include explicitly requested empty ranges rather than moving to another date.
             calendarDay = range; historyWindow = range;
-            var date = DateTimeOffset.FromUnixTimeMilliseconds(range.From).LocalDateTime;
+            var date = LocalClock.FromUnixMilliseconds(range.From);
             activityCalendar.SetMonth(date); activityCalendar.SetSelectedDate(date);
             ScheduleHistory();
             ShowOutcome(historyJumpStatus, Outcome.Progress, T("指定日時から表示しています。", "Showing the range from the requested date and time."));

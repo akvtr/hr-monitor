@@ -263,7 +263,7 @@ namespace HeartRateMonitor
             liveMax.Text = visible.Count > 0 ? visible.Max(p => p.Bpm).ToString("0") : NoReading;
             bool fresh = latest != null && now - latest.UnixMs <= 5000 && IsConnecting && !stopping;
             bpmText.Text = fresh && latest.Bpm > 0 && latest.Contact != false ? latest.Bpm.ToString() : NoReading;
-            lastText.Text = latest == null ? T("受信待ち", "Awaiting samples") : fresh ? DateTimeOffset.FromUnixTimeMilliseconds(latest.UnixMs).LocalDateTime.ToString("HH:mm:ss") + " · " + (latest.Contact == false ? T("未装着", "No contact") : T("受信", "Received")) : T($"最終受信から {(now - latest.UnixMs) / 1000} 秒", $"Last sample {(now - latest.UnixMs) / 1000}s ago");
+            lastText.Text = latest == null ? T("受信待ち", "Awaiting samples") : fresh ? LocalClock.FromUnixMilliseconds(latest.UnixMs).ToString("HH:mm:ss") + " · " + (latest.Contact == false ? T("未装着", "No contact") : T("受信", "Received")) : T($"最終受信から {(now - latest.UnixMs) / 1000} 秒", $"Last sample {(now - latest.UnixMs) / 1000}s ago");
             if (!fresh && state.Phase == ConnectionPhase.Receiving) SetState(new ConnectionUpdate { Phase = ConnectionPhase.NoSignal, Problem = ConnectionProblem.NoData });
             scanButton.IsEnabled = !closing && !stopping && !scanning && !IsConnecting;
             devices.IsEnabled = scanButton.IsEnabled; connectButton.IsEnabled = scanButton.IsEnabled && devices.SelectedItem != null;

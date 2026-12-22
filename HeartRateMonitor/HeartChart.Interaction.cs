@@ -100,8 +100,8 @@ namespace HeartRateMonitor
         {
             var range = SelectedRange;
             if (range == null) return "";
-            var startTime = DateTimeOffset.FromUnixTimeMilliseconds(range.From).LocalDateTime;
-            var endTime = DateTimeOffset.FromUnixTimeMilliseconds(range.To).LocalDateTime;
+            var startTime = LocalClock.FromUnixMilliseconds(range.From);
+            var endTime = LocalClock.FromUnixMilliseconds(range.To);
             string format = range.To - range.From < 60000 ? "HH:mm:ss.fff" : "HH:mm:ss";
             string title = startTime.ToString(format) + DisplayFormat.RangeSeparator + endTime.ToString(format);
             string date = startTime.Date == endTime.Date ? startTime.ToString("MM/dd", Words.DateCulture) : startTime.ToString("MM/dd", Words.DateCulture) + DisplayFormat.RangeSeparator + endTime.ToString("MM/dd", Words.DateCulture);
@@ -144,6 +144,6 @@ namespace HeartRateMonitor
                 dc.DrawText(pair, new Point(Math.Max(left, Math.Min(left + width - pair.Width, (a + b - pair.Width) / 2)), tagY));
             }
         }
-        private static string ClockTime(long time) => DateTimeOffset.FromUnixTimeMilliseconds(time).LocalDateTime.ToString("HH:mm:ss");
+        private static string ClockTime(long time) => LocalClock.FromUnixMilliseconds(time).ToString("HH:mm:ss");
     }
 }

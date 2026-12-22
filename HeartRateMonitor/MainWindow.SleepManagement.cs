@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -40,8 +39,8 @@ namespace HeartRateMonitor
             AutomationProperties.SetAutomationId(sleepRangeChoice, "SleepRangeChoice");
             AutomationProperties.SetName(sleepRangeChoice, T("睡眠の集計期間", "Sleep summary period"));
             var today = DateTime.Now.AddHours(-settings.SleepDayBoundaryHour).Date;
-            sleepFromDate = Input((sleepCustomFrom ?? today.AddDays(-6)).ToString("yyyy/MM/dd", CultureInfo.InvariantCulture));
-            sleepToDate = Input((sleepCustomTo ?? today).ToString("yyyy/MM/dd", CultureInfo.InvariantCulture));
+            sleepFromDate = Input(DisplayFormat.DateInput(sleepCustomFrom ?? today.AddDays(-6)));
+            sleepToDate = Input(DisplayFormat.DateInput(sleepCustomTo ?? today));
             sleepFromDate.Width = sleepToDate.Width = 126; sleepFromDate.Height = sleepToDate.Height = 36;
             sleepFromDate.Margin = sleepToDate.Margin = new Thickness(0);
             AutomationProperties.SetAutomationId(sleepFromDate, "SleepFromDate"); AutomationProperties.SetAutomationId(sleepToDate, "SleepToDate");
@@ -126,8 +125,8 @@ namespace HeartRateMonitor
         private async Task ApplySleepRange()
         {
             DateTime from, to;
-            if (!DateTime.TryParseExact(sleepFromDate.Text.Trim(), new[] { "yyyy/MM/dd", "yyyy-MM-dd" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out from) ||
-                !DateTime.TryParseExact(sleepToDate.Text.Trim(), new[] { "yyyy/MM/dd", "yyyy-MM-dd" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out to) || to < from || (to - from).TotalDays > 365 || to == DateTime.MaxValue.Date) {
+            if (!DisplayFormat.TryParseDate(sleepFromDate.Text, out from) || !DisplayFormat.TryParseDate(sleepToDate.Text, out to) ||
+                to < from || (to - from).TotalDays > 365 || to == DateTime.MaxValue.Date) {
                 sleepStatus.Text = T("日付を yyyy/MM/dd 形式で指定し、開始日から366日以内を選んでください。", "Enter dates as yyyy/MM/dd and choose up to 366 days in order."); return;
             }
             sleepCustomFrom = from; sleepCustomTo = to; await RefreshSleepManagement();
@@ -240,7 +239,7 @@ namespace HeartRateMonitor
         private void ShowSleepDetailSummary(SleepRecord record, HistorySummary summary)
         {
             var interval = record.Interval;
-            string time = LocalTime(interval.From) + DisplayFormat.RangeSeparator + LocalTime(interval.To);
+            string time = LocalTimeRange(interval.From, interval.To);
             sleepDetail.Text = time + " · " + (summary.Count > 0 ? T($"平均 {DisplayFormat.HeartRate(summary.Average)} bpm", $"Avg {DisplayFormat.HeartRate(summary.Average)} bpm") : T("心拍データなし", "No heart-rate data")) +
                 (interval.IsOngoing ? T(" · 記録中", " · Recording") : "");
             sleepDetail.ToolTip = time + " · " + SleepDuration(record.DurationMilliseconds) + (summary.Count > 0 ? T($" · 最小 {summary.Min} · 最大 {summary.Max} bpm · {summary.Count:N0}件", $" · Min {summary.Min} · Max {summary.Max} bpm · {summary.Count:N0} samples") : "");

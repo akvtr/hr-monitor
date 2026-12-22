@@ -10,7 +10,7 @@ namespace HeartRateMonitor
         {
             range = null; error = "";
             DateTime day, clock;
-            if (!DateTime.TryParseExact(date.Trim(), new[] { "yyyy/MM/dd", "yyyy-MM-dd" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out day)
+            if (!DisplayFormat.TryParseDate(date, out day)
                 || !DateTime.TryParseExact(time.Trim(), new[] { "HH:mm", "HH:mm:ss" }, CultureInfo.InvariantCulture, DateTimeStyles.NoCurrentDateDefault, out clock)) {
                 error = Words.T("日付は yyyy/MM/dd、時刻は HH:mm または HH:mm:ss で入力してください。", "Enter a date as yyyy/MM/dd and a time as HH:mm or HH:mm:ss."); return false;
             }

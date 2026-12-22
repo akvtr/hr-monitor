@@ -109,7 +109,7 @@ namespace HeartRateMonitor
             }
             foreach (var day in visible) {
                 int index = days.Count;
-                string detail = day.Date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture) + Words.T($" · 有効な心拍 {day.Count:N0}件", $" · {day.Count:N0} valid samples");
+                string detail = DisplayFormat.DateInput(day.Date) + Words.T($" · 有効な心拍 {day.Count:N0}件", $" · {day.Count:N0} valid samples");
                 var button = new Button { Content = day.Date.Day.ToString(CultureInfo.InvariantCulture) + (day.Count > 0 ? " •" : ""), Tag = day.Date.Date,
                     Style = (Style)FindResource("ActivityDay"), ToolTip = detail + Words.T(" · 選ぶとその日の履歴へ", " · Select to view this day's history"), IsTabStop = false };
                 // Colour marks only the days that hold recordings; other days are plain numbers.

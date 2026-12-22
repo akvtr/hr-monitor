@@ -12,7 +12,7 @@ namespace HeartRateMonitor
         {
             activityRevision++; activityLoading = false; activityRefreshAt = DateTime.MinValue;
             activityCalendar = new ActivityCalendar();
-            if (historyWindow != null) activityCalendar.SetMonth(DateTimeOffset.FromUnixTimeMilliseconds(historyWindow.From).LocalDateTime);
+            if (historyWindow != null) activityCalendar.SetMonth(LocalClock.FromUnixMilliseconds(historyWindow.From));
             activityCalendar.MonthChanged += date => { _ = RefreshActivity(true); };
             activityCalendar.DaySelected += date => {
                 long from = DailyActivity.Midnight(date, TimeZoneInfo.Local), to = DailyActivity.Midnight(date.AddDays(1), TimeZoneInfo.Local);
