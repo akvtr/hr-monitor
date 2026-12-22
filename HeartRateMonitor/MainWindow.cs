@@ -98,6 +98,7 @@ namespace HeartRateMonitor
             Closing += OnClosing;
             SourceInitialized += (s, e) => ApplyTheme();
             SystemEvents.UserPreferenceChanged += SystemThemeChanged;
+            SystemEvents.TimeChanged += SystemTimeChanged;
             Loaded += (s, e) => {
                 tray = new TrayHost(() => Ui(RestoreWindow), () => Ui(StartAutomatic), () => Ui(() => StopClicked(null, null)), () => Ui(ExitApplication));
                 if (!smokeTest && settings.AutoConnect) StartAutomatic();
@@ -123,6 +124,7 @@ namespace HeartRateMonitor
             closing = true; ShutdownStarted?.Invoke(); closingToken.Cancel(); scanCancellation?.Cancel(); timer.Stop(); logTimer.Stop(); historyDebounce.Stop(); updateTimer.Stop();
             _ = sleepMonitor.StopAsync();
             SystemEvents.UserPreferenceChanged -= SystemThemeChanged;
+            SystemEvents.TimeChanged -= SystemTimeChanged;
         }
         public void EndSession()
         {
@@ -141,6 +143,19 @@ namespace HeartRateMonitor
         private void ApplyThemeTransition(bool animate) { ThemeManager.Apply(this, settings.Theme, animate, InvalidateCharts); UpdateThemeIcon(animate); InvalidateCharts(); }
         private void InvalidateCharts() { liveChart.InvalidateVisual(); historyChart.InvalidateVisual(); sleepRhythm?.InvalidateVisual(); sleepDetailChart?.InvalidateVisual(); }
         private void SystemThemeChanged(object sender, UserPreferenceChangedEventArgs e) { Ui(ApplyTheme); }
+        // Windows raises this for time-zone changes as well as clock changes. .NET keeps using the zone it
+        // first read until the cache is cleared, which would otherwise last as long as the app stays in the tray.
+        private void SystemTimeChanged(object sender, EventArgs e) { TimeZoneInfo.ClearCachedData(); Ui(RefreshLocalTimes); }
+        // Clock corrections arrive here too, so the visible range, browsed month and selection are kept.
+        private void RefreshLocalTimes()
+        {
+            if (historyWindow != null) UpdateHistoryLabels(HistoryDomain());
+            // Forced, so a load already running with the previous zone cannot supply the result.
+            _ = RefreshActivity(true);
+            // Opening the sleep page always reloads it.
+            if (tabs.SelectedIndex == 2) _ = RefreshSleepManagement();
+            InvalidateCharts(); Tick();
+        }
         private void SetState(ConnectionUpdate value)
         {
             if (stopping || closing) return;
@@ -274,7 +289,7 @@ namespace HeartRateMonitor
         private void UpdateOsc()
         {
             string status = !settings.OscEnabled ? T("無効", "Disabled") : oscFailure != null ? T("送信エラー: ", "Send failed: ") + oscFailure :
-                transmission == null ? T("送信待ち", "Waiting to send") : (transmission.Timeout ? T("無受信のため代替値をUDP送信済み", "Timeout fallback sent via UDP") : transmission.Test ? T("テストUDP送信済み", "Test UDP sent") : T("UDP送信済み", "UDP sent")) + " · " + transmission.Time.ToString("HH:mm:ss");
+                transmission == null ? T("送信待ち", "Waiting to send") : (transmission.Timeout ? T("無受信のため代替値をUDP送信済み", "Timeout fallback sent via UDP") : transmission.Test ? T("テストUDP送信済み", "Test UDP sent") : T("UDP送信済み", "UDP sent")) + " · " + transmission.Time.ToLocalTime().ToString("HH:mm:ss");
             oscText.Text = status;
             oscText.SetResourceReference(TextBlock.ForegroundProperty, !settings.OscEnabled ? "TextMuted" : oscFailure != null ? "Danger" : transmission != null ? "Success" : "Accent");
             oscDetail.Text = settings.Endpoint + "\nInt   " + Settings.Address(settings.IntParameter) + "\nFloat " + Settings.Address(settings.FloatParameter);
