@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -52,7 +53,7 @@ namespace HeartRateMonitor
                 var domain = HistoryDomain();
                 if ((latestWindow && selectionRevision == historyRevision) || historyWindow == null) {
                     historyWindow = new TimeWindow(domain.To - historyWidth, domain.To);
-                    activityCalendar.SetMonth(DateTimeOffset.FromUnixTimeMilliseconds(historyWindow.From).LocalDateTime);
+                    activityCalendar.SetMonth(LocalClock.FromUnixMilliseconds(historyWindow.From));
                 }
                 historyWindow = HistorySelection.Clamp(domain, historyWindow);
                 historyWidth = historyWindow.To - historyWindow.From;
@@ -109,21 +110,22 @@ namespace HeartRateMonitor
         }
         private void UpdateHistoryLabels(TimeWindow domain)
         {
-            var start = DateTimeOffset.FromUnixTimeMilliseconds(historyWindow.From).LocalDateTime;
-            var end = DateTimeOffset.FromUnixTimeMilliseconds(historyWindow.To).LocalDateTime;
+            var start = LocalClock.FromUnixMilliseconds(historyWindow.From);
+            var end = LocalClock.FromUnixMilliseconds(historyWindow.To);
             activityCalendar.SetSelectedDate(start);
             if (historyDateInput != null && !historyDateInput.IsKeyboardFocused && !historyTimeInput.IsKeyboardFocused) {
-                historyDateInput.Text = start.ToString("yyyy/MM/dd", System.Globalization.CultureInfo.InvariantCulture);
-                historyTimeInput.Text = start.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+                historyDateInput.Text = DisplayFormat.DateInput(start);
+                historyTimeInput.Text = start.ToString(DisplayFormat.Time, CultureInfo.InvariantCulture);
             }
             if (historyJumpStatus != null) historyJumpStatus.Text = "";
-            historyRange.Text = start.ToString("HH:mm:ss") + DisplayFormat.RangeSeparator + end.ToString("HH:mm:ss");
+            historyRange.Text = start.ToString(DisplayFormat.Time) + DisplayFormat.RangeSeparator + end.ToString(DisplayFormat.Time);
             historyBounds.Text = start.Date == end.Date ? start.ToString(DisplayFormat.Date + " (ddd)", Words.DateCulture) : start.ToString(DisplayFormat.Date, Words.DateCulture) + DisplayFormat.RangeSeparator + end.ToString(DisplayFormat.Date, Words.DateCulture);
-            historyRange.ToolTip = LocalTime(historyWindow.From) + DisplayFormat.RangeSeparator + LocalTime(historyWindow.To);
+            historyRange.ToolTip = LocalTimeRange(historyWindow.From, historyWindow.To);
             historyBack.IsEnabled = historyData != null && historyWindow.From > domain.From;
             historyForward.IsEnabled = historyData != null && historyWindow.To < domain.To;
         }
-        private static string LocalTime(long value) => DateTimeOffset.FromUnixTimeMilliseconds(value).LocalDateTime.ToString(DisplayFormat.DateTime, Words.DateCulture);
+        private static string LocalTimeRange(long from, long to) => LocalTime(from) + DisplayFormat.RangeSeparator + LocalTime(to);
+        private static string LocalTime(long value) => LocalClock.FromUnixMilliseconds(value).ToString(DisplayFormat.DateTime, Words.DateCulture);
         private async Task LoadHistory()
         {
             historyDebounce.Stop(); if (historyWindow == null) return;

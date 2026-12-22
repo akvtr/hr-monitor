@@ -8,6 +8,8 @@ namespace HeartRateMonitor
     public sealed partial class Store : IDisposable
     {
         private const string ValidReadingCondition = "bpm>0 AND (contact IS NULL OR contact=1)";
+        // The column order that Row reads.
+        private const string ReadingColumns = "id,utc_ms,session,device,bpm,contact,rr_ms,energy";
         private const int UnlimitedRows = -1;
         // Every open applies these, so each statement must be safe against existing user databases.
         private static readonly string[] Schema = {
@@ -75,14 +77,8 @@ namespace HeartRateMonitor
         internal int DeleteBefore(long utcMs, int maximumRows)
         {
             return InTransaction(() => {
-                using (var prune = new Statement(this, "DELETE FROM sleep_intervals WHERE to_ms<=?;", utcMs)) {
-                    prune.Run();
-                    PrunedSleepIntervals = ChangedRows;
-                }
-                using (var s = new Statement(this, "DELETE FROM readings WHERE id IN (SELECT id FROM readings WHERE utc_ms<? ORDER BY utc_ms,id LIMIT ?);", utcMs, maximumRows)) {
-                    s.Run();
-                    return ChangedRows;
-                }
+                PrunedSleepIntervals = ExecuteChange("DELETE FROM sleep_intervals WHERE to_ms<=?;", utcMs);
+                return ExecuteChange("DELETE FROM readings WHERE id IN (SELECT id FROM readings WHERE utc_ms<? ORDER BY utc_ms,id LIMIT ?);", utcMs, maximumRows);
             });
         }
         private static Reading Row(Statement s) => new Reading {
@@ -95,7 +91,7 @@ namespace HeartRateMonitor
             if (limit < 0) throw new ArgumentOutOfRangeException(nameof(limit));
             lock (gate) {
                 var result = new List<Reading>();
-                using (var s = new Statement(this, "SELECT id,utc_ms,session,device,bpm,contact,rr_ms,energy FROM readings WHERE utc_ms>=? AND utc_ms<? ORDER BY utc_ms DESC,id DESC LIMIT ?;", from, to, limit))
+                using (var s = new Statement(this, "SELECT " + ReadingColumns + " FROM readings WHERE utc_ms>=? AND utc_ms<? ORDER BY utc_ms DESC,id DESC LIMIT ?;", from, to, limit))
                     while (s.Read()) result.Add(Row(s));
                 return result;
             }

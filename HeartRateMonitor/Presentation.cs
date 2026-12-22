@@ -11,6 +11,8 @@ namespace HeartRateMonitor
         // The message keeps the display language of its creation for the UI; the log needs both languages.
         internal static TException Error<TException>(Func<string, TException> create, string japanese, string english) where TException : Exception =>
             create(T(japanese, english)).WithLogText(japanese, english);
+        // For a value the user entered or saved that cannot be used.
+        internal static ArgumentException InvalidInput(string japanese, string english) => Error(message => new ArgumentException(message), japanese, english);
         // Dates follow the Gregorian yyyy/MM/dd inputs; OS calendars such as UmAlQura cannot format every accepted date.
         public static CultureInfo DateCulture => CultureInfo.GetCultureInfo(Language == "en" ? "en-US" : "ja-JP");
     }

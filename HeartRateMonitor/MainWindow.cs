@@ -50,7 +50,7 @@ namespace HeartRateMonitor
             this.appLog = appLog; this.updates = updates ?? new UpdateService();
             folder = dataFolder; database = Path.Combine(folder, "heartrate.db"); settingsPath = Path.Combine(folder, "settings.json");
             history = new HistoryRepository(database);
-            appLog.Add(LogLevel.Info, LogCategory.App, "Heart Rate Monitor " + AppVersion.Product + Words.Log(" / 起動 · ", " / startup · ") + Environment.OSVersion.ToString());
+            appLog.Add(LogLevel.Info, LogCategory.App, AppVersion.Name + " " + AppVersion.Product + Words.Log(" / 起動 · ", " / startup · ") + Environment.OSVersion.ToString());
             string warning = null; Exception settingsFailure = null;
             try { settings = Settings.Load(settingsPath); }
             catch (Exception ex) { settings = new Settings { OscEnabled = false }; settingsLoadFailed = true; settingsFailure = ex; warning = "Settings could not be loaded. OSC disabled. " + ex.Message; }
@@ -65,7 +65,7 @@ namespace HeartRateMonitor
             }
             appLog.Add(LogLevel.Debug, LogCategory.Settings, DescribeSettings(settings));
             automatic = new AutoConnector(bluetooth);
-            Title = "Heart Rate Monitor " + AppVersion.Product + " · BLE / VRChat";
+            Title = AppVersion.Name + " " + AppVersion.Product + " · BLE / VRChat";
             Icon = ProductIcon.CreateWindowIcon();
             Width = 1200; Height = 880; MinWidth = 1020; MinHeight = 760;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -180,7 +180,7 @@ namespace HeartRateMonitor
         }
         private void OpenTroubleshootingClicked(object sender, RoutedEventArgs e)
         {
-            try { using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ConnectionUpdate.TroubleshootingUrl) { UseShellExecute = true })) { } }
+            try { OpenInShell(ConnectionUpdate.TroubleshootingUrl); }
             catch (Exception ex) { appLog.Add(LogLevel.Warning, LogCategory.Connection, Words.Log("案内ページを開けません。", "Could not open the guide page."), ex); }
         }
         private void StartAutomatic()
@@ -263,7 +263,7 @@ namespace HeartRateMonitor
             liveMax.Text = visible.Count > 0 ? visible.Max(p => p.Bpm).ToString("0") : NoReading;
             bool fresh = latest != null && now - latest.UnixMs <= 5000 && IsConnecting && !stopping;
             bpmText.Text = fresh && latest.Bpm > 0 && latest.Contact != false ? latest.Bpm.ToString() : NoReading;
-            lastText.Text = latest == null ? T("受信待ち", "Awaiting samples") : fresh ? DateTimeOffset.FromUnixTimeMilliseconds(latest.UnixMs).LocalDateTime.ToString("HH:mm:ss") + " · " + (latest.Contact == false ? T("未装着", "No contact") : T("受信", "Received")) : T($"最終受信から {(now - latest.UnixMs) / 1000} 秒", $"Last sample {(now - latest.UnixMs) / 1000}s ago");
+            lastText.Text = latest == null ? T("受信待ち", "Awaiting samples") : fresh ? LocalClock.FromUnixMilliseconds(latest.UnixMs).ToString("HH:mm:ss") + " · " + (latest.Contact == false ? T("未装着", "No contact") : T("受信", "Received")) : T($"最終受信から {(now - latest.UnixMs) / 1000} 秒", $"Last sample {(now - latest.UnixMs) / 1000}s ago");
             if (!fresh && state.Phase == ConnectionPhase.Receiving) SetState(new ConnectionUpdate { Phase = ConnectionPhase.NoSignal, Problem = ConnectionProblem.NoData });
             scanButton.IsEnabled = !closing && !stopping && !scanning && !IsConnecting;
             devices.IsEnabled = scanButton.IsEnabled; connectButton.IsEnabled = scanButton.IsEnabled && devices.SelectedItem != null;
@@ -277,7 +277,7 @@ namespace HeartRateMonitor
                 transmission == null ? T("送信待ち", "Waiting to send") : (transmission.Timeout ? T("無受信のため代替値をUDP送信済み", "Timeout fallback sent via UDP") : transmission.Test ? T("テストUDP送信済み", "Test UDP sent") : T("UDP送信済み", "UDP sent")) + " · " + transmission.Time.ToString("HH:mm:ss");
             oscText.Text = status;
             oscText.SetResourceReference(TextBlock.ForegroundProperty, !settings.OscEnabled ? "TextMuted" : oscFailure != null ? "Danger" : transmission != null ? "Success" : "Accent");
-            oscDetail.Text = settings.Host + ":" + settings.Port + "\nInt   " + Settings.Address(settings.IntParameter) + "\nFloat " + Settings.Address(settings.FloatParameter);
+            oscDetail.Text = settings.Endpoint + "\nInt   " + Settings.Address(settings.IntParameter) + "\nFloat " + Settings.Address(settings.FloatParameter);
             if (transmission != null) oscDetail.Text += "\n" + T("最後の送信: ", "Last sent: ") + $"Int {transmission.Integer} / Float {transmission.Percent:0.000} → {transmission.Endpoint}";
             testButton.IsEnabled = settings.OscEnabled && !closing && !testingOsc;
         }

@@ -60,6 +60,11 @@ namespace HeartRateMonitor
                     BluetoothLEDevice device = null; GattDeviceService service = null; GattCharacteristic characteristic = null; GattSession session = null;
                     var stage = Words.Log("機器を開く", "Opening the device");
                     Action<string, string> enter = (japanese, english) => { stage = Words.Log(japanese, english); Log(LogLevel.Debug, stage); };
+                    Action<Exception, LogLevel, string, LogMessage> fail = (ex, level, error, logError) => {
+                        lastError = error; lastLogError = logError;
+                        Log(level, logError, ex);
+                        lastProblem = ReportFailure(ex);
+                    };
                     Windows.Foundation.TypedEventHandler<GattCharacteristic, GattValueChangedEventArgs> handler = null;
                     try {
                         Status?.Invoke(Words.Log("接続しています · ", "Connecting · ") + choice.LogName);
@@ -139,9 +144,9 @@ namespace HeartRateMonitor
                             if (receptionTimer.ElapsedSeconds > 20) throw new InvalidOperationException("20秒間通知がありません。装着と電源を確認してください。").WithEnglishLogText("No notifications for 20 seconds.");
                         }
                     } catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
-                    catch (UnauthorizedAccessException ex) { accessFailure = ex; lastError = stage.Japanese + ": " + ex.Message; lastLogError = stage + ": " + LogText.Message(ex); Log(LogLevel.Error, lastLogError, ex); lastProblem = ReportFailure(ex); break; }
-                    catch (OperationCanceledException ex) { lastError = stage.Japanese + "でタイムアウトしました。"; lastLogError = stage + Words.Log("でタイムアウトしました。", ": timed out"); Log(LogLevel.Warning, lastLogError, ex); lastProblem = ReportFailure(ex); }
-                    catch (Exception ex) { lastError = stage.Japanese + ": " + ex.Message; lastLogError = stage + ": " + LogText.Message(ex); Log(LogLevel.Warning, lastLogError, ex); lastProblem = ReportFailure(ex); }
+                    catch (UnauthorizedAccessException ex) { accessFailure = ex; fail(ex, LogLevel.Error, stage.Japanese + ": " + ex.Message, stage + ": " + LogText.Message(ex)); break; }
+                    catch (OperationCanceledException ex) { fail(ex, LogLevel.Warning, stage.Japanese + "でタイムアウトしました。", stage + Words.Log("でタイムアウトしました。", ": timed out")); }
+                    catch (Exception ex) { fail(ex, LogLevel.Warning, stage.Japanese + ": " + ex.Message, stage + ": " + LogText.Message(ex)); }
                     finally {
                         Release(() => { if (characteristic != null && handler != null) characteristic.ValueChanged -= handler; }, Words.Log("通知の受信解除", "Removing the notification handler"));
                         Release(() => { if (session?.CanMaintainConnection == true) session.MaintainConnection = false; }, Words.Log("接続維持の解除", "Releasing the maintained connection"));

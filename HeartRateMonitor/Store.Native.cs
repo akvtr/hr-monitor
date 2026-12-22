@@ -37,13 +37,17 @@ namespace HeartRateMonitor
             Check(Native.sqlite3_prepare_v2(db, Utf8(sql), -1, out stmt, IntPtr.Zero));
             return stmt;
         }
-        private void Execute(string sql)
+        private void Execute(string sql) => ExecuteChange(sql);
+        // Returns the number of rows the statement changed, without those changed by triggers.
+        private int ExecuteChange(string sql, params long[] values)
         {
             lock (gate) {
-                using (var statement = new Statement(this, sql)) statement.Run();
+                using (var statement = new Statement(this, sql, values)) {
+                    statement.Run();
+                    return Native.sqlite3_changes(db);
+                }
             }
         }
-        private int ChangedRows => Native.sqlite3_changes(db);
         private long LastInsertedId => Native.sqlite3_last_insert_rowid(db);
         private bool InsideTransaction => db != IntPtr.Zero && Native.sqlite3_get_autocommit(db) == 0;
         private void RollbackActiveTransaction()

@@ -21,7 +21,7 @@ namespace HeartRateMonitor
         private long WriteCsv(Stream stream, long from, long to)
         {
             lock (gate) {
-                using (var s = new Statement(this, "SELECT id,utc_ms,session,device,bpm,contact,rr_ms,energy FROM readings WHERE utc_ms>=? AND utc_ms<? ORDER BY utc_ms,id;", from, to))
+                using (var s = new Statement(this, "SELECT " + ReadingColumns + " FROM readings WHERE utc_ms>=? AND utc_ms<? ORDER BY utc_ms,id;", from, to))
                 using (var writer = new StreamWriter(stream, new UTF8Encoding(true), 1024, true)) {
                     long count = 0;
                     writer.WriteLine("utc_time,local_time,bpm,contact,rr_ms,energy_kj,device,session");

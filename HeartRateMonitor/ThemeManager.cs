@@ -13,6 +13,36 @@ namespace HeartRateMonitor
 {
     public static class ThemeManager
     {
+        // Light then dark. One graphite ramp for every surface; the single green accent comes from the bedside-monitor
+        // trace and keeps its hue in both themes. Colour is reserved for heart-rate data and selection.
+        private static readonly Dictionary<string, string[]> Colors = new Dictionary<string, string[]> {
+            { "Background", new[] { "#FAFAFA", "#141415" } },
+            { "Sidebar", new[] { "#F4F4F5", "#0F0F10" } },
+            { "Surface", new[] { "#FFFFFF", "#19191B" } },
+            { "SurfaceRaised", new[] { "#FFFFFF", "#232325" } },
+            { "SurfaceAlt", new[] { "#F4F4F5", "#232325" } },
+            { "Input", new[] { "#FFFFFF", "#1C1C1E" } },
+            { "Text", new[] { "#171717", "#EDEDED" } },
+            { "TextMuted", new[] { "#525252", "#A1A1A6" } },
+            { "TextFaint", new[] { "#6E6E6E", "#85858B" } },
+            { "Line", new[] { "#E4E4E7", "#2A2A2D" } },
+            { "ChartGrid", new[] { "#ECECEE", "#232326" } },
+            { "ChartPaper", new[] { "#EAF1F0", "#1A211F" } },
+            { "ChartPaperMajor", new[] { "#D1E3E0", "#223834" } },
+            { "SleepBar", new[] { "#D4E8E3", "#24463F" } },
+            { "Hover", new[] { "#EDEDEF", "#1F1F21" } },
+            { "Focus", new[] { "#167868", "#5CC8B0" } },
+            { "Accent", new[] { "#167868", "#5CC8B0" } },
+            { "AccentSoft", new[] { "#E6F2EF", "#1B2D29" } },
+            { "AccentInk", new[] { "#FFFFFF", "#0F0F10" } },
+            { "Success", new[] { "#1F7A3A", "#74D39A" } },
+            { "Warning", new[] { "#8A5A00", "#E5B567" } },
+            { "Danger", new[] { "#C0392B", "#F07070" } },
+            { "DangerSoft", new[] { "#FDECEC", "#3A1E1F" } },
+            { "WarningSoft", new[] { "#FFF6E0", "#33291A" } },
+            { "SearchMatch", new[] { "#FFD966", "#E5B93C" } },
+            { "SearchMatchInk", new[] { "#171717", "#141415" } }
+        };
         public static void Initialize(Window window)
         {
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("HeartRateMonitor.Theme.xaml"))
@@ -29,36 +59,6 @@ namespace HeartRateMonitor
         {
             bool highContrast = SystemParameters.HighContrast;
             bool dark = !highContrast && IsDark(mode);
-            // One graphite ramp for every surface; the single green accent comes from the bedside-monitor
-            // trace and keeps its hue in both themes. Colour is reserved for heart-rate data and selection.
-            var colors = new Dictionary<string, string[]> {
-                { "Background", new[] { "#FAFAFA", "#141415" } },
-                { "Sidebar", new[] { "#F4F4F5", "#0F0F10" } },
-                { "Surface", new[] { "#FFFFFF", "#19191B" } },
-                { "SurfaceRaised", new[] { "#FFFFFF", "#232325" } },
-                { "SurfaceAlt", new[] { "#F4F4F5", "#232325" } },
-                { "Input", new[] { "#FFFFFF", "#1C1C1E" } },
-                { "Text", new[] { "#171717", "#EDEDED" } },
-                { "TextMuted", new[] { "#525252", "#A1A1A6" } },
-                { "TextFaint", new[] { "#6E6E6E", "#85858B" } },
-                { "Line", new[] { "#E4E4E7", "#2A2A2D" } },
-                { "ChartGrid", new[] { "#ECECEE", "#232326" } },
-                { "ChartPaper", new[] { "#EAF1F0", "#1A211F" } },
-                { "ChartPaperMajor", new[] { "#D1E3E0", "#223834" } },
-                { "SleepBar", new[] { "#D4E8E3", "#24463F" } },
-                { "Hover", new[] { "#EDEDEF", "#1F1F21" } },
-                { "Focus", new[] { "#167868", "#5CC8B0" } },
-                { "Accent", new[] { "#167868", "#5CC8B0" } },
-                { "AccentSoft", new[] { "#E6F2EF", "#1B2D29" } },
-                { "AccentInk", new[] { "#FFFFFF", "#0F0F10" } },
-                { "Success", new[] { "#1F7A3A", "#74D39A" } },
-                { "Warning", new[] { "#8A5A00", "#E5B567" } },
-                { "Danger", new[] { "#C0392B", "#F07070" } },
-                { "DangerSoft", new[] { "#FDECEC", "#3A1E1F" } },
-                { "WarningSoft", new[] { "#FFF6E0", "#33291A" } },
-                { "SearchMatch", new[] { "#FFD966", "#E5B93C" } },
-                { "SearchMatchInk", new[] { "#171717", "#141415" } }
-            };
             if (highContrast) {
                 var system = new Dictionary<string, Brush> {
                     { "Background", SystemColors.WindowBrush }, { "Sidebar", SystemColors.WindowBrush }, { "Surface", SystemColors.WindowBrush }, { "SurfaceRaised", SystemColors.WindowBrush },
@@ -73,7 +73,7 @@ namespace HeartRateMonitor
                     { "SearchMatch", SystemColors.HighlightBrush }, { "SearchMatchInk", SystemColors.HighlightTextBrush }
                 };
                 foreach (var pair in system) window.Resources[pair.Key] = pair.Value;
-            } else foreach (var pair in colors) {
+            } else foreach (var pair in Colors) {
                     var target = (Color)ColorConverter.ConvertFromString(pair.Value[dark ? 1 : 0]);
                     var previous = window.Resources[pair.Key] as SolidColorBrush;
                     var from = previous == null ? target : previous.Color;

@@ -35,11 +35,13 @@ namespace HeartRateMonitor
             private void Changed(string property) { PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property)); PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AccessibleText))); }
         }
 
+        private const double SleepActionHeight = 30;
         private UIElement SleepLabelViewSwitch()
         {
             sleepLabelDeleteId = null;
-            sleepRhythmOption = new RadioButton { Content = T("リズム", "Rhythm"), GroupName = "SleepView", IsChecked = !sleepLabelListMode, Height = 30, Style = (Style)FindResource("TimeRangeOption") };
-            sleepLabelsOption = new RadioButton { Content = T("記録一覧", "Records"), GroupName = "SleepView", IsChecked = sleepLabelListMode, Height = 30, Style = (Style)FindResource("TimeRangeOption") };
+            sleepRhythmOption = SegmentOption(T("リズム", "Rhythm"), "SleepView", !sleepLabelListMode);
+            sleepLabelsOption = SegmentOption(T("記録一覧", "Records"), "SleepView", sleepLabelListMode);
+            sleepRhythmOption.Height = sleepLabelsOption.Height = SleepActionHeight;
             AutomationProperties.SetAutomationId(sleepRhythmOption, "SleepRhythmView"); AutomationProperties.SetAutomationId(sleepLabelsOption, "SleepLabelsView");
             sleepRhythmOption.Checked += async (s, e) => await ChangeSleepLabelView(false);
             sleepLabelsOption.Checked += async (s, e) => await ChangeSleepLabelView(true);
@@ -70,9 +72,7 @@ namespace HeartRateMonitor
             sleepLabelEmpty = Label(T("この期間に睡眠ラベルはありません。期間を変更すると過去の記録を確認できます。", "No sleep labels in this period. Change the period to find older records."), 13);
             sleepLabelEmpty.HorizontalAlignment = HorizontalAlignment.Center; sleepLabelEmpty.Margin = new Thickness(16);
             AutomationProperties.SetAutomationId(sleepLabelEmpty, "SleepLabelEmpty");
-            var listGrid = new Grid(); sleepLabelListView = listGrid;
-            listGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); listGrid.RowDefinitions.Add(new RowDefinition());
-            listGrid.Children.Add(sleepLabelCount); Grid.SetRow(sleepLabelList, 1); listGrid.Children.Add(sleepLabelList);
+            var listGrid = HeaderOverBody(sleepLabelCount, sleepLabelList); sleepLabelListView = listGrid;
             Grid.SetRow(sleepLabelEmpty, 1); listGrid.Children.Add(sleepLabelEmpty);
             sleepLabelContent = new Grid(); sleepLabelContent.Children.Add(sleepRhythm); sleepLabelContent.Children.Add(listGrid);
             AutomationProperties.SetAutomationId(listGrid, "SleepLabelListView");
@@ -80,8 +80,8 @@ namespace HeartRateMonitor
             sleepLabelDeleteTarget = Label("", 13, "Text"); sleepLabelDeleteTarget.FontWeight = FontWeights.SemiBold;
             sleepLabelDeleteTarget.Margin = new Thickness(0, 8, 0, 8);
             AutomationProperties.SetAutomationId(sleepLabelDeleteTarget, "SleepLabelDeleteTarget");
-            sleepLabelCancel = SleepLabelButton(T("キャンセル", "Cancel"), (s, e) => CancelSleepLabelDeletion(true), "SleepLabelCancel", 110);
-            sleepLabelConfirm = SleepLabelButton(T("ラベルを削除", "Delete label"), async (s, e) => await ConfirmSleepLabelDeletion(), "SleepLabelConfirm", 120);
+            sleepLabelCancel = ActionButton(T("キャンセル", "Cancel"), (s, e) => CancelSleepLabelDeletion(true), "SleepLabelCancel", 110, SleepActionHeight, new Thickness(6, 0, 0, 0));
+            sleepLabelConfirm = ActionButton(T("ラベルを削除", "Delete label"), async (s, e) => await ConfirmSleepLabelDeletion(), "SleepLabelConfirm", 120, SleepActionHeight, new Thickness(6, 0, 0, 0));
             sleepLabelConfirm.SetResourceReference(Control.ForegroundProperty, "Danger"); sleepLabelConfirm.SetResourceReference(Control.BorderBrushProperty, "Danger");
             sleepLabelConfirm.SetResourceReference(Control.BackgroundProperty, "DangerSoft");
             var actions = Horizontal(sleepLabelCancel, sleepLabelConfirm); actions.HorizontalAlignment = HorizontalAlignment.Right; actions.Margin = new Thickness(0, 12, 0, 0);
@@ -99,21 +99,12 @@ namespace HeartRateMonitor
 
         private UIElement SleepLabelDetailHeader()
         {
-            sleepLabelDelete = SleepLabelButton(T("ラベルを削除…", "Delete label…"), (s, e) => RequestSleepLabelDeletion(), "SleepLabelDelete", 126);
-            sleepLabelDelete.Margin = new Thickness(12, 0, 0, 0);
+            sleepLabelDelete = ActionButton(T("ラベルを削除…", "Delete label…"), (s, e) => RequestSleepLabelDeletion(), "SleepLabelDelete", 126, SleepActionHeight, new Thickness(12, 0, 0, 0));
             ToolTipService.SetShowOnDisabled(sleepLabelDelete, true);
-            var heading = new DockPanel(); DockPanel.SetDock(sleepLabelDelete, Dock.Right); heading.Children.Add(sleepLabelDelete); heading.Children.Add(sleepDetail);
             sleepLabelActionStatus = Label("", 11); sleepLabelActionStatus.Margin = new Thickness(0, 2, 0, 0);
             AutomationProperties.SetAutomationId(sleepLabelActionStatus, "SleepLabelActionStatus");
             AutomationProperties.SetLiveSetting(sleepLabelActionStatus, AutomationLiveSetting.Polite);
-            return Stack(heading, sleepLabelActionStatus);
-        }
-
-        private Button SleepLabelButton(string text, RoutedEventHandler handler, string id, double width)
-        {
-            var button = Button(text, handler, id: id, width: width);
-            button.Height = 30; button.Margin = new Thickness(6, 0, 0, 0); button.Style = (Style)FindResource("ConnectionAction");
-            return button;
+            return Stack(RightDocked(sleepLabelDelete, sleepDetail), sleepLabelActionStatus);
         }
 
         private async Task ChangeSleepLabelView(bool list)
@@ -164,9 +155,7 @@ namespace HeartRateMonitor
             sleepLabelEmpty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private static string SleepLabelRange(SleepInterval interval) =>
-            DateTimeOffset.FromUnixTimeMilliseconds(interval.From).LocalDateTime.ToString(DisplayFormat.DateTime, Words.DateCulture) + DisplayFormat.RangeSeparator +
-            DateTimeOffset.FromUnixTimeMilliseconds(interval.To).LocalDateTime.ToString(DisplayFormat.DateTime, Words.DateCulture);
+        private static string SleepLabelRange(SleepInterval interval) => LocalTimeRange(interval.From, interval.To);
 
         private void SynchronizeSleepLabelSelection(SleepRecord record)
         {
@@ -210,7 +199,7 @@ namespace HeartRateMonitor
             sleepLabelDeleting = true; sleepPage.IsEnabled = false;
             bool deleted = false; string message;
             try {
-                sleepLabelWrite = Task.Run(() => { using (var store = new Store(database)) return store.DeleteSleepInterval(id); });
+                sleepLabelWrite = Task.Run(() => history.DeleteSleepInterval(id));
                 deleted = await sleepLabelWrite;
                 appLog.Add(deleted ? LogLevel.Info : LogLevel.Warning, LogCategory.Sleep, deleted ? Words.Log("睡眠ラベルを削除しました。", "Sleep label deleted.") : Words.Log("睡眠ラベルを削除しませんでした。記録中か、すでに削除されています。", "Sleep label was not deleted: it is recording or already removed."));
                 message = deleted ? T("ラベルを削除しました。心拍記録は残っています。", "Label deleted. Heart-rate readings were kept.") :

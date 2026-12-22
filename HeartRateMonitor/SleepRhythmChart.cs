@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
@@ -95,7 +94,7 @@ namespace HeartRateMonitor
 
         private List<SleepInterval> VisibleIntervals()
         {
-            long from = Store.SleepDayBoundary(FirstDay, Zone, BoundaryHour), to = Store.SleepDayBoundary(LastDay.AddDays(1), Zone, BoundaryHour);
+            long from = DayBoundary(FirstDay), to = DayBoundary(LastDay.AddDays(1));
             return Intervals.Where(interval => interval != null && interval.To > interval.From && interval.From < to && interval.To > from)
                 .OrderBy(interval => interval.From).ThenBy(interval => interval.Id).ToList();
         }
@@ -115,24 +114,29 @@ namespace HeartRateMonitor
             AutomationProperties.SetName(this, Words.T("睡眠リズム", "Sleep rhythm") + (interval == null ? "" : " · " + Description(interval)));
         }
 
+        private long DayBoundary(DateTime day) => Store.SleepDayBoundary(day, Zone, BoundaryHour);
+
         private double DayHeight(DateTime day)
         {
-            long duration = Store.SleepDayBoundary(day.AddDays(1), Zone, BoundaryHour) - Store.SleepDayBoundary(day, Zone, BoundaryHour);
-            return duration == 86400000 ? RowHeight : RowHeight + 20;
+            long duration = DayBoundary(day.AddDays(1)) - DayBoundary(day);
+            return duration == Settings.MillisecondsPerDay ? RowHeight : RowHeight + 20;
         }
 
         internal double MidnightPosition(DateTime day)
         {
-            long from = Store.SleepDayBoundary(day, Zone, BoundaryHour), to = Store.SleepDayBoundary(day.AddDays(1), Zone, BoundaryHour);
+            long from = DayBoundary(day), to = DayBoundary(day.AddDays(1));
             long midnight = Store.SleepDayBoundary(day.AddDays(1), Zone, 0);
             return Math.Max(0, Math.Min(1, (midnight - from) / (double)Math.Max(1, to - from)));
         }
 
-        private FormattedText MidnightLabel(Brush brush, double size)
-        {
-            return new FormattedText(Words.T("00:00 翌日", "00:00 +1d"), CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-                new Typeface("Segoe UI, Yu Gothic UI"), size, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-        }
+        private FormattedText MidnightLabel(Brush brush, double size) => ChartText.Create(this, Words.T("00:00 翌日", "00:00 +1d"), size, brush);
+
+        private double MidnightHeaderLabelX(FormattedText label, double plotWidth) =>
+            CentredLabelX(label, Left + ((24 - BoundaryHour) / 24.0) * plotWidth, plotWidth);
+
+        // Centred on the given position but never outside the plot.
+        private static double CentredLabelX(FormattedText label, double centre, double plotWidth) =>
+            Math.Max(Left, Math.Min(Left + plotWidth - label.Width, centre - label.Width / 2));
 
         private bool MidnightOverlapsEndpoint(double labelX, double labelWidth, double plotWidth)
         {
@@ -142,19 +146,14 @@ namespace HeartRateMonitor
         private double HeaderHeight(double plotWidth)
         {
             var label = MidnightLabel(Brushes.Gray, 11);
-            double x = Left + ((24 - BoundaryHour) / 24.0) * plotWidth;
-            double labelX = Math.Max(Left, Math.Min(Left + plotWidth - label.Width, x - label.Width / 2));
-            return MidnightOverlapsEndpoint(labelX, label.Width, plotWidth) ? 38 : 24;
+            return MidnightOverlapsEndpoint(MidnightHeaderLabelX(label, plotWidth), label.Width, plotWidth) ? 38 : 24;
         }
 
         private Segment Hit(Point point) => segments.LastOrDefault(segment => segment.Bounds.Contains(point));
         private Brush Brush(string key, Brush fallback) => TryFindResource(key) as Brush ?? fallback;
 
-        private void Text(DrawingContext dc, string text, double x, double y, Brush brush, double size = 11)
-        {
-            dc.DrawText(new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-                new Typeface("Segoe UI, Yu Gothic UI"), size, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip), new Point(x, y));
-        }
+        private void Text(DrawingContext dc, string text, double x, double y, Brush brush, double size = 11) =>
+            dc.DrawText(ChartText.Create(this, text, size, brush), new Point(x, y));
 
         private string Description(SleepInterval interval)
         {
@@ -209,8 +208,7 @@ namespace HeartRateMonitor
             // are converted separately, keeping daylight-saving days truthful as well.
             int step = width < 400 ? 6 : 4;
             var midnightLabel = MidnightLabel(ink, 11);
-            double midnightHeaderX = Left + ((24 - BoundaryHour) / 24.0) * width;
-            double midnightLabelX = Math.Max(Left, Math.Min(Left + width - midnightLabel.Width, midnightHeaderX - midnightLabel.Width / 2));
+            double midnightLabelX = MidnightHeaderLabelX(midnightLabel, width);
             double headerHeight = HeaderHeight(width);
             bool secondHeaderLine = headerHeight > 24;
             for (int hour = 0; hour <= 24; hour += step) {
@@ -231,17 +229,17 @@ namespace HeartRateMonitor
             double scale = Math.Max(0, ActualHeight - headerHeight - 4) / naturalHeight;
             for (int i = 0; i < count; i++) {
                 var day = FirstDay.Date.AddDays(i);
-                long from = Store.SleepDayBoundary(day, Zone, BoundaryHour), to = Store.SleepDayBoundary(day.AddDays(1), Zone, BoundaryHour);
-                bool shifted = to - from != 86400000;
+                long from = DayBoundary(day), to = DayBoundary(day.AddDays(1));
+                bool shifted = to - from != Settings.MillisecondsPerDay;
                 double midnightX = Left + MidnightPosition(day) * width;
                 var shiftedMidnightLabel = shifted ? MidnightLabel(ink, 9) : null;
-                double shiftedLabelX = shifted ? Math.Max(Left, Math.Min(Left + width - shiftedMidnightLabel.Width, midnightX - shiftedMidnightLabel.Width / 2)) : 0;
+                double shiftedLabelX = shifted ? CentredLabelX(shiftedMidnightLabel, midnightX, width) : 0;
                 bool showShiftedMidnightLabel = shifted && !MidnightOverlapsEndpoint(shiftedLabelX, shiftedMidnightLabel.Width, width);
                 double rowHeight = (shifted ? RowHeight + 20 : RowHeight) * scale;
                 double labelHeight = shifted ? Math.Min(16, rowHeight * 0.45) : 0;
                 double barHeight = Math.Max(4, Math.Min(MaximumBarHeight, rowHeight - labelHeight - 4));
                 double barY = y + labelHeight + (rowHeight - labelHeight - barHeight) / 2;
-                Text(dc, day.ToString(Words.Language == "en" ? "MM/dd ddd" : "MM/dd (ddd)", Words.Language == "en" ? CultureInfo.GetCultureInfo("en-US") : CultureInfo.GetCultureInfo("ja-JP")), 0, barY - 1, ink, rowHeight < 20 ? 10 : 11);
+                Text(dc, day.ToString(Words.Language == "en" ? "MM/dd ddd" : "MM/dd (ddd)", Words.DateCulture), 0, barY - 1, ink, rowHeight < 20 ? 10 : 11);
                 if (shifted) Text(dc, Words.T($"時刻変更 · {(to - from) / 3600000.0:0.#}時間", $"Clock change · {(to - from) / 3600000.0:0.#}h"), 0, y + 1, ink, 9);
                 dc.DrawLine(grid, new Point(Left, y + rowHeight), new Point(Left + width, y + rowHeight));
                 if (to <= from) { y += rowHeight; continue; }

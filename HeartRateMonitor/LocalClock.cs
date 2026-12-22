@@ -5,6 +5,7 @@ namespace HeartRateMonitor
 {
     internal static class LocalClock
     {
+        internal static DateTime FromUnixMilliseconds(long time) => DateTimeOffset.FromUnixTimeMilliseconds(time).LocalDateTime;
         // Convert each wall-clock boundary separately so daylight-saving days need not be 24 hours.
         // A skipped time resolves to the first valid instant; a repeated time to its earlier occurrence.
         internal static long ToUnixMilliseconds(DateTime wallClock, TimeZoneInfo zone)

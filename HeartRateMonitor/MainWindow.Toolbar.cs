@@ -67,7 +67,7 @@ namespace HeartRateMonitor
             layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             layout.ColumnDefinitions.Add(new ColumnDefinition());
             layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var title = Label("Heart Rate Monitor " + AppVersion.Product, 12, "TextMuted");
+            var title = Label(AppVersion.Name + " " + AppVersion.Product, 12, "TextMuted");
             title.Margin = new Thickness(12, 0, 0, 0); title.TextWrapping = TextWrapping.NoWrap;
             layout.Children.Add(title);
             var theme = CreateThemeButton(); WindowChrome.SetIsHitTestVisibleInChrome(theme, true);
@@ -76,9 +76,7 @@ namespace HeartRateMonitor
             Grid.SetColumn(notice, 2); layout.Children.Add(notice);
             var controls = new StackPanel { Orientation = Orientation.Horizontal };
             controls.Children.Add(WindowButton("M2,7 L12,7", T("最小化", "Minimize"), "MinimizeWindow", (s, e) => WindowState = WindowState.Minimized));
-            maximizeButton = WindowButton("M2,2 L12,2 12,12 2,12 Z", "", "MaximizeWindow", (s, e) => {
-                WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-            });
+            maximizeButton = WindowButton(MaximizeGeometry, "", "MaximizeWindow", (s, e) => ToggleMaximized());
             maximizeIcon = (Path)maximizeButton.Content; controls.Children.Add(maximizeButton);
             var close = WindowButton("M2,2 L12,12 M12,2 L2,12", T("閉じる", "Close"), "CloseWindow", (s, e) => Close());
             controls.Children.Add(close); Grid.SetColumn(controls, 3); layout.Children.Add(controls);
@@ -90,13 +88,10 @@ namespace HeartRateMonitor
             AutomationProperties.SetAutomationId(bar, "WindowToolbar");
             return bar;
         }
-        private void FormatToolbarAction(Button button)
-        {
-            button.Width = 36; button.Height = 32; button.VerticalAlignment = VerticalAlignment.Center;
-            var icon = (Path)button.Content; icon.Width = icon.Height = 16; icon.StrokeThickness = 1.5;
-            icon.StrokeStartLineCap = icon.StrokeEndLineCap = PenLineCap.Round; icon.StrokeLineJoin = PenLineJoin.Round;
+        private void ToggleMaximized() => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        // The icon follows its button's themed hover/foreground state.
+        private static void BindIconToForeground(Path icon, Button button) =>
             icon.SetBinding(Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { Source = button });
-        }
         private void ConfigureToolbarDrag(Border bar)
         {
             bar.PreviewMouseLeftButtonDown += (s, e) => {
@@ -107,7 +102,7 @@ namespace HeartRateMonitor
                 }
                 if (e.ClickCount == 2) {
                     toolbarDragArmed = false; bar.ReleaseMouseCapture();
-                    WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+                    ToggleMaximized();
                 } else { toolbarDragOrigin = e.GetPosition(this); toolbarDragArmed = true; bar.CaptureMouse(); }
                 e.Handled = true;
             };
@@ -131,12 +126,12 @@ namespace HeartRateMonitor
             bar.MouseLeftButtonUp += (s, e) => { if (toolbarDragArmed) { toolbarDragArmed = false; bar.ReleaseMouseCapture(); e.Handled = true; } };
             bar.LostMouseCapture += (s, e) => toolbarDragArmed = false;
         }
+        private const string MaximizeGeometry = "M2,2 L12,2 12,12 2,12 Z";
         private Button WindowButton(string geometry, string label, string id, RoutedEventHandler handler)
         {
             var icon = new Path { Data = Geometry.Parse(geometry), Width = 12, Height = 12, Stretch = Stretch.Uniform, StrokeThickness = 1 };
             var button = new Button { Content = icon, Width = 46, Height = 36, Style = (Style)FindResource("ToolbarButton"), ToolTip = label };
-            // The icon follows its button's themed hover/foreground state.
-            icon.SetBinding(Shape.StrokeProperty, new System.Windows.Data.Binding("Foreground") { Source = button });
+            BindIconToForeground(icon, button);
             AutomationProperties.SetAutomationId(button, id); AutomationProperties.SetName(button, label);
             WindowChrome.SetIsHitTestVisibleInChrome(button, true); button.Click += handler;
             return button;
@@ -147,7 +142,7 @@ namespace HeartRateMonitor
             bool maximized = WindowState == WindowState.Maximized;
             string label = maximized ? T("元に戻す", "Restore") : T("最大化", "Maximize");
             maximizeButton.ToolTip = label; AutomationProperties.SetName(maximizeButton, label);
-            maximizeIcon.Data = Geometry.Parse(maximized ? "M2,5 L9,5 9,12 2,12 Z M5,5 L5,2 12,2 12,9 9,9" : "M2,2 L12,2 12,12 2,12 Z");
+            maximizeIcon.Data = Geometry.Parse(maximized ? "M2,5 L9,5 9,12 2,12 Z M5,5 L5,2 12,2 12,9 9,9" : MaximizeGeometry);
         }
     }
 }

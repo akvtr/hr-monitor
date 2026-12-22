@@ -15,6 +15,6 @@ namespace HeartRateMonitor
         public bool? Contact { get; set; }
         public string Rr { get; set; }
         public int? Energy { get; set; }
-        public string Time => DateTimeOffset.FromUnixTimeMilliseconds(UnixMs).LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture);
+        public string Time => LocalClock.FromUnixMilliseconds(UnixMs).ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture);
     }
 }

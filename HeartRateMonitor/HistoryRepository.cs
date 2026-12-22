@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace HeartRateMonitor
 {
@@ -10,40 +11,39 @@ namespace HeartRateMonitor
 
         internal HistoryRepository(string database) { this.database = database; }
 
-        internal TimeWindow LoadBounds()
+        private T WithStore<T>(Func<Store, T> operation)
         {
-            using (var store = new Store(database)) return store.HistoryBounds();
+            using (var store = new Store(database)) return operation(store);
         }
+        private T ReadSnapshot<T>(Func<Store, T> read) => WithStore(store => store.ReadSnapshot(() => read(store)));
 
-        internal HistoryDetail LoadWindow(TimeWindow range)
-        {
-            using (var store = new Store(database))
-                return store.ReadSnapshot(() => new HistoryDetail(store.Summary(range.From, range.To), store.Chart(range.From, range.To), store.SleepIntervals(range.From, range.To)));
-        }
+        internal TimeWindow LoadBounds() => WithStore(store => store.HistoryBounds());
 
-        internal HistorySummary Summarize(TimeWindow range)
-        {
-            using (var store = new Store(database)) return store.Summary(range.From, range.To);
-        }
+        internal HistoryDetail LoadWindow(TimeWindow range) => ReadSnapshot(store =>
+            new HistoryDetail(store.Summary(range.From, range.To), store.Chart(range.From, range.To), store.SleepIntervals(range.From, range.To)));
 
-        internal HistorySleepWindow LoadSleepWindow(TimeWindow range)
-        {
-            using (var store = new Store(database))
-                return store.ReadSnapshot(() => new HistorySleepWindow(store.HistoryBounds(), store.SleepIntervals(range.From, range.To)));
-        }
+        internal HistorySummary Summarize(TimeWindow range) => WithStore(store => store.Summary(range.From, range.To));
+
+        internal HistorySleepWindow LoadSleepWindow(TimeWindow range) => ReadSnapshot(store =>
+            new HistorySleepWindow(store.HistoryBounds(), store.SleepIntervals(range.From, range.To)));
+
+        internal SleepAnalysis LoadSleepAnalysis(DateTime firstDay, DateTime lastDay, TimeZoneInfo zone, int boundaryHour) =>
+            WithStore(store => store.LoadSleepAnalysis(firstDay, lastDay, zone, boundaryHour));
+
+        // Bucketed heart rate per interval id.
+        internal Dictionary<long, List<ChartPoint>> LoadSleepTraces(IEnumerable<SleepInterval> intervals, int maximumPoints) =>
+            ReadSnapshot(store => intervals.ToDictionary(interval => interval.Id, interval => store.Chart(interval.From, interval.To, maximumPoints)));
+
+        internal bool DeleteSleepInterval(long id) => WithStore(store => store.DeleteSleepInterval(id));
 
         internal List<DailyActivity> LoadActivity(DateTime month, TimeZoneInfo zone)
         {
             var first = new DateTime(month.Year, month.Month, 1);
             var last = first.AddMonths(1).AddDays(-1);
-            using (var store = new Store(database))
-                return store.ReadSnapshot(() => store.DailyActivity(first, last, zone));
+            return ReadSnapshot(store => store.DailyActivity(first, last, zone));
         }
 
-        internal long Export(string path, TimeWindow range)
-        {
-            using (var store = new Store(database)) return store.Export(path, range.From, range.To);
-        }
+        internal long Export(string path, TimeWindow range) => WithStore(store => store.Export(path, range.From, range.To));
     }
 
     internal sealed class HistorySleepWindow

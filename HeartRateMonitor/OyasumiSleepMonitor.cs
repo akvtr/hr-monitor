@@ -102,10 +102,7 @@ namespace HeartRateMonitor
                                 }
                             }
                         }
-                    } catch (OperationCanceledException) {
-                        try { CloseTracker(ref tracker); }
-                        catch (Exception ex) { Publish(OyasumiSleepState.Error, ex.Message, ex); }
-                    }
+                    } catch (OperationCanceledException) { CloseTrackerOrReport(ref tracker); }
                     catch (Exception ex) {
                         try { CloseTracker(ref tracker); } catch { }
                         cachedPort = 0;
@@ -121,17 +118,21 @@ namespace HeartRateMonitor
                     catch (OperationCanceledException) { break; }
                 }
             } finally {
-                try { CloseTracker(ref tracker); }
-                catch (Exception ex) { Publish(OyasumiSleepState.Error, ex.Message, ex); }
-                finally { observationStore?.Dispose(); observationStore = null; }
+                CloseTrackerOrReport(ref tracker);
+                observationStore?.Dispose(); observationStore = null;
             }
+        }
+        private void CloseTrackerOrReport(ref SleepIntervalTracker tracker)
+        {
+            try { CloseTracker(ref tracker); }
+            catch (Exception ex) { Publish(OyasumiSleepState.Error, ex.Message, ex); }
         }
         private void CloseTracker(ref SleepIntervalTracker tracker)
         {
             try {
                 if (tracker == null) return;
                 tracker.Close();
-                try { DataChanged?.Invoke(); } catch { }
+                NotifyDataChanged();
             }
             finally { tracker = null; }
         }
@@ -140,10 +141,9 @@ namespace HeartRateMonitor
         {
             if (observationStore == null) observationStore = new Store(database);
             if (tracker == null) tracker = new SleepIntervalTracker(observationStore);
-            if (tracker.Observe(asleep, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())) {
-                try { DataChanged?.Invoke(); } catch { }
-            }
+            if (tracker.Observe(asleep, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())) NotifyDataChanged();
         }
+        private void NotifyDataChanged() { try { DataChanged?.Invoke(); } catch { } }
         private void Publish(string state, string detail = "", Exception failure = null)
         {
             if (status.State == state && status.Detail == detail) return;

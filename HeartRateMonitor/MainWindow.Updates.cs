@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -261,7 +260,7 @@ namespace HeartRateMonitor
 
         private void OpenReleasePageClicked(object sender, RoutedEventArgs e)
         {
-            try { using (Process.Start(new ProcessStartInfo(availableUpdate.PageUrl) { UseShellExecute = true })) { } }
+            try { OpenInShell(availableUpdate.PageUrl); }
             catch (Exception ex) {
                 appLog.Add(LogLevel.Warning, LogCategory.App, Words.Log("リリースページを開けません。", "Could not open the release page."), ex);
                 SetUpdateStatus(Words.Log("リリースページを開けません: ", "Could not open the release page: ") + LogText.Message(ex), "Danger");

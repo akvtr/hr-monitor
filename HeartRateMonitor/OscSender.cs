@@ -40,7 +40,7 @@ namespace HeartRateMonitor
         internal void Send(Settings settings, OscValues values)
         {
             if (disposed) throw new ObjectDisposedException(nameof(OscSender));
-            string key = settings.Host + ":" + settings.Port;
+            string key = settings.Endpoint;
             if (client == null || key != endpointKey) {
                 client?.Dispose(); client = null;
                 var ip = IPAddress.Parse(settings.Host);

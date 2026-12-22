@@ -16,6 +16,8 @@ namespace HeartRateMonitor
         // Not saved. Set by Load when a saved destination is unusable, so startup can report the original value.
         [ScriptIgnore] public string RejectedHost { get; private set; }
         public int Port { get; set; } = 9000;
+        // Internal, so it is never saved.
+        internal string Endpoint => Host + ":" + Port;
         public string IntParameter { get; set; } = "VRCOSC/Heartrate/Value";
         public string FloatParameter { get; set; } = "HRPercent";
         public int PercentMin { get; set; } = 0;
@@ -48,37 +50,37 @@ namespace HeartRateMonitor
 
         public static string Address(string name)
         {
-            if (string.IsNullOrWhiteSpace(name)) throw Words.Error(message => new ArgumentException(message), "パラメーター名を入力してください。", "Enter a parameter name.");
+            if (string.IsNullOrWhiteSpace(name)) throw Words.InvalidInput("パラメーター名を入力してください。", "Enter a parameter name.");
             string value = name.Trim();
             if (!value.StartsWith("/")) value = "/avatar/parameters/" + value;
             if (!value.StartsWith("/avatar/parameters/", StringComparison.Ordinal) || value.Length <= 19 ||
                 value.Any(c => c < 33 || c > 126 || "#*,?[]{}".Contains(c)) || value.Contains("//") || value.EndsWith("/"))
-                throw Words.Error(message => new ArgumentException(message), "OSCは /avatar/parameters/ 以下のASCII名を指定してください（空白・ワイルドカード不可）。", "Use an ASCII name under /avatar/parameters/ without spaces or wildcards.");
+                throw Words.InvalidInput("OSCは /avatar/parameters/ 以下のASCII名を指定してください（空白・ワイルドカード不可）。", "Use an ASCII name under /avatar/parameters/ without spaces or wildcards.");
             return value;
         }
         public void Validate()
         {
             if (SleepDayBoundaryHour < 0 || SleepDayBoundaryHour > 23)
-                throw Words.Error(message => new ArgumentException(message), "睡眠の一日の区切りは0〜23時で指定してください。", "Sleep day boundary must be between 0 and 23 hours.");
+                throw Words.InvalidInput("睡眠の一日の区切りは0〜23時で指定してください。", "Sleep day boundary must be between 0 and 23 hours.");
             if (OyasumiQueryPort < 0 || OyasumiQueryPort > 65535)
-                throw Words.Error(message => new ArgumentException(message), "OyasumiVRのOSCQueryポートは0〜65535で指定してください（0は自動検出）。", "OyasumiVR OSCQuery port must be 0–65535 (0 for automatic discovery).");
-            if (LastAddress > 0xFFFFFFFFFFFFUL) throw Words.Error(message => new ArgumentException(message), "前回のBluetoothアドレスが不正です。", "The saved Bluetooth address must fit 48 bits.");
+                throw Words.InvalidInput("OyasumiVRのOSCQueryポートは0〜65535で指定してください（0は自動検出）。", "OyasumiVR OSCQuery port must be 0–65535 (0 for automatic discovery).");
+            if (LastAddress > 0xFFFFFFFFFFFFUL) throw Words.InvalidInput("前回のBluetoothアドレスが不正です。", "The saved Bluetooth address must fit 48 bits.");
             if (LastAddressType != -1 && !Enum.IsDefined(typeof(BluetoothAddressType), LastAddressType))
-                throw Words.Error(message => new ArgumentException(message), "前回のBluetoothアドレス種別が不正です。", "The saved Bluetooth address type is invalid.");
-            if (OscTimeoutSeconds < 1 || OscTimeoutSeconds > 3600) throw Words.Error(message => new ArgumentException(message), "OSCの無受信時間は1〜3600秒で指定してください。", "OSC receive timeout must be between 1 and 3600 seconds.");
-            if (OscTimeoutInt < 0 || OscTimeoutInt > 255) throw Words.Error(message => new ArgumentException(message), "無受信時のInt代替値は0〜255で指定してください。", "Timeout Int fallback must be between 0 and 255.");
+                throw Words.InvalidInput("前回のBluetoothアドレス種別が不正です。", "The saved Bluetooth address type is invalid.");
+            if (OscTimeoutSeconds < 1 || OscTimeoutSeconds > 3600) throw Words.InvalidInput("OSCの無受信時間は1〜3600秒で指定してください。", "OSC receive timeout must be between 1 and 3600 seconds.");
+            if (OscTimeoutInt < 0 || OscTimeoutInt > 255) throw Words.InvalidInput("無受信時のInt代替値は0〜255で指定してください。", "Timeout Int fallback must be between 0 and 255.");
             if (float.IsNaN(OscTimeoutFloat) || float.IsInfinity(OscTimeoutFloat) || OscTimeoutFloat < 0 || OscTimeoutFloat > 1)
-                throw Words.Error(message => new ArgumentException(message), "無受信時のFloat代替値は0.0〜1.0で指定してください。", "Timeout Float fallback must be between 0.0 and 1.0.");
-            if (!RetentionDayOptions.Contains(RetentionDays)) throw Words.Error(message => new ArgumentException(message), "保存期間を選択してください。", "Choose a retention period.");
+                throw Words.InvalidInput("無受信時のFloat代替値は0.0〜1.0で指定してください。", "Timeout Float fallback must be between 0.0 and 1.0.");
+            if (!RetentionDayOptions.Contains(RetentionDays)) throw Words.InvalidInput("保存期間を選択してください。", "Choose a retention period.");
             if (Language != "ja" && Language != "en") throw new ArgumentException("Language must be ja or en.");
-            if (Theme != "System" && Theme != "Dark" && Theme != "Light") throw Words.Error(message => new ArgumentException(message), "テーマを選択してください。", "Choose a theme.");
+            if (Theme != "System" && Theme != "Dark" && Theme != "Light") throw Words.InvalidInput("テーマを選択してください。", "Choose a theme.");
             if (!IsValidHost(Host))
-                throw Words.Error(message => new ArgumentException(message),
+                throw Words.InvalidInput(
                     "送信先にはIPアドレスを入力してください（例: 127.0.0.1）。IPv4は0〜255の4つの数字をドットで区切り、省略や先頭の0は使えません。",
                     "Enter a destination IP address, such as 127.0.0.1. IPv4 needs four dot-separated numbers from 0 to 255, without omitted parts or leading zeros.");
-            if (Port < 1 || Port > 65535) throw Words.Error(message => new ArgumentException(message), "ポートは1〜65535です。", "Port must be between 1 and 65535.");
-            if (PercentMin < 0 || PercentMax > 65535 || PercentMax <= PercentMin) throw Words.Error(message => new ArgumentException(message), "変換範囲は 0 ≦ 最小 < 最大 ≦ 65535 にしてください。", "Use a conversion range of 0 <= minimum < maximum <= 65535.");
-            if (Address(IntParameter) == Address(FloatParameter)) throw Words.Error(message => new ArgumentException(message), "IntとFloatには別のパラメーター名を指定してください。", "Use distinct names for the Int and Float parameters.");
+            if (Port < 1 || Port > 65535) throw Words.InvalidInput("ポートは1〜65535です。", "Port must be between 1 and 65535.");
+            if (PercentMin < 0 || PercentMax > 65535 || PercentMax <= PercentMin) throw Words.InvalidInput("変換範囲は 0 ≦ 最小 < 最大 ≦ 65535 にしてください。", "Use a conversion range of 0 <= minimum < maximum <= 65535.");
+            if (Address(IntParameter) == Address(FloatParameter)) throw Words.InvalidInput("IntとFloatには別のパラメーター名を指定してください。", "Use distinct names for the Int and Float parameters.");
         }
         private static bool IsValidHost(string host)
         {

@@ -15,13 +15,15 @@ namespace HeartRateMonitor
             }
             chart.AnalysisRequested += async range => {
                 int revision = chart.SelectionRevision;
+                // The selection may change, or the UI may be rebuilt, while the summary loads.
+                Func<bool> isCurrent = () => !closing && revision == chart.SelectionRevision && (chart == liveChart || chart == historyChart);
                 try {
                     if (!isHistory) { chart.SetSelectionSummary(ChartAnalysis.SummarizeRaw(livePoints, range)); return; }
                     var summary = await Task.Run(() => history.Summarize(range));
-                    if (!closing && revision == chart.SelectionRevision && (chart == liveChart || chart == historyChart)) chart.SetSelectionSummary(summary);
+                    if (isCurrent()) chart.SetSelectionSummary(summary);
                 } catch (Exception ex) {
                     appLog.Add(LogLevel.Error, LogCategory.History, Words.Log("選択した区間を集計できません。", "Could not summarise the selected interval."), ex);
-                    if (!closing && revision == chart.SelectionRevision && (chart == liveChart || chart == historyChart)) chart.SetSelectionSummary(null, ex.Message);
+                    if (isCurrent()) chart.SetSelectionSummary(null, ex.Message);
                 }
             };
             chart.ZoomRequested += (anchor, delta) => {

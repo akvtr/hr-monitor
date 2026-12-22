@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -40,16 +39,15 @@ namespace HeartRateMonitor
             AutomationProperties.SetAutomationId(sleepRangeChoice, "SleepRangeChoice");
             AutomationProperties.SetName(sleepRangeChoice, T("睡眠の集計期間", "Sleep summary period"));
             var today = DateTime.Now.AddHours(-settings.SleepDayBoundaryHour).Date;
-            sleepFromDate = Input((sleepCustomFrom ?? today.AddDays(-6)).ToString("yyyy/MM/dd", CultureInfo.InvariantCulture));
-            sleepToDate = Input((sleepCustomTo ?? today).ToString("yyyy/MM/dd", CultureInfo.InvariantCulture));
+            sleepFromDate = Input(DisplayFormat.DateInput(sleepCustomFrom ?? today.AddDays(-6)));
+            sleepToDate = Input(DisplayFormat.DateInput(sleepCustomTo ?? today));
             sleepFromDate.Width = sleepToDate.Width = 126; sleepFromDate.Height = sleepToDate.Height = 36;
             sleepFromDate.Margin = sleepToDate.Margin = new Thickness(0);
             AutomationProperties.SetAutomationId(sleepFromDate, "SleepFromDate"); AutomationProperties.SetAutomationId(sleepToDate, "SleepToDate");
             AutomationProperties.SetName(sleepFromDate, T("集計開始日 yyyy/MM/dd", "First day yyyy/MM/dd"));
             AutomationProperties.SetName(sleepToDate, T("集計終了日 yyyy/MM/dd", "Last day yyyy/MM/dd"));
             sleepFromDate.ToolTip = T("集計開始日 yyyy/MM/dd", "First day yyyy/MM/dd"); sleepToDate.ToolTip = T("集計終了日 yyyy/MM/dd", "Last day yyyy/MM/dd");
-            var apply = Button(T("表示", "Apply"), async (s, e) => await ApplySleepRange(), id: "SleepApplyRange", width: 70);
-            apply.Height = 36; apply.Margin = new Thickness(8, 0, 0, 0); apply.Style = (Style)FindResource("ConnectionAction");
+            var apply = ActionButton(T("表示", "Apply"), async (s, e) => await ApplySleepRange(), "SleepApplyRange", 70, 36, new Thickness(8, 0, 0, 0));
             var custom = Horizontal(sleepFromDate, Label(DisplayFormat.RangeSeparator, 12), sleepToDate, apply);
             custom.Margin = new Thickness(8, 0, 0, 0); custom.VerticalAlignment = VerticalAlignment.Center;
             custom.Visibility = sleepRangeIndex == 2 ? Visibility.Visible : Visibility.Collapsed;
@@ -59,9 +57,8 @@ namespace HeartRateMonitor
                 if (sleepRangeIndex != 2 || sleepCustomFrom.HasValue) await RefreshSleepManagement();
             };
             var filters = Horizontal(sleepRangeChoice, custom); filters.VerticalAlignment = VerticalAlignment.Center;
-            var header = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-            DockPanel.SetDock(filters, Dock.Right); header.Children.Add(filters);
-            var title = PageTitle(T("睡眠", "Sleep")); title.Margin = new Thickness(0, 0, 12, 0); header.Children.Add(title);
+            var title = PageTitle(T("睡眠", "Sleep")); title.Margin = new Thickness(0, 0, 12, 0);
+            var header = RightDocked(filters, title, new Thickness(0, 0, 0, 8));
             sleepAverageHeart = SleepMetric("SleepAverageHeart"); sleepAverageDuration = SleepMetric("SleepAverageDuration"); sleepTypicalTime = SleepMetric("SleepTypicalTime");
             var metrics = new Grid();
             for (int i = 0; i < 3; i++) metrics.ColumnDefinitions.Add(new ColumnDefinition());
@@ -83,21 +80,15 @@ namespace HeartRateMonitor
             AutomationProperties.SetName(sleepRhythmPrevious, T("前の7日間", "Previous 7 days")); AutomationProperties.SetName(sleepRhythmNext, T("次の7日間", "Next 7 days"));
             sleepRhythmRange = Label("", 11); sleepRhythmRange.VerticalAlignment = VerticalAlignment.Center;
             AutomationProperties.SetAutomationId(sleepRhythmRange, "SleepRhythmRange");
-            var rhythmHeader = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
-            sleepRhythmPaging = Horizontal(sleepRhythmRange, sleepRhythmPrevious, sleepRhythmNext); DockPanel.SetDock(sleepRhythmPaging, Dock.Right); rhythmHeader.Children.Add(sleepRhythmPaging);
-            rhythmHeader.Children.Add(SleepLabelViewSwitch());
-            var rhythmGrid = new Grid(); rhythmGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); rhythmGrid.RowDefinitions.Add(new RowDefinition());
-            rhythmGrid.Children.Add(rhythmHeader);
-            var sleepContent = SleepLabelContent(); Grid.SetRow(sleepContent, 1); rhythmGrid.Children.Add(sleepContent);
-            sleepRhythmCard = Card(rhythmGrid, new Thickness(14, 8, 14, 8)); sleepRhythmCard.Margin = new Thickness(0, 0, 0, 8);
+            sleepRhythmPaging = Horizontal(sleepRhythmRange, sleepRhythmPrevious, sleepRhythmNext);
+            var rhythmHeader = RightDocked(sleepRhythmPaging, SleepLabelViewSwitch(), new Thickness(0, 0, 0, 4));
+            sleepRhythmCard = Card(HeaderOverBody(rhythmHeader, SleepLabelContent()), new Thickness(14, 8, 14, 8)); sleepRhythmCard.Margin = new Thickness(0, 0, 0, 8);
             sleepDetail = Label(T("上の睡眠区間を選択してください。", "Select a sleep interval above."), 12, "Text");
             AutomationProperties.SetAutomationId(sleepDetail, "SleepDetail"); sleepDetail.Margin = new Thickness(0, 0, 0, 4);
             sleepDetailChart = new HeartChart { MinHeight = 120, ShowDateLabels = false, ShowMidnightSeparators = true };
             AutomationProperties.SetAutomationId(sleepDetailChart, "SleepDetailChart");
             AutomationProperties.SetName(sleepDetailChart, T("選択した睡眠区間の心拍グラフ", "Heart-rate chart for the selected sleep interval"));
-            var detailGrid = new Grid(); detailGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); detailGrid.RowDefinitions.Add(new RowDefinition());
-            detailGrid.Children.Add(SleepLabelDetailHeader()); Grid.SetRow(sleepDetailChart, 1); detailGrid.Children.Add(sleepDetailChart);
-            sleepDetailCard = Card(detailGrid, new Thickness(14, 10, 14, 8));
+            sleepDetailCard = Card(HeaderOverBody(SleepLabelDetailHeader(), sleepDetailChart), new Thickness(14, 10, 14, 8));
             sleepStatus = Label("", 11); AutomationProperties.SetAutomationId(sleepStatus, "SleepStatus");
             AutomationProperties.SetLiveSetting(sleepStatus, AutomationLiveSetting.Polite); sleepStatus.Margin = new Thickness(0, 4, 0, 0);
             sleepManagementConnection = Label("", 11); sleepManagementConnection.Visibility = Visibility.Collapsed;
@@ -126,8 +117,8 @@ namespace HeartRateMonitor
         private async Task ApplySleepRange()
         {
             DateTime from, to;
-            if (!DateTime.TryParseExact(sleepFromDate.Text.Trim(), new[] { "yyyy/MM/dd", "yyyy-MM-dd" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out from) ||
-                !DateTime.TryParseExact(sleepToDate.Text.Trim(), new[] { "yyyy/MM/dd", "yyyy-MM-dd" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out to) || to < from || (to - from).TotalDays > 365 || to == DateTime.MaxValue.Date) {
+            if (!DisplayFormat.TryParseDate(sleepFromDate.Text, out from) || !DisplayFormat.TryParseDate(sleepToDate.Text, out to) ||
+                to < from || (to - from).TotalDays > 365 || to == DateTime.MaxValue.Date) {
                 sleepStatus.Text = T("日付を yyyy/MM/dd 形式で指定し、開始日から366日以内を選んでください。", "Enter dates as yyyy/MM/dd and choose up to 366 days in order."); return;
             }
             sleepCustomFrom = from; sleepCustomTo = to; await RefreshSleepManagement();
@@ -143,7 +134,7 @@ namespace HeartRateMonitor
             if (sleepRangeIndex == 2) { first = sleepCustomFrom ?? first; last = sleepCustomTo ?? last; }
             sleepStatus.Text = T("読み込み中…", "Loading…");
             try {
-                var result = await Task.Run(() => { using (var store = new Store(database)) return store.LoadSleepAnalysis(first, last, TimeZoneInfo.Local, boundary); });
+                var result = await Task.Run(() => history.LoadSleepAnalysis(first, last, TimeZoneInfo.Local, boundary));
                 if (closing || revision != sleepManagementRevision) return;
                 sleepAnalysis = result;
                 UpdateSleepLabelRows();
@@ -204,14 +195,7 @@ namespace HeartRateMonitor
         {
             int revision = ++sleepTraceRevision;
             try {
-                var traces = await Task.Run(() => {
-                    using (var store = new Store(database))
-                        return store.ReadSnapshot(() => {
-                            var loaded = new Dictionary<long, List<ChartPoint>>();
-                            foreach (var interval in intervals) loaded[interval.Id] = store.Chart(interval.From, interval.To, SleepTracePoints);
-                            return loaded;
-                        });
-                });
+                var traces = await Task.Run(() => history.LoadSleepTraces(intervals, SleepTracePoints));
                 if (revision != sleepTraceRevision || closing) return;
                 sleepRhythm.Traces = traces; sleepRhythm.Refresh();
             } catch (Exception ex) { appLog.Add(LogLevel.Warning, LogCategory.Sleep, Words.Log("睡眠中の心拍を読み込めません。", "Could not load heart rate during sleep."), ex); }
@@ -247,7 +231,7 @@ namespace HeartRateMonitor
         private void ShowSleepDetailSummary(SleepRecord record, HistorySummary summary)
         {
             var interval = record.Interval;
-            string time = LocalTime(interval.From) + DisplayFormat.RangeSeparator + LocalTime(interval.To);
+            string time = LocalTimeRange(interval.From, interval.To);
             sleepDetail.Text = time + " · " + (summary.Count > 0 ? T($"平均 {DisplayFormat.HeartRate(summary.Average)} bpm", $"Avg {DisplayFormat.HeartRate(summary.Average)} bpm") : T("心拍データなし", "No heart-rate data")) +
                 (interval.IsOngoing ? T(" · 記録中", " · Recording") : "");
             sleepDetail.ToolTip = time + " · " + SleepDuration(record.DurationMilliseconds) + (summary.Count > 0 ? T($" · 最小 {summary.Min} · 最大 {summary.Max} bpm · {summary.Count:N0}件", $" · Min {summary.Min} · Max {summary.Max} bpm · {summary.Count:N0} samples") : "");

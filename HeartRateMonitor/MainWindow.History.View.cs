@@ -12,7 +12,7 @@ namespace HeartRateMonitor
         {
             activityRevision++; activityLoading = false; activityRefreshAt = DateTime.MinValue;
             activityCalendar = new ActivityCalendar();
-            if (historyWindow != null) activityCalendar.SetMonth(DateTimeOffset.FromUnixTimeMilliseconds(historyWindow.From).LocalDateTime);
+            if (historyWindow != null) activityCalendar.SetMonth(LocalClock.FromUnixMilliseconds(historyWindow.From));
             activityCalendar.MonthChanged += date => { _ = RefreshActivity(true); };
             activityCalendar.DaySelected += date => {
                 long from = DailyActivity.Midnight(date, TimeZoneInfo.Local), to = DailyActivity.Midnight(date.AddDays(1), TimeZoneInfo.Local);
@@ -21,7 +21,7 @@ namespace HeartRateMonitor
                 historyWindow = calendarDay; historyWidth = to - from;
                 ScheduleHistory();
             };
-            historyStats = Label("", 12); historyRange = Label("", 26, "Text"); historyRange.FontWeight = FontWeights.SemiBold; historyRange.FontFamily = new FontFamily("Bahnschrift, Segoe UI");
+            historyStats = Label("", 12); historyRange = Label("", 26, "Text"); historyRange.FontWeight = FontWeights.SemiBold; historyRange.FontFamily = new FontFamily(FigureFont);
             historyBounds = Label("", 12);
             exportStatus = Label("", 12);
             foreach (var status in new[] { historyStats, exportStatus }) {
@@ -36,28 +36,29 @@ namespace HeartRateMonitor
             AutomationProperties.SetAutomationId(presets, "HistoryScale");
             for (int i = 0; i < spans.Length; i++) {
                 int index = i;
-                var option = new RadioButton { Content = spans[i], GroupName = "HistoryTimeSpan", IsChecked = i == historyScaleIndex, Style = (Style)FindResource("TimeRangeOption") };
-                AutomationProperties.SetAutomationId(option, "HistoryScale" + i);
-                AutomationProperties.SetName(option, T("表示幅 ", "Time span ") + spans[i]);
-                option.Checked += (s, e) => { if (settingHistory) return; long end = historyWindow?.To ?? historyData?.To ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); historyScaleIndex = index; UpdateHistoryWidth(); MoveHistoryTo(end); };
+                var option = TimeSpanOption(spans[i], "HistoryTimeSpan", i == historyScaleIndex, "HistoryScale" + i);
+                option.Checked += (s, e) => {
+                    if (settingHistory) return;
+                    long end = historyWindow?.To ?? historyData?.To ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    historyScaleIndex = index; UpdateHistoryWidth(); MoveHistoryTo(end);
+                };
                 presets.Children.Add(option); historyPresets.Add(option);
             }
             if (!historyTimerAttached) { historyDebounce.Tick += async (s, e) => { historyDebounce.Stop(); await LoadHistory(); }; historyTimerAttached = true; }
             var latest = Button(T("最新の記録へ", "Latest recordings"), async (s, e) => await RefreshHistory(true), id: "HistoryLatest", width: 164); latest.Margin = new Thickness(0, 0, 12, 0);
             historySpanPicker = new TimeSpanPicker("HistorySpanSlider") { Width = 300, Margin = new Thickness(16, 0, 0, 0) };
             historySpanPicker.WidthChanged += width => { historyWidth = width; MoveHistoryTo(historyWindow?.To ?? HistoryDomain().To); };
-            var toolbar = new DockPanel { Margin = new Thickness(0, 0, 0, 12) }; DockPanel.SetDock(historySpanPicker, Dock.Right); toolbar.Children.Add(historySpanPicker); toolbar.Children.Add(Segmented(presets));
+            var toolbar = RightDocked(historySpanPicker, Segmented(presets), new Thickness(0, 0, 0, 12));
 
             historyBack = Button(T("前の期間", "Previous"), (s, e) => MoveHistoryTo((historyWindow?.To ?? 0) - historyWidth), id: "HistoryPrevious", width: 112);
             historyForward = Button(T("次の期間", "Next"), (s, e) => MoveHistoryTo((historyWindow?.To ?? 0) + historyWidth), id: "HistoryNext", width: 112); historyForward.Margin = new Thickness(0);
             historyBack.Content = PagingIcon.Labelled(T("前の期間", "Previous"), false); historyForward.Content = PagingIcon.Labelled(T("次の期間", "Next"), true);
             historyBack.ToolTip = T("選択した表示幅だけ前へ移動", "Move back by the selected time span"); historyForward.ToolTip = T("選択した表示幅だけ次へ移動", "Move forward by the selected time span");
-            var rangeRow = new DockPanel(); var arrows = Horizontal(latest, historyBack, historyForward); arrows.Margin = new Thickness(16, 0, 0, 0); DockPanel.SetDock(arrows, Dock.Right); rangeRow.Children.Add(arrows);
-            rangeRow.Children.Add(Stack(historyRange, historyBounds)); historyBounds.Margin = new Thickness(0, 4, 0, 0);
+            var arrows = Horizontal(latest, historyBack, historyForward); arrows.Margin = new Thickness(16, 0, 0, 0);
+            var rangeRow = RightDocked(arrows, Stack(historyRange, historyBounds)); historyBounds.Margin = new Thickness(0, 4, 0, 0);
             historyStats.Margin = new Thickness(0, 6, 0, 4);
-            var plotGrid = new Grid(); plotGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); plotGrid.RowDefinitions.Add(new RowDefinition { MinHeight = 120 });
-            plotGrid.Children.Add(Stack(toolbar, rangeRow, historyStats));
-            historyChart.MinHeight = 120; AutomationProperties.SetAutomationId(historyChart, "HistoryChart"); Grid.SetRow(historyChart, 1); plotGrid.Children.Add(historyChart);
+            historyChart.MinHeight = 120; AutomationProperties.SetAutomationId(historyChart, "HistoryChart");
+            var plotGrid = HeaderOverBody(Stack(toolbar, rangeRow, historyStats), historyChart, 120);
 
             historyChart.ToolTip = T("ホイールで前後に移動 · Ctrl＋ホイールで拡大・縮小 · ドラッグで区間を選択 · Escで解除", "Wheel to move through time · Ctrl+wheel to zoom · Drag to select an interval · Esc to clear");
 
@@ -71,8 +72,7 @@ namespace HeartRateMonitor
                 action.Height = 36;
             }
             // Retention and OyasumiVR state live in the window's status bar.
-            var csvActions = Horizontal(exportButton, analysisExportButton); csvActions.HorizontalAlignment = HorizontalAlignment.Right;
-            var footerActions = csvActions;
+            var footerActions = Horizontal(exportButton, analysisExportButton); footerActions.HorizontalAlignment = HorizontalAlignment.Right;
             exportStatus.Margin = new Thickness(0, 4, 0, 0);
             var grid = new Grid(); grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); grid.RowDefinitions.Add(new RowDefinition()); grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var navigation = TwoColumns(activityCalendar, HistoryDateControls(), 24);

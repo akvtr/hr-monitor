@@ -33,9 +33,9 @@ namespace HeartRateMonitor
         }
         public static string Label(long time, long span, bool includeDate = false)
         {
-            var local = DateTimeOffset.FromUnixTimeMilliseconds(time).LocalDateTime;
+            var local = LocalClock.FromUnixMilliseconds(time);
             string label = local.ToString(span <= 1200000 ? "HH:mm:ss" : "HH:mm");
-            return includeDate ? label + "\n" + local.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture) : label;
+            return includeDate ? label + "\n" + DisplayFormat.DateInput(local) : label;
         }
         public static string Duration(long milliseconds)
         {

@@ -14,6 +14,7 @@ namespace HeartRateMonitor
     public sealed partial class BluetoothMonitor
     {
         private const string ServiceContainerIdProperty = "System.Devices.ContainerId";
+        private const string EndpointAddressProperty = "System.Devices.Aep.DeviceAddress";
         private const string EndpointContainerIdProperty = "System.Devices.Aep.ContainerId";
         public async Task<List<DeviceChoice>> ScanAsync(CancellationToken token)
         {
@@ -87,10 +88,10 @@ namespace HeartRateMonitor
                     Log(LogLevel.Debug, Words.Log("Windowsに登録された心拍サービス: ", "Heart-rate services registered in Windows: ") + services.Count.ToString());
                 } catch (Exception ex) { if (token.IsCancellationRequested) return results; Log(LogLevel.Warning, Words.Log("心拍サービスの一覧を取得できません: ", "Could not list heart-rate services: ") + LogText.Message(ex), ex); }
                 try {
-                    var devices = await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true), new[] { "System.Devices.Aep.DeviceAddress", EndpointContainerIdProperty }, DeviceInformationKind.AssociationEndpoint).AsTask(timeout.Token);
+                    var devices = await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true), new[] { EndpointAddressProperty, EndpointContainerIdProperty }, DeviceInformationKind.AssociationEndpoint).AsTask(timeout.Token);
                     foreach (var device in devices) {
                         object raw; ulong address = 0;
-                        if (device.Properties.TryGetValue("System.Devices.Aep.DeviceAddress", out raw)) ulong.TryParse((raw?.ToString() ?? "").Replace(":", "").Replace("-", ""), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out address);
+                        if (device.Properties.TryGetValue(EndpointAddressProperty, out raw)) ulong.TryParse((raw?.ToString() ?? "").Replace(":", "").Replace("-", ""), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out address);
                         results.Add(new DeviceChoice { Name = device.Name, DeviceId = device.Id, Address = address, ContainerId = ReadContainerId(device, EndpointContainerIdProperty) });
                     }
                     Log(LogLevel.Debug, Words.Log("WindowsとペアリングしたBLE機器: ", "BLE devices paired in Windows: ") + devices.Count.ToString());

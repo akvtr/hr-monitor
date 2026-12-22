@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 
@@ -35,11 +34,10 @@ namespace HeartRateMonitor
                 if (x - lastLineX < 4) continue;
                 dc.DrawLine(pen, new Point(x, top), new Point(x, top + height));
                 lastLineX = x;
-                var label = new FormattedText(DateTimeOffset.FromUnixTimeMilliseconds(midnight).LocalDateTime.ToString("yyyy/MM/dd", Words.DateCulture) + " 00:00",
-                    CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI, Yu Gothic UI"), 10, ink, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                var label = ChartText.Create(this, LocalClock.FromUnixMilliseconds(midnight).ToString(DisplayFormat.Date, Words.DateCulture) + " 00:00", 10, ink);
                 double labelX = Math.Max(left, Math.Min(left + width - label.Width - 8, x + 4));
                 if (labelX < lastLabelRight + 8) continue;
-                dc.DrawRectangle(TryFindResource("Surface") as Brush ?? Brushes.White, null, new Rect(labelX, top + 2, label.Width + 8, label.Height + 4));
+                dc.DrawRectangle(surface, null, new Rect(labelX, top + 2, label.Width + 8, label.Height + 4));
                 dc.DrawText(label, new Point(labelX + 4, top + 4));
                 lastLabelRight = labelX + label.Width + 8;
             }
