@@ -18,7 +18,6 @@ namespace HeartRateMonitor
         private const string ProductName = "Heart Rate Monitor";
         private const int MaximumReleaseBytes = 1024 * 1024;
         internal const int MaximumExecutableBytes = 64 * 1024 * 1024;
-        private const int ExtractBufferBytes = 81920;
 
         private readonly string currentVersion;
         private readonly Func<string, int, CancellationToken, byte[]> download;
@@ -112,16 +111,8 @@ namespace HeartRateMonitor
                 using (var archive = new ZipArchive(new MemoryStream(package), ZipArchiveMode.Read)) {
                     var entry = archive.GetEntry(PackagedExecutable);
                     if (entry == null || entry.Length > MaximumExecutableBytes) throw InvalidPackage();
-                    using (var source = entry.Open())
-                    using (var executable = new MemoryStream()) {
-                        // The declared length comes from the archive itself, so the bytes actually read are limited too.
-                        byte[] buffer = new byte[ExtractBufferBytes]; int size;
-                        while ((size = source.Read(buffer, 0, buffer.Length)) > 0) {
-                            if (executable.Length + size > MaximumExecutableBytes) throw InvalidPackage();
-                            executable.Write(buffer, 0, size);
-                        }
-                        return executable.ToArray();
-                    }
+                    // The declared length comes from the archive itself, so the bytes actually read are limited too.
+                    using (var source = entry.Open()) return BoundedStream.ReadAll(source, MaximumExecutableBytes, () => InvalidPackage());
                 }
             } catch (InvalidDataException ex) { throw InvalidPackage(ex); }
         }

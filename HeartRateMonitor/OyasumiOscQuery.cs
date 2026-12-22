@@ -11,6 +11,9 @@ namespace HeartRateMonitor
     internal sealed class OyasumiOscQuery
     {
         internal const string SleepPath = "/OyasumiVR/SleepMode";
+        private const int MaximumResponseBytes = 65536;
+        // Polled every few seconds for a tiny document, so it does not allocate the default buffer each time.
+        private const int BufferBytes = 4096;
         internal bool Read(int port, CancellationToken token)
         {
             var info = Parse(Get(port, "/?HOST_INFO", token));
@@ -33,7 +36,7 @@ namespace HeartRateMonitor
         }
         private static Dictionary<string, object> Parse(string json)
         {
-            var node = new JavaScriptSerializer { MaxJsonLength = 65536 }.DeserializeObject(json) as Dictionary<string, object>;
+            var node = new JavaScriptSerializer { MaxJsonLength = MaximumResponseBytes }.DeserializeObject(json) as Dictionary<string, object>;
             if (node == null) throw new InvalidDataException("Invalid OSCQuery JSON object.").WithJapaneseLogText("OSCQueryのJSONが不正です。");
             return node;
         }
@@ -52,16 +55,8 @@ namespace HeartRateMonitor
                     using (var response = (HttpWebResponse)request.GetResponse()) {
                         if (response.StatusCode != HttpStatusCode.OK) throw new InvalidDataException("OSCQuery did not return HTTP 200.").WithJapaneseLogText("OSCQueryがHTTP 200を返しませんでした。");
                         using (var stream = response.GetResponseStream())
-                        using (var bytes = new MemoryStream()) {
-                            byte[] buffer = new byte[4096]; int size;
-                            while ((size = stream.Read(buffer, 0, buffer.Length)) > 0) {
-                                deadline.Token.ThrowIfCancellationRequested();
-                                if (bytes.Length + size > 65536) throw new InvalidDataException("OSCQuery response is too large.").WithJapaneseLogText("OSCQueryの応答が大きすぎます。");
-                                bytes.Write(buffer, 0, size);
-                            }
-                            deadline.Token.ThrowIfCancellationRequested();
-                            return new UTF8Encoding(false, true).GetString(bytes.ToArray());
-                        }
+                            return new UTF8Encoding(false, true).GetString(BoundedStream.ReadAll(stream, MaximumResponseBytes,
+                                () => new InvalidDataException("OSCQuery response is too large.").WithJapaneseLogText("OSCQueryの応答が大きすぎます。"), deadline.Token, BufferBytes));
                     }
                 } catch (Exception ex) when (deadline.IsCancellationRequested) {
                     // A network deadline is a failure, not a configuration/shutdown cancellation.

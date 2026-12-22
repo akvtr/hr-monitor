@@ -9,7 +9,6 @@ namespace HeartRateMonitor
     internal static class UpdateDownload
     {
         private const int DefaultTimeoutMilliseconds = 60000;
-        private const int BufferBytes = 81920;
         private const int TooManyRequests = 429;
 
         internal static byte[] Get(string url, int maximumBytes, CancellationToken token) => Get(url, maximumBytes, DefaultTimeoutMilliseconds, token);
@@ -54,16 +53,8 @@ namespace HeartRateMonitor
         private static byte[] Read(HttpWebResponse response, int maximumBytes, CancellationToken token)
         {
             using (var stream = response.GetResponseStream())
-            using (var bytes = new MemoryStream()) {
-                byte[] buffer = new byte[BufferBytes]; int size;
-                while ((size = stream.Read(buffer, 0, buffer.Length)) > 0) {
-                    token.ThrowIfCancellationRequested();
-                    if (bytes.Length + size > maximumBytes) throw Words.Error(message => new InvalidDataException(message), "GitHubの応答が大きすぎます。", "The GitHub response is too large.");
-                    bytes.Write(buffer, 0, size);
-                }
-                token.ThrowIfCancellationRequested();
-                return bytes.ToArray();
-            }
+                return BoundedStream.ReadAll(stream, maximumBytes,
+                    () => Words.Error(message => new InvalidDataException(message), "GitHubの応答が大きすぎます。", "The GitHub response is too large."), token);
         }
 
         private static Exception TimedOut(Exception inner) => Words.Error(message => new TimeoutException(message, inner),
