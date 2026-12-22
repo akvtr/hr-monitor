@@ -14,16 +14,14 @@ namespace HeartRateMonitor
         private Path themeIcon;
         private Button CreateThemeButton()
         {
-            themeIcon = new Path { Width = 22, Height = 22, Stretch = Stretch.Uniform,
-                StrokeThickness = 1.7, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+            themeIcon = new Path { Width = 16, Height = 16, Stretch = Stretch.Uniform,
+                StrokeThickness = 1.5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
                 RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform() };
-            themeIcon.SetResourceReference(Shape.StrokeProperty, "Text");
-            themeIcon.Width = themeIcon.Height = 16;
             themeToggle = new Button { Content = themeIcon, Width = 36, Height = 32,
                 Style = (Style)FindResource("ToolbarButton"),
                 Padding = new Thickness(8), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             AutomationProperties.SetAutomationId(themeToggle, "ToggleTheme");
-            FormatToolbarAction(themeToggle);
+            BindIconToForeground(themeIcon, themeToggle);
             themeToggle.Click += ToggleThemeClicked;
             UpdateThemeIcon(false);
             return themeToggle;
