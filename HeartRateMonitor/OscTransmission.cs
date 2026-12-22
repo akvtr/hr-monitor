@@ -4,7 +4,7 @@ namespace HeartRateMonitor
 {
     public sealed class OscTransmission
     {
-        public DateTime Time = DateTime.Now;
+        public DateTime Time = DateTime.UtcNow;
         public string Endpoint, IntAddress, FloatAddress;
         public int Integer;
         public float Percent;

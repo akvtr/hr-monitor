@@ -108,6 +108,8 @@ internal static partial class Tests
             TestMidnightTransitions(folder);
             TestActivityCalendarUi();
             TestCalendarEmptyState();
+            TestTimeZoneChange(folder);
+            TestTimeZoneChangeDuringExport(folder);
             TestHistoryDateNavigation();
             TestRetentionPolicy(folder);
             TestMeasurements();
