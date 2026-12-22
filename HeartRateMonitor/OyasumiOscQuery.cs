@@ -16,7 +16,7 @@ namespace HeartRateMonitor
             var info = Parse(Get(port, "/?HOST_INFO", token));
             object name;
             if (!info.TryGetValue("NAME", out name) || !string.Equals(name as string, "OyasumiVR", StringComparison.Ordinal))
-                throw new InvalidDataException("OSCQuery server is not OyasumiVR.").WithLogText("OSCQueryの接続先がOyasumiVRではありません。", "OSCQuery server is not OyasumiVR.");
+                throw new InvalidDataException("OSCQuery server is not OyasumiVR.").WithJapaneseLogText("OSCQueryの接続先がOyasumiVRではありません。");
             return ParseSleep(Get(port, SleepPath, token));
         }
         internal static bool ParseSleep(string json)
@@ -25,16 +25,16 @@ namespace HeartRateMonitor
             if (!node.TryGetValue("FULL_PATH", out path) || !string.Equals(path as string, SleepPath, StringComparison.Ordinal)
                 || !node.TryGetValue("ACCESS", out access) || !(access is int) || (((int)access & 1) == 0)
                 || !node.TryGetValue("VALUE", out value))
-                throw new InvalidDataException("OyasumiVR sleep mode is not readable.").WithLogText("OyasumiVRの睡眠モードを読み取れません。", "OyasumiVR sleep mode is not readable.");
+                throw new InvalidDataException("OyasumiVR sleep mode is not readable.").WithJapaneseLogText("OyasumiVRの睡眠モードを読み取れません。");
             var values = value as object[];
             if (values == null || values.Length != 1 || !(values[0] is bool))
-                throw new InvalidDataException("OyasumiVR sleep mode VALUE must contain one Boolean.").WithLogText("OyasumiVRの睡眠モードのVALUEが真偽値1つではありません。", "OyasumiVR sleep mode VALUE must contain one Boolean.");
+                throw new InvalidDataException("OyasumiVR sleep mode VALUE must contain one Boolean.").WithJapaneseLogText("OyasumiVRの睡眠モードのVALUEが真偽値1つではありません。");
             return (bool)values[0];
         }
         private static Dictionary<string, object> Parse(string json)
         {
             var node = new JavaScriptSerializer { MaxJsonLength = 65536 }.DeserializeObject(json) as Dictionary<string, object>;
-            if (node == null) throw new InvalidDataException("Invalid OSCQuery JSON object.").WithLogText("OSCQueryのJSONが不正です。", "Invalid OSCQuery JSON object.");
+            if (node == null) throw new InvalidDataException("Invalid OSCQuery JSON object.").WithJapaneseLogText("OSCQueryのJSONが不正です。");
             return node;
         }
         private static string Get(int port, string path, CancellationToken token)
@@ -50,13 +50,13 @@ namespace HeartRateMonitor
                 try {
                     using (deadline.Token.Register(request.Abort))
                     using (var response = (HttpWebResponse)request.GetResponse()) {
-                        if (response.StatusCode != HttpStatusCode.OK) throw new InvalidDataException("OSCQuery did not return HTTP 200.").WithLogText("OSCQueryがHTTP 200を返しませんでした。", "OSCQuery did not return HTTP 200.");
+                        if (response.StatusCode != HttpStatusCode.OK) throw new InvalidDataException("OSCQuery did not return HTTP 200.").WithJapaneseLogText("OSCQueryがHTTP 200を返しませんでした。");
                         using (var stream = response.GetResponseStream())
                         using (var bytes = new MemoryStream()) {
                             byte[] buffer = new byte[4096]; int size;
                             while ((size = stream.Read(buffer, 0, buffer.Length)) > 0) {
                                 deadline.Token.ThrowIfCancellationRequested();
-                                if (bytes.Length + size > 65536) throw new InvalidDataException("OSCQuery response is too large.").WithLogText("OSCQueryの応答が大きすぎます。", "OSCQuery response is too large.");
+                                if (bytes.Length + size > 65536) throw new InvalidDataException("OSCQuery response is too large.").WithJapaneseLogText("OSCQueryの応答が大きすぎます。");
                                 bytes.Write(buffer, 0, size);
                             }
                             deadline.Token.ThrowIfCancellationRequested();
@@ -67,7 +67,7 @@ namespace HeartRateMonitor
                     // A network deadline is a failure, not a configuration/shutdown cancellation.
                     // The monitor must publish Unavailable instead of retaining its previous state.
                     if (token.IsCancellationRequested) throw new OperationCanceledException(token);
-                    throw new TimeoutException("OSCQuery response exceeded its total time limit.", ex).WithLogText("OSCQueryの応答が制限時間を超えました。", "OSCQuery response exceeded its total time limit.");
+                    throw new TimeoutException("OSCQuery response exceeded its total time limit.", ex).WithJapaneseLogText("OSCQueryの応答が制限時間を超えました。");
                 }
             }
         }

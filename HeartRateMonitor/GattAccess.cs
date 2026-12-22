@@ -8,12 +8,14 @@ namespace HeartRateMonitor
 {
     public static class GattAccess
     {
+        private const string DeniedAdvice = "。Windowsのデバイス利用許可と、他の心拍アプリの接続を確認してください。";
+        private const string EnglishDeniedAdvice = ". Check device access permissions in Windows and connections from other heart-rate apps.";
         internal static void EnsureCommunication(GattCommunicationStatus status, string detail, string logDetail = null)
         {
             if (status == GattCommunicationStatus.Success) return;
             if (status == GattCommunicationStatus.AccessDenied)
-                throw Words.Error(advice => new UnauthorizedAccessException(detail + advice), "。Windowsのデバイス利用許可と、他の心拍アプリの接続を確認してください。", ". Check device access permissions in Windows and connections from other heart-rate apps.")
-                    .WithLogText(detail + "。Windowsのデバイス利用許可と、他の心拍アプリの接続を確認してください。", (logDetail ?? detail) + ". Check device access permissions in Windows and connections from other heart-rate apps.");
+                throw new UnauthorizedAccessException(detail + Words.T(DeniedAdvice, EnglishDeniedAdvice))
+                    .WithLogText(detail + DeniedAdvice, (logDetail ?? detail) + EnglishDeniedAdvice);
             throw new InvalidOperationException(detail).WithEnglishLogText(logDetail ?? detail);
         }
         public static async Task EnsureAsync(Func<Task<DeviceAccessStatus>> request, Func<Task<GattOpenStatus>> open, Action<LogMessage> log, CancellationToken token)
@@ -25,7 +27,7 @@ namespace HeartRateMonitor
             log?.Invoke(Words.Log("心拍サービスへのアクセス要求: ", "Heart-rate service access request: ") + access.ToString());
             token.ThrowIfCancellationRequested();
             if (access != DeviceAccessStatus.Allowed)
-                throw new UnauthorizedAccessException("心拍サービスへのアクセスが許可されませんでした: " + access + "。Windowsのデバイス利用許可と、他の心拍アプリの接続を確認してください。")
+                throw new UnauthorizedAccessException("心拍サービスへのアクセスが許可されませんでした: " + access + DeniedAdvice)
                     .WithEnglishLogText("Access to the heart-rate service was not allowed: " + access);
             var status = await open();
             log?.Invoke(Words.Log("心拍サービスの共有オープン: ", "Heart-rate service shared open: ") + status.ToString());

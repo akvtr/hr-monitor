@@ -21,6 +21,9 @@ namespace HeartRateMonitor
         // For exceptions whose own message is already Japanese.
         internal static TException WithEnglishLogText<TException>(this TException error, string english) where TException : Exception =>
             error.WithLogText(error.Message, english);
+        // For exceptions whose own message is already English.
+        internal static TException WithJapaneseLogText<TException>(this TException error, string japanese) where TException : Exception =>
+            error.WithLogText(japanese, error.Message);
         internal static LogMessage Message(Exception error) =>
             new LogMessage(error.Data[JapaneseKey] as string ?? error.Message, error.Data[EnglishKey] as string ?? error.Message);
         internal static LogMessage Details(Exception error) => new LogMessage(Details(error, message => message.Japanese), Details(error, message => message.English));
