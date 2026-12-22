@@ -25,15 +25,14 @@ namespace HeartRateMonitor
             if (interval.To < interval.From) throw new ArgumentException("Sleep interval end must not precede start.");
             return InTransaction(() => {
                 if (interval.Id == 0) {
-                    using (var insert = new Statement(this, "INSERT INTO sleep_intervals(from_ms,to_ms) VALUES(?,?);", interval.From, interval.To)) insert.Run();
+                    ExecuteChange("INSERT INTO sleep_intervals(from_ms,to_ms) VALUES(?,?);", interval.From, interval.To);
                     interval.Id = LastInsertedId;
-                } else {
-                    using (var update = new Statement(this, "UPDATE sleep_intervals SET from_ms=?,to_ms=? WHERE id=?;", interval.From, interval.To, interval.Id)) update.Run();
-                    // A removed interval must never be resurrected by a stale tracker object.
-                    if (ChangedRows == 0) return false;
                 }
-                using (var state = new Statement(this, "INSERT OR IGNORE INTO sleep_management(sleep_id,excluded,ongoing) VALUES(?,?,?);", interval.Id, interval.Excluded ? 1 : 0, interval.IsOngoing ? 1 : 0)) state.Run();
-                using (var state = new Statement(this, "UPDATE sleep_management SET ongoing=? WHERE sleep_id=?;", interval.IsOngoing ? 1 : 0, interval.Id)) state.Run();
+                // A removed interval must never be resurrected by a stale tracker object.
+                else if (ExecuteChange("UPDATE sleep_intervals SET from_ms=?,to_ms=? WHERE id=?;", interval.From, interval.To, interval.Id) == 0) return false;
+                long ongoing = interval.IsOngoing ? 1 : 0;
+                ExecuteChange("INSERT OR IGNORE INTO sleep_management(sleep_id,excluded,ongoing) VALUES(?,?,?);", interval.Id, interval.Excluded ? 1 : 0, ongoing);
+                ExecuteChange("UPDATE sleep_management SET ongoing=? WHERE sleep_id=?;", ongoing, interval.Id);
                 return true;
             });
         }
